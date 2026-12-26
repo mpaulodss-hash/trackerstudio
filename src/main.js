@@ -15,8 +15,13 @@ import './life-assets.css';
 import './backup-dialog.css';
 import './life-drawing.css';
 import { createStore, makeId } from './core/store.js';
+import {nativeBridge,nativeFileExport} from './core/native-files.js';
 import {encryptBackup,decryptBackup,isEncryptedBackup,validateEncryptedBackup,MAX_ENCRYPTED_BACKUP_BYTES} from './core/encrypted-backup.js';
-import {renderBackupDialog} from './ui/backup-dialog.js';
+import {renderBackupDialog,renderLegacyReview} from './ui/backup-dialog.js';
+import {readLegacyLocal} from './core/legacy-local.js';
+import {isLegacyTrackerBackup,convertLegacyTrackerBackup} from './features/legacy-tracker-import.js';
+import {coverImageChars} from './ui/cover-layers.js';
+import {lifeImageChars} from './core/life-state.js';
 import {exportLifeCalendar} from './features/life-calendar-export.js';
 import { formatLongDate, formatShortDate } from './core/date.js';
 import { icon, escapeHtml } from './ui/icons.js';
@@ -29,7 +34,7 @@ import { attachScenePointerInteractions } from './scene/scene-interactions.js';
 import { buildDateKey, daysInMonth, countTrackerDays, createTrackerDefinition, MAX_TRACKER_LEGENDS, LEGEND_DISPLAYS } from './features/tracker-engine.js';
 
 import {capturePageTurn,animatePageTurn,renderTurnCorners,attachPageTurnGestures} from './features/page-turn.js';
-import { renderJournalPage, createJournalEditor, renderPageSymbol, symbolOptions, renderLegendMark, renderTintedSymbols } from './features/journal-editor.js';
+import { renderJournalPage, createJournalEditor, renderPageSymbol, symbolOptions, renderLegendMark, renderTintedSymbols,layoutImageChars,JOURNAL_IMAGE_BUDGET } from './features/journal-editor.js';
 
 import { renderRoseBook, renderCoverControls, coverFromForm } from './ui/notebook-art.js';
 import { attachCoverAtelier } from './ui/cover-atelier.js';
@@ -155,6 +160,7 @@ function renderModal() {
   if (!view.modal) return '';
   const modal = view.modal;
   if(['backup-export','backup-decrypt'].includes(modal.type))return renderBackupDialog(modal.type);
+  if(modal.type==='legacy-review')return renderLegacyReview(modal.result?.report);
   if(modal.type==='photo-import')return renderPhotoImport(getNotebook(modal.bookId),view);
   if (modal.type === 'notebook') {
     const book = modal.id ? getNotebook(modal.id) : null;
@@ -169,7 +175,7 @@ function renderModal() {
   }
   if (modal.type === 'settings') {
     const state = getState();
-    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PREFERÊNCIAS</span><h2>Seu ambiente</h2><p>Ajuste a atmosfera da sua mesa.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div><div class="settings-options"><label class="form-field"><span>Estilo da mesa</span><select id="setting-theme"><option value="rose" ${state.scene.theme==='rose'?'selected':''}>Papelaria Rosé (ilustração original)</option><option value="rose-layered" ${state.scene.theme==='rose-layered'?'selected':''}>Papelaria Rosé (camadas editáveis)</option><option value="classic" ${state.scene.theme==='classic'?'selected':''}>Mesa ilustrada</option></select></label><label class="form-field"><span>Atmosfera</span><select id="setting-tone"><option value="natural" ${state.scene.tone==='natural'?'selected':''}>Luz natural</option><option value="sage" ${state.scene.tone==='sage'?'selected':''}>Verde suave</option><option value="evening" ${state.scene.tone==='evening'?'selected':''}>Fim de tarde</option></select></label><label class="form-field"><span>Madeira da mesa</span><select id="setting-wood"><option value="oak" ${state.scene.wood==='oak'?'selected':''}>Carvalho</option><option value="walnut" ${state.scene.wood==='walnut'?'selected':''}>Nogueira</option><option value="light" ${state.scene.wood==='light'?'selected':''}>Madeira clara</option></select></label><label class="form-field"><span>Parede</span><select id="setting-wall"><option value="warm" ${state.scene.wall==='warm'?'selected':''}>Areia</option><option value="white" ${state.scene.wall==='white'?'selected':''}>Branco quente</option><option value="sage" ${state.scene.wall==='sage'?'selected':''}>Verde sálvia</option></select></label></div><label class="tracker-choice"><input type="checkbox" id="setting-reduce-motion" ${state.preferences.reduceMotion?'checked':''}><span>Reduzir animações do ambiente e das folhas</span></label><div class="modal-actions"><button class="button button-ghost" data-action="export-backup">${icon('download',15)} Exportar dados</button><button class="button button-primary" data-action="close-modal">Concluir</button></div></section></div>`;
+    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PREFERÊNCIAS</span><h2>Seu ambiente</h2><p>Ajuste a atmosfera da sua mesa.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div><div class="settings-options"><label class="form-field"><span>Estilo da mesa</span><select id="setting-theme"><option value="rose" ${state.scene.theme==='rose'?'selected':''}>Papelaria Rosé (ilustração original)</option><option value="rose-layered" ${state.scene.theme==='rose-layered'?'selected':''}>Papelaria Rosé (camadas editáveis)</option><option value="classic" ${state.scene.theme==='classic'?'selected':''}>Mesa ilustrada</option></select></label><label class="form-field"><span>Atmosfera</span><select id="setting-tone"><option value="natural" ${state.scene.tone==='natural'?'selected':''}>Luz natural</option><option value="sage" ${state.scene.tone==='sage'?'selected':''}>Verde suave</option><option value="evening" ${state.scene.tone==='evening'?'selected':''}>Fim de tarde</option></select></label><label class="form-field"><span>Madeira da mesa</span><select id="setting-wood"><option value="oak" ${state.scene.wood==='oak'?'selected':''}>Carvalho</option><option value="walnut" ${state.scene.wood==='walnut'?'selected':''}>Nogueira</option><option value="light" ${state.scene.wood==='light'?'selected':''}>Madeira clara</option></select></label><label class="form-field"><span>Parede</span><select id="setting-wall"><option value="warm" ${state.scene.wall==='warm'?'selected':''}>Areia</option><option value="white" ${state.scene.wall==='white'?'selected':''}>Branco quente</option><option value="sage" ${state.scene.wall==='sage'?'selected':''}>Verde sálvia</option></select></label></div><label class="tracker-choice"><input type="checkbox" id="setting-reduce-motion" ${state.preferences.reduceMotion?'checked':''}><span>Reduzir animações do ambiente e das folhas</span></label><div class="backup-choice"><h3>Seus trackers antigos</h3><p>Busque uma cópia da versão anterior neste dispositivo, sem alterar os arquivos originais. Também pode escolher um backup JSON antigo no botão importar.</p><button class="button button-soft" data-action="look-legacy">Buscar dados antigos neste aparelho</button></div><div class="modal-actions"><button class="button button-ghost" data-action="export-backup">${icon('download',15)} Exportar dados</button><button class="button button-primary" data-action="close-modal">Concluir</button></div></section></div>`;
   }
   if (modal.type === 'tracker-entry') {
     const book = getNotebook(modal.bookId);
@@ -253,9 +259,17 @@ function openPage(bookId, pageId, turn='open') {
 }
 function pageTurnTarget(delta){if(view.route!=='page'||view.modal||view.panel||view.journal?.editing||![-1,1].includes(delta))return null;const book=getNotebook(view.notebookId),index=book?.pages.findIndex(p=>p.id===view.pageId);const target=index>=0?book.pages[index+delta]:null;return target?{book,target}:null;}
 function turnPage(delta,progress=0){const next=pageTurnTarget(delta);if(!next)return false;const snapshot=getState().preferences.reduceMotion?null:capturePageTurn(app);openPage(next.book.id,next.target.id,delta>0?'next':'previous');animatePageTurn(app,snapshot,delta,progress);return true;}
+function previewLegacyBackup(raw){
+ const state=getState(),used=lifeImageChars(state.life)+state.notebooks.reduce((n,b)=>n+coverImageChars(b.coverDesign)+b.pages.reduce((sum,p)=>sum+layoutImageChars(p.journal),0),0);
+ const existingIds=state.notebooks.flatMap(b=>[b.id,...b.pages.map(p=>p.id)]);
+ const result=convertLegacyTrackerBackup(raw,{existingIds,imageBudget:Math.max(0,JOURNAL_IMAGE_BUDGET-used)});
+ if(!result?.report?.importedTrackers){showToast('Não encontrei trackers válidos para importar.');return;}
+ view.modal={type:'legacy-review',result};render();
+}
 function closeModal() { view.modal = null; render(); }
 function downloadText(filename, text, type = 'application/json') {
-  const blob = new Blob([text], { type }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  if(nativeFileExport(filename,text,type))return 'native';
+  const blob = new Blob([text], { type }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);return 'browser';
 }
 function addCustomObject(emoji, label, art) {
   const current = getState();
@@ -309,9 +323,11 @@ function handleAction(button) {
   else if (action === 'object-deselect') { view.selectedObjectId = null; render(); }
   else if (action === 'object-smaller' || action === 'object-bigger' || action === 'object-rotate' || action === 'object-hide') updateSelectedObject(action);
   else if (action === 'open-settings') { view.modal = { type: 'settings' }; render(); }
-  else if(action==='export-life-calendar'){try{const kind=button.dataset.calendarKind,result=exportLifeCalendar(getState().life.board,kind);if(!result.count){showToast('Nenhuma data futura cadastrada para exportar.');return;}downloadText('tracker-'+(kind==='birthdays'?'aniversarios':'lembretes')+'.ics',result.text,'text/calendar;charset=utf-8');showToast('Agenda exportada. Importe e confira os avisos no calendário escolhido.');}catch(e){showToast(e.message);}}
+  else if(action==='look-legacy'){const owner=view.modal;readLegacyLocal().then(raw=>{if(view.modal!==owner)return;if(!raw){showToast('Nenhum dado da versão antiga encontrado neste aparelho.');return;}try{previewLegacyBackup(raw);}catch(e){showToast(e.message);}}).catch(e=>showToast(e.message));}
+  else if(action==='confirm-legacy-import'){const result=view.modal?.result;if(!result?.notebook)return;try{const added=store.addNotebook(result.notebook,nextNotebookPlacement(activeScene(getState())));view.modal=null;openNotebook(added.id);showToast('Caderno antigo importado sem substituir seus registros.');}catch(e){showToast(e.message);}}
+  else if(action==='export-life-calendar'){try{const kind=button.dataset.calendarKind,result=exportLifeCalendar(getState().life.board,kind);if(!result.count){showToast('Nenhuma data futura cadastrada para exportar.');return;}const mode=downloadText('tracker-'+(kind==='birthdays'?'aniversarios':'lembretes')+'.ics',result.text,'text/calendar;charset=utf-8');showToast(mode==='native'?'Escolha onde guardar a agenda no Android.':'Agenda exportada. Importe e confira os avisos no calendário escolhido.');}catch(e){showToast(e.message);}}
   else if(action==='export-backup'){view.modal={type:'backup-export'};render();}
-  else if(action==='export-plain-backup'){downloadText(`tracker-mesa-viva-backup-${new Date().toISOString().slice(0,10)}.json`,store.exportJSON());closeModal();showToast('Backup comum exportado.');}
+  else if(action==='export-plain-backup'){try{const mode=downloadText(`tracker-mesa-viva-backup-${new Date().toISOString().slice(0,10)}.json`,store.exportJSON());closeModal();showToast(mode==='native'?'Escolha onde salvar o backup no Android.':'Backup comum exportado.');}catch(e){showToast(e.message);}}
   else if (action === 'import-backup') { document.querySelector('#backup-file')?.click(); }
   else if (action === 'delete-notebook') { const book = getNotebook(id); if (book && window.confirm(`Excluir o caderno \"${book.title}\" e suas páginas?`)) { store.deleteNotebook(id); view.modal = null; view.route = 'notebooks'; view.notebookId = null; render(); showToast('Caderno excluído.'); } }
   else if (action === 'show-toast') showToast(button.dataset.message || 'Em desenvolvimento.');
@@ -387,7 +403,7 @@ app.addEventListener('submit',async event=>{
     if(backupForm.id==='backup-encrypt-form'){
       const envelope=await encryptBackup(store.exportJSON(),password);
       if(view.modal!==owner)return;
-      downloadText(`tracker-protegido-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(envelope,null,2));closeModal();showToast('Backup protegido exportado.');
+      const mode=downloadText(`tracker-protegido-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(envelope,null,2));closeModal();showToast(mode==='native'?'Escolha onde salvar o arquivo protegido no Android.':'Backup protegido exportado.');
     }else{
       const plaintext=await decryptBackup(owner.envelope,password);if(view.modal!==owner)return;
       const parsed=JSON.parse(plaintext);if(!Array.isArray(parsed?.notebooks)||!parsed.scene||typeof parsed.scene!=='object'||Array.isArray(parsed.scene))throw Error('O arquivo aberto não é um backup válido do Tracker.');
@@ -444,6 +460,7 @@ app.addEventListener('change', async (event) => {
       if(file.size>MAX_ENCRYPTED_BACKUP_BYTES)throw Error('O arquivo de backup é grande demais.');
       const text=await file.text(),parsed=JSON.parse(text);
       if(isEncryptedBackup(parsed)){const envelope=validateEncryptedBackup(parsed);view.modal={type:'backup-decrypt',envelope};render();return;}
+      if(isLegacyTrackerBackup(parsed)){previewLegacyBackup(parsed);return;}
       if(!Array.isArray(parsed?.notebooks)||!parsed.scene||typeof parsed.scene!=='object'||Array.isArray(parsed.scene)||parsed.ciphertext||parsed.kdf)throw Error('Arquivo de backup inválido.');
       if(typeof window.confirm==='function'&&!window.confirm('Substituir os dados desta versão pelo backup escolhido? A versão estável não será alterada.'))return;
       store.importJSON(text);showToast('Backup restaurado com sucesso.');
@@ -526,6 +543,17 @@ render();
 
 
 // Cache only the production app shell, never private data or weather requests.
-if(import.meta.env?.PROD&&typeof navigator!=='undefined'&&'serviceWorker' in navigator){
+if(import.meta.env?.PROD&&!nativeBridge()&&typeof navigator!=='undefined'&&'serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}),{once:true});
 }
+
+// The future native wrapper may call this on Android Back; return false on the desk.
+if(nativeBridge())globalThis.TrackerUIBack=()=>{
+ if(view.modal){closeModal();return true;}
+ if(view.panel){view.panel=null;render();return true;}
+ if(view.decorate){view.decorate=false;view.selectedObjectId=null;render();return true;}
+ if(view.route==='page'&&view.notebookId){openNotebook(view.notebookId);return true;}
+ if(view.route==='notebook'){navigate('notebooks');return true;}
+ if(view.route!=='desk'){navigate('desk');return true;}
+ return false;
+};

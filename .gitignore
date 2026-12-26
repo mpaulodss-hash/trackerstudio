@@ -8,3 +8,7 @@ dist/
 !.env.example
 playwright-report/
 test-results/
+
+# Generated disposable native preview, never commit APK output.
+android-preview/
+.android-preview-*/

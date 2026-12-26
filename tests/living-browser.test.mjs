@@ -119,6 +119,13 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const unlock=page.locator('#backup-decrypt-form');await unlock.locator('[name="password"]').fill('senha-incorreta-2026');await unlock.locator('button[type="submit"]').click();await page.waitForFunction(()=>document.querySelector('[data-backup-status]')?.textContent.includes('senha pode estar incorreta'));
   assert.equal((await getState(page)).life.board.reminders[0].done,true);
   await unlock.locator('[name="password"]').fill(password);await unlock.locator('button[type="submit"]').click();await page.waitForFunction(()=>!document.getElementById('backup-decrypt-form'));
+  // Import a synthetic v0.4 backup into a new notebook, not in place of current records.
+  const legacy={app:'tracker',version:1,trackers:[{id:'v04-test',title:'Legado sintético',year:Number(day.slice(0,4)),tags:[{id:'t1',label:'Dia',color:'#aabbcc',symbol:'♡'}],entries:{[day]:{tags:['t1'],value:'3',note:'nota de teste'}}}]};
+  await page.locator('#backup-file').setInputFiles({name:'antigo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
+  await page.locator('[data-action="confirm-legacy-import"]').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).notebooks.some(b=>b.pages.some(p=>p.title.includes('Legado sintético'))));
+  const migrated=(await getState(page)).notebooks.flatMap(b=>b.pages).find(p=>p.title.includes('Legado sintético'));
+  assert.match(migrated.trackerEntries[day].note,/nota de teste/);assert.equal(migrated.trackerEntries[day].value,3);assert.equal((await getState(page)).life.board.reminders[0].done,true);
   // Reload keeps records and private opt-in. Camera artifact resides in isolated storage.
   await page.reload();await page.locator('[data-scene-world]').waitFor();assert.equal((await getState(page)).life.board.reminders[0].done,true);assert.equal(await page.locator('.cycle-desk-card').count(),0);
   assert.deepEqual(errors,[]);
