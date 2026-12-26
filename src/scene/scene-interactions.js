@@ -1,0 +1,93 @@
+import { icon, escapeHtml } from '../ui/icons.js';
+import { HOTSPOT_META } from './scene-view.js';
+
+function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
+
+export function positionFromPointer(start, pointer, rect) {
+  if (!rect?.width || !rect?.height) return { x: start.x, y: start.y };
+  return {
+    x: clamp(start.x + ((pointer.x - start.startXPx) / rect.width) * 100, 3, 97),
+    y: clamp(start.y + ((pointer.y - start.startYPx) / rect.height) * 100, 4, 96)
+  };
+}
+
+export function attachScenePointerInteractions(app, { store, getState, getNotebook, view, showToast, render }) {
+  let drag = null;
+
+  function selectionToolbar() {
+    const stage = document.querySelector('#scene-stage');
+    if (!stage) return;
+    let toolbar = stage.querySelector('#selection-toolbar');
+    if (!toolbar) { toolbar = document.createElement('div'); toolbar.id = 'selection-toolbar'; toolbar.className = 'selection-toolbar'; stage.append(toolbar); }
+    const state = getState(); const id = view.selectedObjectId;
+    const selected = state.scene.objects[id] || state.scene.customObjects.find(item => item.id === id);
+    const label = selected?.notebookId ? getNotebook(selected.notebookId)?.title : HOTSPOT_META[id]?.label || selected?.label || 'Objeto';
+    toolbar.innerHTML = `<strong>${escapeHtml(label)}</strong><button data-action="object-smaller" aria-label="Diminuir objeto">−</button><button data-action="object-bigger" aria-label="Aumentar objeto">+</button><button data-action="object-rotate" aria-label="Girar objeto">${icon('rotate',14)}</button><button data-action="object-hide" aria-label="Ocultar objeto">${icon('close',14)}</button><button data-action="object-deselect" aria-label="Concluir seleção">${icon('check',14)}</button>`;
+  }
+
+  const onDown = (event) => {
+    if (!view.decorate || !event.target.closest('[data-scene-object]')) return;
+    const element = event.target.closest('[data-scene-object]');
+    const stage = document.querySelector('#scene-stage');
+    if (!stage) return;
+    event.preventDefault();
+    const rect = stage.getBoundingClientRect();
+    const x = parseFloat(element.style.left) || 0;
+    const y = parseFloat(element.style.top) || 0;
+    view.selectedObjectId = element.dataset.sceneObject;
+    view.isDragging = true;
+    drag = { id: element.dataset.sceneObject, element, startX: event.clientX, startY: event.clientY, startLeft: x, startTop: y, rect, pointerId: event.pointerId, moved: false };
+    element.setPointerCapture?.(event.pointerId);
+    document.querySelectorAll('.scene-object.is-selected').forEach(item => item.classList.remove('is-selected'));
+    element.classList.add('is-selected');
+    selectionToolbar();
+  };
+
+  const onMove = (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const position = positionFromPointer(
+      { x: drag.startLeft, y: drag.startTop, startXPx: drag.startX, startYPx: drag.startY },
+      { x: event.clientX, y: event.clientY },
+      drag.rect
+    );
+    if (Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    drag.element.style.left = `${position.x}%`;
+    drag.element.style.top = `${position.y}%`;
+  };
+
+  const onUp = (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const active = drag;
+    drag = null;
+    view.isDragging = false;
+    if (!active.moved) return;
+    const x = parseFloat(active.element.style.left);
+    const y = parseFloat(active.element.style.top);
+    const state = getState();
+    if (state.scene.objects[active.id]) store.updateSceneObject(active.id, { x, y });
+    else store.updateScene({ customObjects: state.scene.customObjects.map(item => item.id === active.id ? { ...item, x, y } : item) });
+    showToast('Posição salva.');
+    render();
+  };
+
+  const onCancel = (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag = null;
+    view.isDragging = false;
+    render();
+  };
+
+  app.addEventListener('pointerdown', onDown);
+  app.addEventListener('pointermove', onMove);
+  app.addEventListener('pointerup', onUp);
+  app.addEventListener('pointercancel', onCancel);
+
+  return () => {
+    app.removeEventListener('pointerdown', onDown);
+    app.removeEventListener('pointermove', onMove);
+    app.removeEventListener('pointerup', onUp);
+    app.removeEventListener('pointercancel', onCancel);
+    drag = null;
+  };
+}

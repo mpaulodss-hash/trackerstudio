@@ -1,0 +1,208 @@
+export const STORAGE_KEY = 'tracker-studio:prototype:v1';
+export const SCHEMA_VERSION = 1;
+
+export function makeId(prefix = 'id') {
+  const token = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+  return `${prefix}-${token}`;
+}
+
+export function createDefaultState(now = new Date()) {
+  const stamp = now.toISOString();
+  const notebooks = [
+    {
+      id: 'book-diary', title: 'Meu diário', subtitle: 'ideias, dias e memórias', emoji: '✎', category: 'Memórias',
+      cover: '#d8b6aa', coverStyle: 'linen', pages: [
+        { id: 'page-diary-1', title: 'Um lugar para escrever', type: 'diary', subtitle: 'Páginas livres para o cotidiano', updatedAt: stamp },
+        { id: 'page-diary-2', title: 'Pequenas memórias', type: 'gallery', subtitle: 'Fotos e lembranças', updatedAt: stamp }
+      ], createdAt: stamp
+    },
+    {
+      id: 'book-habits', title: 'Hábitos', subtitle: 'acompanhar sem pressa', emoji: '✿', category: 'Rotina',
+      cover: '#899d8b', coverStyle: 'botanical', pages: [
+        { id: 'page-habits-1', title: 'Meu ano em hábitos', type: 'tracker', subtitle: 'Pequenos passos, todos os dias', updatedAt: stamp },
+        { id: 'page-habits-2', title: 'Sono & energia', type: 'tracker', subtitle: 'Como foram minhas noites?', updatedAt: stamp }
+      ], createdAt: stamp
+    },
+    {
+      id: 'book-finances', title: 'Finanças', subtitle: 'clareza para escolher', emoji: '◒', category: 'Planejamento',
+      cover: '#a6a58a', coverStyle: 'grid', pages: [
+        { id: 'page-finance-1', title: 'Resumo mensal', type: 'finance', subtitle: 'Entradas, saídas e orçamento', updatedAt: stamp },
+        { id: 'page-finance-2', title: 'Metas de economia', type: 'goals', subtitle: 'Planos possíveis', updatedAt: stamp }
+      ], createdAt: stamp
+    },
+    {
+      id: 'book-reading', title: 'Leituras', subtitle: 'histórias que ficam', emoji: '▤', category: 'Biblioteca',
+      cover: '#c8b79b', coverStyle: 'paper', pages: [
+        { id: 'page-reading-1', title: 'Minha biblioteca', type: 'reading', subtitle: 'Lidos, lendo e quero ler', updatedAt: stamp }
+      ], createdAt: stamp
+    }
+  ];
+
+  const sceneObjects = {
+    diary: { id: 'diary', type: 'notebook', notebookId: 'book-diary', x: 31, y: 58, scale: 1, rotation: -7, visible: true },
+    habits: { id: 'habits', type: 'notebook', notebookId: 'book-habits', x: 45, y: 56, scale: 1, rotation: 2, visible: true },
+    finances: { id: 'finances', type: 'notebook', notebookId: 'book-finances', x: 59, y: 58, scale: 1, rotation: 6, visible: true },
+    reading: { id: 'reading', type: 'notebook', notebookId: 'book-reading', x: 73, y: 56, scale: 1, rotation: 11, visible: true },
+    window: { id: 'window', type: 'hotspot', x: 80, y: 31, scale: 1, rotation: 0, visible: true },
+    shelf: { id: 'shelf', type: 'hotspot', x: 14, y: 34, scale: 1, rotation: 0, visible: true },
+    wall: { id: 'wall', type: 'hotspot', x: 47, y: 18, scale: 1, rotation: 0, visible: true },
+    plant: { id: 'plant', type: 'hotspot', x: 87, y: 56, scale: 1, rotation: 0, visible: true },
+    clock: { id: 'clock', type: 'hotspot', x: 68, y: 17, scale: 1, rotation: 0, visible: true }
+  };
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    notebooks,
+    scene: {
+      tone: 'natural', wood: 'oak', wall: 'warm', showHints: true,
+      objects: sceneObjects,
+      customObjects: []
+    },
+    preferences: { reduceMotion: false, compact: false },
+    sampleData: {
+      trackers: [
+        { id: 'cycle', label: 'Ciclo', emoji: '◉', value: 'Dia 12', color: '#d69a9b' },
+        { id: 'workout', label: 'Treino', emoji: '↗', value: 'Concluído', color: '#91a58e' },
+        { id: 'sleep', label: 'Sono', emoji: '☾', value: '7h 30min', color: '#8f9bb0' },
+        { id: 'reading', label: 'Leitura', emoji: '▤', value: '30 min', color: '#b8a17e' },
+        { id: 'mood', label: 'Humor', emoji: '♡', value: 'Tranquilo', color: '#d9b78f' }
+      ],
+      upcoming: [
+        { id: 'up-1', date: 'Amanhã', title: 'Revisão de estudos', color: '#8f9bb0' },
+        { id: 'up-2', date: 'Sexta', title: 'Atualizar meu diário', color: '#d69a9b' },
+        { id: 'up-3', date: 'Domingo', title: 'Planejar a semana', color: '#91a58e' }
+      ]
+    },
+    createdAt: stamp,
+    updatedAt: stamp
+  };
+}
+
+function cleanNotebook(book) {
+  if (!book || typeof book !== 'object') return null;
+  const id = String(book.id || makeId('book')).slice(0, 80);
+  const pages = Array.isArray(book.pages) ? book.pages.filter(Boolean).slice(0, 500).map(page => ({
+    id: String(page.id || makeId('page')).slice(0, 80),
+    title: String(page.title || 'Página sem título').slice(0, 90),
+    type: ['tracker', 'diary', 'finance', 'reading', 'goals', 'gallery', 'notes'].includes(page.type) ? page.type : 'notes',
+    subtitle: String(page.subtitle || '').slice(0, 150),
+    updatedAt: String(page.updatedAt || new Date().toISOString()),
+    entries: page.entries && typeof page.entries === 'object' ? page.entries : {}
+  })) : [];
+  return {
+    id, title: String(book.title || 'Novo caderno').slice(0, 60), subtitle: String(book.subtitle || '').slice(0, 100),
+    emoji: String(book.emoji || '▤').slice(0, 4), category: String(book.category || 'Pessoal').slice(0, 40),
+    cover: /^#[0-9a-f]{6}$/i.test(book.cover || '') ? book.cover : '#c9b6a7',
+    coverStyle: ['linen', 'botanical', 'grid', 'paper', 'plain'].includes(book.coverStyle) ? book.coverStyle : 'plain',
+    pages, createdAt: String(book.createdAt || new Date().toISOString())
+  };
+}
+
+export function normalizeState(raw, now = new Date()) {
+  const fallback = createDefaultState(now);
+  if (!raw || typeof raw !== 'object') return fallback;
+  const notebooks = Array.isArray(raw.notebooks) ? raw.notebooks.map(cleanNotebook).filter(Boolean).slice(0, 100) : fallback.notebooks;
+  const allowedObjects = {};
+  const sourceObjects = raw.scene?.objects && typeof raw.scene.objects === 'object' ? raw.scene.objects : fallback.scene.objects;
+  for (const [key, base] of Object.entries(fallback.scene.objects)) {
+    const input = sourceObjects[key] || base;
+    allowedObjects[key] = {
+      id: key, type: base.type, ...(base.notebookId ? { notebookId: base.notebookId } : {}),
+      x: clamp(input.x, 0, 100, base.x), y: clamp(input.y, 0, 100, base.y),
+      scale: clamp(input.scale, 0.65, 1.5, 1), rotation: clamp(input.rotation, -360, 360, base.rotation),
+      visible: input.visible !== false
+    };
+  }
+  // User-created notebook objects are stored separately from the fixed room hotspots.
+  const notebookIds = new Set(notebooks.map(book => book.id));
+  for (const [key, input] of Object.entries(sourceObjects)) {
+    if (allowedObjects[key] || !input || input.type !== 'notebook' || !notebookIds.has(input.notebookId)) continue;
+    allowedObjects[key] = {
+      id: key, type: 'notebook', notebookId: input.notebookId,
+      x: clamp(input.x, 0, 100, 84), y: clamp(input.y, 0, 100, 72),
+      scale: clamp(input.scale, 0.65, 1.5, 1), rotation: clamp(input.rotation, -360, 360, 0),
+      visible: input.visible !== false
+    };
+  }
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    notebooks,
+    scene: {
+      tone: ['natural', 'sage', 'evening'].includes(raw.scene?.tone) ? raw.scene.tone : 'natural',
+      wood: ['oak', 'walnut', 'light'].includes(raw.scene?.wood) ? raw.scene.wood : 'oak',
+      wall: ['warm', 'white', 'sage'].includes(raw.scene?.wall) ? raw.scene.wall : 'warm',
+      showHints: raw.scene?.showHints !== false,
+      objects: allowedObjects,
+      customObjects: Array.isArray(raw.scene?.customObjects) ? raw.scene.customObjects.filter(item => item && typeof item === 'object').slice(0, 30).map(item => ({
+        id: String(item.id || makeId('object')).slice(0, 80), type: 'custom',
+        label: String(item.label || 'Objeto').slice(0, 40), emoji: String(item.emoji || '✿').slice(0, 8),
+        x: clamp(item.x, 0, 100, 50), y: clamp(item.y, 0, 100, 50),
+        scale: clamp(item.scale, 0.65, 1.5, 1), rotation: clamp(item.rotation, -360, 360, 0),
+        visible: item.visible !== false
+      })) : []
+    },
+    preferences: { reduceMotion: !!raw.preferences?.reduceMotion, compact: !!raw.preferences?.compact },
+    sampleData: raw.sampleData && typeof raw.sampleData === 'object' ? raw.sampleData : fallback.sampleData,
+    createdAt: String(raw.createdAt || fallback.createdAt), updatedAt: String(raw.updatedAt || fallback.updatedAt)
+  };
+}
+
+function clamp(value, min, max, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+}
+
+export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY) {
+  let state;
+  const listeners = new Set();
+  try {
+    const saved = storage?.getItem(key);
+    state = saved ? normalizeState(JSON.parse(saved)) : createDefaultState();
+  } catch {
+    state = createDefaultState();
+  }
+
+  const getState = () => structuredClone(state);
+  const commit = (next) => {
+    state = normalizeState({ ...next, updatedAt: new Date().toISOString() });
+    try { storage?.setItem(key, JSON.stringify(state)); } catch (error) { console.warn('Tracker storage write failed', error); }
+    for (const listener of listeners) listener(getState());
+    return getState();
+  };
+
+  return {
+    getState,
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    addNotebook(input) {
+      const book = cleanNotebook({ ...input, id: input.id || makeId('book'), pages: input.pages || [], createdAt: new Date().toISOString() });
+      commit({ ...state, notebooks: [...state.notebooks, book] });
+      return book;
+    },
+    updateNotebook(id, patch) {
+      const notebooks = state.notebooks.map(book => book.id === id ? cleanNotebook({ ...book, ...patch }) : book);
+      commit({ ...state, notebooks });
+    },
+    deleteNotebook(id) {
+      commit({ ...state, notebooks: state.notebooks.filter(book => book.id !== id), scene: { ...state.scene, objects: Object.fromEntries(Object.entries(state.scene.objects).filter(([, object]) => object.notebookId !== id)) } });
+    },
+    addPage(notebookId, input) {
+      const page = { id: input.id || makeId('page'), title: String(input.title || 'Nova página'), type: input.type || 'notes', subtitle: input.subtitle || '', updatedAt: new Date().toISOString(), entries: {} };
+      const notebooks = state.notebooks.map(book => book.id === notebookId ? { ...book, pages: [...book.pages, page] } : book);
+      commit({ ...state, notebooks });
+      return page;
+    },
+    updateSceneObject(id, patch) {
+      const current = state.scene.objects[id];
+      if (!current) return;
+      commit({ ...state, scene: { ...state.scene, objects: { ...state.scene.objects, [id]: { ...current, ...patch } } } });
+    },
+    updateScene(patch) { commit({ ...state, scene: { ...state.scene, ...patch } }); },
+    exportJSON() { return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2); },
+    importJSON(text) {
+      const parsed = JSON.parse(text);
+      if (!parsed || !Array.isArray(parsed.notebooks) || !parsed.scene) throw new Error('Arquivo de backup inválido.');
+      return commit(normalizeState(parsed));
+    },
+    reset() { return commit(createDefaultState()); }
+  };
+}

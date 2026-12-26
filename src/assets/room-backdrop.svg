@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" fill="none">
+  <defs>
+    <linearGradient id="wall" x1="720" y1="0" x2="720" y2="570" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F4F1E9"/>
+      <stop offset=".62" stop-color="#EDEAE1"/>
+      <stop offset="1" stop-color="#E5E0D5"/>
+    </linearGradient>
+    <linearGradient id="desk" x1="720" y1="520" x2="720" y2="900" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D4C2A7"/>
+      <stop offset=".22" stop-color="#C8B392"/>
+      <stop offset="1" stop-color="#B49D7D"/>
+    </linearGradient>
+    <linearGradient id="deskFront" x1="720" y1="770" x2="720" y2="900" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B69F7F"/>
+      <stop offset="1" stop-color="#A88F6D"/>
+    </linearGradient>
+    <linearGradient id="sideShade" x1="0" y1="0" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D6D1C5" stop-opacity=".24"/>
+      <stop offset=".2" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".8" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#B6AD9B" stop-opacity=".2"/>
+    </linearGradient>
+    <pattern id="woodgrain" width="380" height="94" patternUnits="userSpaceOnUse">
+      <path d="M0 18C76 7 152 29 230 16s105-2 150 6M-30 52c87-11 153 9 237-1s117-8 183 1M36 78c77-8 123 7 204-3s97-6 145 0" stroke="#8F795C" stroke-opacity=".12" stroke-width="2"/>
+      <path d="M50 35c42-5 75 2 120-3m96 34c32-3 55 2 88-3" stroke="#F7EAD2" stroke-opacity=".22" stroke-width="2"/>
+    </pattern>
+    <pattern id="wallSpeckle" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="6" r=".8" fill="#B5B0A3" fill-opacity=".13"/>
+      <circle cx="22" cy="24" r=".7" fill="#fff" fill-opacity=".45"/>
+    </pattern>
+  </defs>
+  <rect width="1440" height="900" fill="url(#wall)"/>
+  <rect width="1440" height="570" fill="url(#wallSpeckle)"/>
+  <rect width="1440" height="900" fill="url(#sideShade)"/>
+  <path d="M0 512H1440" stroke="#C9C3B6" stroke-opacity=".45" stroke-width="3"/>
+  <path d="M0 524H1440" stroke="#fff" stroke-opacity=".42" stroke-width="2"/>
+  <path d="M0 545C225 533 411 539 628 532s484-1 812 8V900H0V545Z" fill="url(#desk)"/>
+  <path d="M0 545C225 533 411 539 628 532s484-1 812 8" stroke="#9F8A6F" stroke-opacity=".35" stroke-width="5"/>
+  <path d="M0 545C225 533 411 539 628 532s484-1 812 8V900H0V545Z" fill="url(#woodgrain)"/>
+  <path d="M0 765C340 756 690 775 1000 761s300-1 440 4V900H0V765Z" fill="url(#deskFront)" fill-opacity=".56"/>
+  <path d="M0 778C340 769 690 788 1000 774s300-1 440 4" stroke="#8E785C" stroke-opacity=".28" stroke-width="4"/>
+  <path d="M0 817H1440" stroke="#8D775B" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M0 824H1440" stroke="#E9DCC6" stroke-opacity=".26" stroke-width="2"/>
+  <rect x="0" y="0" width="1440" height="900" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="16"/>
+</svg>

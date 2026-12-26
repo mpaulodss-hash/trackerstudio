@@ -1,0 +1,35 @@
+name: Tracker Studio CI
+
+on:
+  push:
+    branches: [main, 'feature/**', 'redesign/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run unit tests
+        run: npm test
+      - name: Build prototype
+        run: npm run build
+      - name: Upload preview bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: tracker-studio-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

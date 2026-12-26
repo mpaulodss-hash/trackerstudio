@@ -1,0 +1,15 @@
+{
+  "name": "Tracker Studio",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "forwardPorts": [5173, 4173],
+  "portsAttributes": {
+    "5173": { "label": "Tracker live preview", "onAutoForward": "openBrowser" },
+    "4173": { "label": "Tracker production preview", "onAutoForward": "notify" }
+  },
+  "postCreateCommand": "npm install",
+  "customizations": {
+    "vscode": {
+      "extensions": ["GitHub.copilot", "GitHub.copilot-chat", "dbaeumer.vscode-eslint"]
+    }
+  }
+}

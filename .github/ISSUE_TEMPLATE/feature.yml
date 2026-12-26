@@ -1,0 +1,34 @@
+name: Nova funcionalidade
+description: Propor uma melhoria no Tracker Studio
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema ou oportunidade
+      description: O que a pessoa precisa fazer ou resolver?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Comportamento esperado
+      description: Descreva o fluxo ideal e o resultado.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Como vamos verificar que ficou pronto?
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Referência visual
+      description: Inclua link do Figma ou imagem, se houver.
+    validations:
+      required: false
