@@ -249,6 +249,14 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await themed.locator('[data-theme-onboarding-apply]').click();
   assert.equal((await getState(themed)).scene.kit,'magic');
   assert.deepEqual((await getState(themed)).notebooks,savedBooks);
+  await openMenu(themed);await themed.locator('[data-theme-onboarding-open]').click();
+  await themed.locator('label.theme-kit-card').filter({has:themed.locator('input[value="magic"]')}).click();
+  await themed.locator('input[name="room-theme-layout"][value="reset"]').check();
+  await themed.locator('[data-theme-onboarding-apply]').click();
+  assert.ok((await getState(themed)).scene.customObjects.some(o=>o.art==='magic-lantern'));
+  assert.equal((await getState(themed)).life.weather.landscape,'magic');
+  assert.deepEqual((await getState(themed)).notebooks,savedBooks);
+  await captureReview(themed,'10-kit-magic-desktop');
   await themed.reload();assert.equal(await themed.locator('[data-theme-onboarding]').count(),0);
   await themed.close();
   // Emulate a phone-sized viewport without writing any real user records.

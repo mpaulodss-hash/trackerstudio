@@ -45,12 +45,12 @@ function place(art,x,y,scale,rotation=0){
 }
 export const THEME_DEFAULT_DECOR=Object.freeze({
   christmas:Object.freeze([
-    place('christmas-garland',44,8.5,.98),
+    place('christmas-garland',47,39,1.04),
     place('christmas-wreath',29,42,.88),
     place('christmas-snow-globe',13,36,.76),
     place('christmas-lantern',15,52,.8),
-    place('christmas-tree',93,69,1),
-    place('christmas-gifts',93,85,.88)
+    place('christmas-tree',78,56,1.16),
+    place('christmas-gifts',80,69,.92)
   ]),
   magic:Object.freeze([
     place('magic-spellbooks',13,20,.78),
@@ -58,7 +58,7 @@ export const THEME_DEFAULT_DECOR=Object.freeze({
     place('magic-crystal',18,36,.77),
     place('magic-mushrooms',15,52,.82),
     place('magic-celestial-globe',24,69,.82),
-    place('magic-lantern',93,80,.94)
+    place('magic-lantern',81,67,1.05)
   ]),
   medieval:Object.freeze([
     place('medieval-scroll',13,20,.84),
@@ -68,7 +68,7 @@ export const THEME_DEFAULT_DECOR=Object.freeze({
   clean:Object.freeze([
     place('clean-eucalyptus',11,51,.79),
     place('clean-travertine',16,36,.82),
-    place('clean-teacup',93,80,.89)
+    place('clean-teacup',80,72,.94)
   ])
 });
 /** Safe CSS variables; values come from the fixed manifest, never arbitrary user input. */
