@@ -34,7 +34,7 @@ export const PAPER_HEIGHT = PAPER_WIDTH * 10 / 7;
 export const GRID_COLS = 13, GRID_ROWS = 32;
 // Units are pixels on a virtual 1000px-wide sheet; the rendered page scales proportionally.
 export function gridMetrics(grid) {
-  const g=grid||{w:46.5,h:79.5,gapX:0,gapY:0};
+  const g=grid||{w:51.2,h:86.5,gapX:0,gapY:0};
   const gapX=Number(g.gapX)||0,gapY=Number(g.gapY)||0;
   return {
     colWidth:(Number(g.w)*PAPER_WIDTH/100-(GRID_COLS-1)*gapX)/GRID_COLS,
@@ -57,11 +57,11 @@ export function resizeGrid(grid,patch={}) {
   return normalizeJournalObject({...grid,w,h,gapX,gapY});
 }
 export function defaultJournalLayout() {
-  return { version: 1, paper: 'dots', background: '#fffdf7', ink: '#403b38', fill: 'split', showSymbols: false, legendMode: 'group',
+  return { version: 2, paper: 'dots', background: '#fffdf7', ink: '#403b38', fill: 'split', showSymbols: false, legendMode: 'group',
     objects: [
-      { id: 'title', kind: 'title', x: 6, y: 3.7, w: 88, h: 8.5, font: 'lettering', size: 8.2, color: '#38322f', align: 'center', rotation: 0, opacity: 1 },
-      { id: 'grid', kind: 'grid', x: 5, y: 14, w: 46.5, h: 79.5, gapX: 0, gapY: 0, rotation: 0, opacity: 1 },
-      { id: 'legend', kind: 'legend', x: 57, y: 18, w: 37, h: 42, font: 'mono', size: 2.2, color: '#403b38', align: 'left', rotation: 0, opacity: 1 },
+      { id: 'title', kind: 'title', x: 6, y: 2.2, w: 88, h: 8.4, font: 'lettering', size: 8.2, color: '#38322f', align: 'center', rotation: 0, opacity: 1 },
+      { id: 'grid', kind: 'grid', x: 4, y: 11.2, w: 51.2, h: 86.5, gapX: 0, gapY: 0, rotation: 0, opacity: 1 },
+      { id: 'legend', kind: 'legend', x: 59, y: 16, w: 35, h: 44, font: 'mono', size: 2.2, color: '#403b38', align: 'left', rotation: 0, opacity: 1 },
       { id: 'botanical-first', kind: 'sticker', sticker: 'botanical', x: 61, y: 68, w: 27, h: 22, color: '#8b9b7d', rotation: 0, opacity: .92 }
     ]
   };
@@ -105,7 +105,21 @@ export function normalizeJournalLayout(raw) {
   }
   for (const id of CORE_IDS) if (!ids.has(id)) objects.push(defaults.objects.find(o => o.id === id));
   if (objects.length > MAX_OBJECTS) objects = [...objects.filter(o => CORE_IDS.includes(o.id)), ...objects.filter(o => !CORE_IDS.includes(o.id)).slice(0,MAX_OBJECTS-3)];
-  return { version: 1, paper: member(raw.paper,JOURNAL_PAPERS,'dots'), background: color(raw.background,defaults.background), ink: color(raw.ink,defaults.ink), fill: member(raw.fill,JOURNAL_FILLS,'split'), showSymbols: raw.showSymbols === true, legendMode: raw.legendMode === 'individual' ? 'individual' : 'group', objects };
+  // Migrate only the untouched v1 arrangement. Customized positions, sizes and spacing stay intact.
+  const oldGeometry={ title:{x:6,y:3.7,w:88,h:8.5}, grid:{x:5,y:14,w:46.5,h:79.5}, legend:{x:57,y:18,w:37,h:42} };
+  const unchanged=id=>{
+    const item=objects.find(o=>o.id===id);
+    return item&&Object.entries(oldGeometry[id]).every(([k,v])=>Math.abs(item[k]-v)<.0001);
+  };
+  const oldGrid=objects.find(o=>o.id==='grid');
+  if(raw.version!==2&&unchanged('grid')&&unchanged('title')&&unchanged('legend')&&!oldGrid.gapX&&!oldGrid.gapY){
+    objects=objects.map(o=>{
+      if(!oldGeometry[o.id])return o;
+      const n=defaults.objects.find(i=>i.id===o.id);
+      return normalizeJournalObject({...o,x:n.x,y:n.y,w:n.w,h:n.h});
+    });
+  }
+  return { version: 2, paper: member(raw.paper,JOURNAL_PAPERS,'dots'), background: color(raw.background,defaults.background), ink: color(raw.ink,defaults.ink), fill: member(raw.fill,JOURNAL_FILLS,'split'), showSymbols: raw.showSymbols === true, legendMode: raw.legendMode === 'individual' ? 'individual' : 'group', objects };
 }
 export const layoutImageChars = layout => (layout?.objects || []).reduce((n,o) => n + (o?.kind === 'image' && typeof o.src==='string' ? o.src.length : 0),0);
 export const JOURNAL_IMAGE_BUDGET = MAX_IMAGES_TOTAL;
@@ -228,7 +242,7 @@ function renderObject(o,page,layout,editing,selected){
   }
   if(o.kind==='sticker') content=stickerMarkup(o);
   if(o.kind==='image') content='<img src="'+o.src+'" alt="'+esc(o.alt||'Imagem da página')+'" draggable="false">';
-  return '<div class="journal-object journal-'+o.kind+(editing?' is-editable':'')+(editing&&selected===o.id?' is-selected':'')+'" data-journal-id="'+esc(o.id)+'" style="'+style+'"><div class="journal-object-content">'+content+'</div>'+(editing?'<span class="journal-resize" aria-hidden="true"></span>':'')+'</div>';
+  return '<div class="journal-object journal-object--'+o.kind+(editing?' is-editable':'')+(editing&&selected===o.id?' is-selected':'')+'" data-journal-id="'+esc(o.id)+'" style="'+style+'"><div class="journal-object-content">'+content+'</div>'+(editing?'<span class="journal-resize" aria-hidden="true"></span>':'')+'</div>';
 }
 const btn=(action,label,extra='')=>'<button type="button" class="journal-button" data-action="'+action+'" '+extra+'>'+label+'</button>';
 const field=(name,label,control)=>'<label class="journal-field"><span>'+label+'</span>'+control+'</label>';
@@ -383,4 +397,5 @@ async function prepareImage(file){
     throw new Error('A imagem é grande demais. Experimente uma foto menor.');
   }finally{URL.revokeObjectURL(url);}
 }
+
 

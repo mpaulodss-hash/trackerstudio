@@ -47,6 +47,16 @@ test('main app performs an initial render with the expected workspace', async ()
     }
     click('open-page', { bookId: 'book-habits', pageId: 'page-habits-1' });
     assert.match(stubs.app.innerHTML, /journal-grid/);
+    assert.match(stubs.app.innerHTML, /Folha 1 de 2/);
+    assert.match(stubs.app.innerHTML, /data-page-turn="open"/);
+    click('turn-page',{delta:'1'});
+    assert.match(stubs.app.innerHTML, /Folha 2 de 2/);
+    assert.match(stubs.app.innerHTML, /data-page-turn="next"/);
+    click('turn-page',{delta:'1'});
+    assert.match(stubs.app.innerHTML, /Folha 2 de 2/);
+    click('turn-page',{delta:'-1'});
+    assert.match(stubs.app.innerHTML, /Folha 1 de 2/);
+    assert.match(stubs.app.innerHTML, /data-page-turn="previous"/);
     click('journal-focus');
     assert.match(stubs.app.innerHTML, /journal-grid-expanded/);
     assert.match(stubs.app.innerHTML, /data-action="edit-tracker-entry"/);
@@ -58,6 +68,8 @@ test('main app performs an initial render with the expected workspace', async ()
     assert.match(stubs.app.innerHTML, /data-action="edit-tracker-entry"/);
     click('journal-toggle');
     assert.match(stubs.app.innerHTML, /Concluir edição/);
+    click('turn-page',{delta:'1'});
+    assert.match(stubs.app.innerHTML, /Folha 1 de 2/);
     assert.doesNotMatch(stubs.app.innerHTML, /data-action="edit-tracker-entry"/);
   } finally {
     globalThis.document = previous.document;
@@ -67,4 +79,5 @@ test('main app performs an initial render with the expected workspace', async ()
     fs.rmSync(mainPath, { force: true });
   }
 });
+
 

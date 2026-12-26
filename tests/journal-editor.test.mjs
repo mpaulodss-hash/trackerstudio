@@ -102,7 +102,7 @@ test('editor interactions persist style, title, move and undo / redo; tracker da
   act('journal-toggle');assert.equal(view.journal.editing,true);
   await change('text','Título novo');assert.equal(getPage(s).title,'Título novo');
   await change('layer','grid');await change('x','12');assert.equal(getPage(s).journal.objects.find(o=>o.id==='grid').x,12);
-  act('journal-undo');assert.equal(getPage(s).journal.objects.find(o=>o.id==='grid').x,5);
+  act('journal-undo');assert.equal(getPage(s).journal.objects.find(o=>o.id==='grid').x,defaultJournalLayout().objects.find(o=>o.id==='grid').x);
   act('journal-redo');assert.equal(getPage(s).journal.objects.find(o=>o.id==='grid').x,12);
   act('journal-new-text');const id=view.journal.selected;assert.ok(getPage(s).journal.objects.some(o=>o.id===id));
   await change('text','Minha frase');assert.equal(getPage(s).journal.objects.find(o=>o.id===id).text,'Minha frase');
@@ -213,4 +213,30 @@ test('grid inspector controls persist dimensions and spacing without changing da
   assert.equal(grid.gapX,2);assert.equal(grid.gapY,3);
   assert.deepEqual(getPage(s).trackerEntries,before);
   assert.deepEqual(getPage(s).journal.objects.find(o=>o.id==='title'),beforeTitle);
+});
+
+
+
+test('table frame is not a CSS grid itself; only the inner calendar is a grid',()=>{
+  const page={id:'p',title:'Meu tracker',tracker:createTrackerDefinition({year:2026}),journal:defaultJournalLayout()};
+  const html=renderJournalPage(page,{editing:true,selected:'grid'});
+  assert.match(html,/class="journal-object journal-object--grid is-editable is-selected"/);
+  assert.match(html,/data-journal-id="grid"[^>]*><div class="journal-object-content"><div class="journal-grid"/);
+  assert.doesNotMatch(html,/class="journal-object journal-grid(?:\s|")/);
+  assert.equal((html.match(/class="journal-grid"/g)||[]).length,1);
+  const m=gridMetrics(page.journal.objects.find(o=>o.id==='grid'));
+  assert.ok(m.colWidth>=39);assert.ok(m.rowHeight>=38);
+});
+test('old untouched layout receives larger default while customized grid remains unchanged',()=>{
+  const original=defaultJournalLayout();
+  const old={...original,version:1,objects:original.objects.map(o=>o.id==='grid'?{...o,x:5,y:14,w:46.5,h:79.5}:o.id==='title'?{...o,x:6,y:3.7,w:88,h:8.5}:o.id==='legend'?{...o,x:57,y:18,w:37,h:42}:o)};
+  const migrated=normalizeJournalLayout(old);
+  assert.equal(migrated.version,2);
+  assert.equal(migrated.objects.find(o=>o.id==='grid').w,51.2);
+  assert.equal(migrated.objects.find(o=>o.id==='grid').h,86.5);
+  const custom={...old,objects:old.objects.map(o=>o.id==='grid'?{...o,w:62,gapX:2,x:7}:o)};
+  const preserved=normalizeJournalLayout(custom);
+  assert.equal(preserved.objects.find(o=>o.id==='grid').w,62);
+  assert.equal(preserved.objects.find(o=>o.id==='grid').gapX,2);
+  assert.equal(preserved.objects.find(o=>o.id==='grid').x,7);
 });

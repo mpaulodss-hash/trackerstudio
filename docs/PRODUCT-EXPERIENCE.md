@@ -45,3 +45,17 @@ A referência principal da cena clean em semi-3D é o ambiente com mesa de madei
 - **Caderno aberto:** transição delicada ao abrir e fechar, índice/páginas com marcadores, possibilidade de arrumar, renomear e reordenar páginas. Um clique/toque abre cada página; modo de edição permanece claramente separado.
 - **Mesa semi-3D:** manter a perspectiva em primeira pessoa, materiais naturais e uma iluminação coerente com a referência. Cadernos realmente pousados na mesa, decoração escolhida pelo usuário; nenhum efeito obrigatório que atrapalhe a acessibilidade ou o desempenho em Android. Priorizar recursos offline.
 - **Grade acessível:** escala da folha a 100% e visão ajustada coexistem com modo de marcação ampliado (área de toque de pelo menos 44px), sem alterar o desenho salvo. Cada coluna, linha e espaço é ajustável separadamente. Cabeçalhos de meses por inicial, nomes completos nos rótulos acessíveis.
+
+
+## Correção de proporção e experiência de virar folhas
+A moldura posicionável da tabela e a grade interna agora usam classes distintas. O objeto inteiro é ocupado pela grade de 13 por 32 posições, sem que a tabela fique reduzida a uma única célula da própria moldura. O tamanho padrão da folha e da grade é maior. A migração amplia exclusivamente layouts antigos que ainda tinham as dimensões padrão; os layouts personalizados, marcações e legendas permanecem intactos.
+
+A primeira implementação de virada de folha inclui:
+- Abrir o caderno pela capa; navegar para a próxima/anterior pelo índice e pelas abas.
+- Navegar com setas do teclado e deslizar no contador de folhas, sem interferir com gestos da grade ou o modo de personalização.
+- Efeito leve de folha virando com perspectiva e sombra, com respeito à preferência de movimento reduzido. Não é uma animação 3D de malha completa; a futura cena pode elevar o realismo depois do estilo aprovado.
+- Manter cada folha, dados e estilo próprios; impedir viradas acidentais enquanto a página está em edição.
+
+Direções de arte em avaliação: Ateliê Botânico (linho, sálvia, marfim, materiais naturais e bordados discretos) e Papelaria Rosé (tons rosados suaves, costuras e fitas, papelaria e adesivos). Ambas mantêm a mesa clean semi-3D como base. Selecionar ou combinar as opções antes da próxima etapa de produção dos elementos gráficos e editor livre de capas.
+
+**Direção escolhida pelo usuário: Papelaria Rosé.** A mesa permanece clean, em madeira clara e luz natural, com capas costuradas e fitas, papel marfim, detalhes de scrapbook e elementos gráficos removíveis. Paletas, materiais e ícones devem continuar sendo escolhas do usuário, não bloqueados pelo tema. Não transformar o app em imagem estática: os elementos interativos devem ser independentes.

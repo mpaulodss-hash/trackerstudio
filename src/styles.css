@@ -613,3 +613,40 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .journal-inspector.is-grid-selected .journal-inspector-section:nth-child(2) { order:-1; border-top:0; padding-top:0; margin-top:0; }
 .journal-inspector.is-grid-selected .journal-inspector-section:first-child { border-top:1px solid #ded4c9; padding-top:14px; margin-top:14px; }
 @media(max-width:990px) { .journal-layout.is-grid-editing .journal-inspector {order:-1;} }
+
+
+/* The movable object is a frame, never a CSS grid. Only the inner calendar is a grid. */
+.journal-workspace .journal-object--grid { display:block; }
+.journal-workspace .journal-object--grid > .journal-object-content { display:block; width:100%; height:100%; min-width:0; min-height:0; padding:0; }
+.journal-workspace .journal-object--grid .journal-grid { width:100%; height:100%; min-width:0; min-height:0; }
+.journal-workspace .journal-object--legend,.journal-workspace .journal-object--legend-item { display:block; }
+.journal-object--title .journal-writing { line-height:1.1; }
+.journal-workspace .journal-paper.is-zoomed { width:1120px; max-width:none; }
+
+/* A tactile, quiet notebook navigation, with tabs and a modest paper-fold transition. */
+.notebook-open-button { display:inline-flex; align-items:center; gap:5px; border:1px solid #493d3430; border-radius:7px; padding:8px 11px; font:600 12px/1.2 system-ui,sans-serif; color:#403c32; background:#fffcf0d9; box-shadow:0 2px 4px #392a1b17; cursor:pointer; }
+.notebook-open-button:hover { background:#fffdf6; }
+.large-cover-bottom { align-items:center; gap:9px; flex-wrap:wrap; }
+.book-page-nav { display:grid; grid-template-columns:minmax(0,1fr) minmax(94px,auto) minmax(0,1fr); align-items:center; gap:12px; background:linear-gradient(180deg,#fffdf5,#eee5d7); border:1px solid #ded3c0; border-radius:14px 14px 5px 5px; padding:10px 12px; box-shadow:0 4px 0 #e9e1d3,0 6px 16px #49392013; margin:0 0 14px; color:#544b3c; }
+.book-turn-button { display:flex; align-items:center; justify-content:flex-start; gap:8px; min-width:0; min-height:46px; color:#51493b; background:#fdfaf1; border:1px solid #ded3c1; border-radius:10px 5px 5px 10px; padding:6px 10px; cursor:pointer; box-shadow:0 2px 4px #3e34211b; }
+.book-turn-button.next { justify-content:flex-end; border-radius:5px 10px 10px 5px; }
+.book-turn-button>span { font:500 30px/1 Georgia,serif; }
+.book-turn-button small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:600; }
+.book-turn-button:disabled { opacity:.38; box-shadow:none; cursor:default; }
+.book-turn-button:not(:disabled):hover { background:#f0e6d3; }
+.book-page-counter { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:3px; font-size:13px; color:#594e3d; touch-action:pan-y; user-select:none; min-height:44px; }
+.book-page-counter>span {font:600 15px/1.15 Georgia,serif;}
+.book-page-counter>small {font-size:10px;color:#766e61;}
+.book-page-counter:focus-visible {outline:2px solid #a98176;outline-offset:3px;}
+.book-page-leaf { position:relative; min-width:0; transform-origin:left center; isolation:isolate; }
+.book-page-leaf[data-page-turn] { animation:leaf-open .42s cubic-bezier(.2,.7,.25,1) both; }
+.book-page-leaf[data-page-turn=next] { animation:leaf-next .45s cubic-bezier(.22,.72,.22,1) both; transform-origin:left center; }
+.book-page-leaf[data-page-turn=previous] { animation:leaf-prev .45s cubic-bezier(.22,.72,.22,1) both; transform-origin:right center; }
+.book-page-leaf[data-page-turn]::after { position:absolute;content:"";inset:0;pointer-events:none;background:linear-gradient(100deg,#493a2c24 0%,#fffaf330 22%,transparent 49%);z-index:12;animation:leaf-fold .45s ease-out both; }
+.book-page-leaf[data-page-turn=previous]::after { background:linear-gradient(260deg,#493a2c24 0%,#fffaf330 22%,transparent 49%); }
+@keyframes leaf-open { from{opacity:0;transform:perspective(1400px) rotateY(-13deg) scaleX(.96) translateY(8px)} to{opacity:1;transform:perspective(1400px) rotateY(0deg) scaleX(1) translateY(0)} }
+@keyframes leaf-next { 0%{opacity:.4;transform:perspective(1600px) rotateY(-24deg) translateX(8px)} 100%{opacity:1;transform:perspective(1600px) rotateY(0deg) translateX(0)} }
+@keyframes leaf-prev { 0%{opacity:.4;transform:perspective(1600px) rotateY(24deg) translateX(-8px)} 100%{opacity:1;transform:perspective(1600px) rotateY(0deg) translateX(0)} }
+@keyframes leaf-fold { from{opacity:1;} to{opacity:0;} }
+@media(max-width:620px) { .book-page-nav{gap:5px;padding:7px 6px;grid-template-columns:1fr minmax(95px,auto) 1fr} .book-turn-button{justify-content:center;min-width:44px;padding:6px}.book-turn-button.next{justify-content:center}.book-turn-button small{display:none}.book-page-counter>small{font-size:9px} }
+@media(prefers-reduced-motion:reduce) { .book-page-leaf[data-page-turn],.book-page-leaf[data-page-turn]::after { animation:none!important;transform:none!important;opacity:1; } .book-page-leaf[data-page-turn]::after{display:none;} }
