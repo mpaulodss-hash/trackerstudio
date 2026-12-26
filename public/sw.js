@@ -1,5 +1,5 @@
 /* Tracker Living Desk. App-shell assets only; personal records remain in local storage. */
-const CACHE='tracker-living-desk-shell-20261226-experience-v8';
+const CACHE='tracker-living-desk-shell-20261226-experience-v9';
 const SCOPE=new URL('./',self.registration.scope);
 const INDEX=new URL('index.html',SCOPE).href;
 const LOCAL_ASSET=/\.(?:js|css|svg|webp|png|jpg|jpeg|woff2?|webmanifest)$/i;

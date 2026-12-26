@@ -97,10 +97,10 @@ function vignette(kit,meta){
   const art=rasterFor(kit,PREVIEW_PROP[kit]||'plant-succulent')||rasterFor(kit,'plant-pothos');
   const fixtureSource=id=>{const asset=fixtureModel(id,fixtureKitDefaults(kit,id))?.asset;return asset?'./assets/'+asset:rasterFor(kit,id);};
   const shelf=fixtureSource('shelf'),window=fixtureSource('window'),clock=fixtureSource('clock');
-  const landscape=PREVIEW_VIEWS[kit]||'field';
+  const landscape=PREVIEW_VIEWS[kit]||'field',windowVariant=fixtureKitDefaults(kit,'window').variant;
   return '<div class="theme-kit-vignette" data-preview-kit="'+kit+'" aria-hidden="true" style="--preview-wall:'+esc(meta.palette[0])+';--preview-desk:'+esc(meta.palette[1])+';--preview-accent:'+esc(meta.palette[2])+'">'+
     img(base,'theme-preview-backplate')+
-    (window?img('./assets/room-view-'+landscape+'.webp','theme-preview-view')+img(window,'theme-preview-window'): '<i class="theme-preview-drawn-window"></i>')+
+    (window?'<span class="theme-preview-window-stack" data-preview-window="'+esc(windowVariant)+'">'+img('./assets/room-view-'+landscape+'.webp','theme-preview-view')+img(window,'theme-preview-window')+'</span>':'<i class="theme-preview-drawn-window"></i>')+
     (shelf?img(shelf,'theme-preview-shelf'):'<i class="theme-preview-drawn-shelf"></i>')+
     img(clock,'theme-preview-clock')+
     (art?img(art,'theme-preview-prop'):'<i class="theme-preview-drawn-plant">✿</i>')+
@@ -118,9 +118,9 @@ export function renderThemeOnboarding(state,view={}){
   return '<div class="theme-onboarding-backdrop" data-theme-onboarding><section class="theme-onboarding-panel" role="dialog" aria-modal="true" aria-labelledby="theme-onboarding-title" aria-describedby="theme-onboarding-description">'+
     '<header class="theme-onboarding-heading"><span class="theme-onboarding-overline"><span aria-hidden="true">✧</span> SEU CANTINHO</span><button type="button" class="theme-dismiss-icon" data-theme-onboarding-dismiss aria-label="Fechar escolha de ambiente">'+icon('close',19)+'</button>'+
     '<h2 id="theme-onboarding-title">'+(first?'Um lugar para você<em>.</em>':'Uma nova atmosfera<em>.</em>')+'</h2><p id="theme-onboarding-description">'+(first?'Escolha o ateliê em que você quer começar. Cada detalhe pode mudar com você.':'Experimente outra estética sem apagar seu mundo. Você pode reorganizar os detalhes quando quiser.')+'</p></header>'+
-    '<form id="theme-onboarding-form"><fieldset class="theme-kit-grid"><legend>Escolha seu estilo</legend>'+Object.entries(ROOM_KITS).map(([id,k])=>themeOption(id,k,current)).join('')+'</fieldset>'+
+    '<form id="theme-onboarding-form"><div class="theme-onboarding-body"><fieldset class="theme-kit-grid"><legend>Escolha seu estilo</legend>'+Object.entries(ROOM_KITS).map(([id,k])=>themeOption(id,k,current)).join('')+'</fieldset>'+
     (first?'<input type="hidden" name="room-theme-layout" value="reset">':'<fieldset class="theme-layout-choices"><legend>Como aplicar?</legend><label><input type="radio" name="room-theme-layout" value="keep"'+(layout==='keep'?' checked':'')+'><span><strong>Somente a atmosfera</strong><small>Mantenha suas posições, molduras e cores personalizadas.</small></span></label><label><input type="radio" name="room-theme-layout" value="reset"'+(layout==='reset'?' checked':'')+'><span><strong>Recomeçar a decoração</strong><small>Reorganize a mobília e os adornos do kit escolhido. Seus cadernos, fotos e objetos pessoais ficam.</small></span></label></fieldset>')+
-    '<footer class="theme-onboarding-footer"><p class="theme-onboarding-security">'+icon('checkCircle',15)+' <span>Seus cadernos, anotações e imagens continuam salvos neste aparelho.</span></p><p data-theme-onboarding-status class="theme-onboarding-status" role="status"></p><div class="theme-onboarding-actions"><button type="button" class="button button-ghost" data-theme-onboarding-dismiss>'+(first?'Escolher depois':'Cancelar')+'</button><button type="submit" class="button button-primary" data-theme-onboarding-apply>'+(first?'Entrar no meu espaço':'Aplicar atmosfera')+' <span aria-hidden="true">→</span></button></div></footer>'+
+    '</div><footer class="theme-onboarding-footer"><p class="theme-onboarding-security">'+icon('checkCircle',15)+' <span>Seus cadernos, anotações e imagens continuam salvos neste aparelho.</span></p><p data-theme-onboarding-status class="theme-onboarding-status" role="status"></p><div class="theme-onboarding-actions"><button type="button" class="button button-ghost" data-theme-onboarding-dismiss>'+(first?'Escolher depois':'Cancelar')+'</button><button type="submit" class="button button-primary" data-theme-onboarding-apply>'+(first?'Entrar no meu espaço':'Aplicar atmosfera')+' <span aria-hidden="true">→</span></button></div></footer>'+
     '</form></section></div>';
 }
 

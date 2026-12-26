@@ -483,7 +483,12 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const laptop=await browser.newPage({viewport:{width:1366,height:633},locale:'pt-BR',timezoneId:'America/Sao_Paulo'});
   activeReviewPage=laptop;
   if(visualReview)await laptop.clock.setFixedTime(new Date('2026-12-26T15:00:00Z'));
-  await laptop.goto(origin);await laptop.locator('label.theme-kit-card').filter({has:laptop.locator('input[value="rose"]')}).click();await laptop.locator('[data-theme-onboarding-apply]').click();
+  await laptop.goto(origin);
+  const laptopWelcome=laptop.locator('.theme-onboarding-panel');await assertPanelBounds(laptopWelcome,'first-user choice');
+  assert.ok(await laptopWelcome.locator('[data-theme-onboarding-apply]').evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.bottom<=innerHeight&&el.contains(hit);}), 'first-use CTA visible without scrolling');
+  const cleanThumbnails=await laptopWelcome.locator('.theme-preview-window-stack').evaluateAll(nodes=>nodes.every(n=>{const r=n.getBoundingClientRect(),p=n.querySelector('.theme-preview-view').getBoundingClientRect();return p.left>=r.left&&p.right<=r.right&&p.top>=r.top&&p.bottom<=r.bottom;}));assert.ok(cleanThumbnails);
+  await captureReview(laptop,'00b-boas-vindas-notebook');
+  await laptop.locator('label.theme-kit-card').filter({has:laptop.locator('input[value="rose"]')}).click();await laptop.locator('[data-theme-onboarding-apply]').click();
   await laptop.locator('[data-scene-world]').waitFor();assert.equal((await getState(laptop)).scene.camera.overview,true);
   await laptop.locator('[data-camera="desk"]').click();
   const laptopGeometry=await laptop.evaluate(()=>{const stage=document.querySelector('.scene-stage'),world=document.querySelector('[data-scene-world]');return {factor:world.offsetWidth/stage.clientWidth,height:stage.clientHeight};});
@@ -645,7 +650,10 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
   activeReviewPage=mobile;
   if(visualReview)await mobile.clock.setFixedTime(new Date('2026-12-26T01:30:00Z'));
-  await mobile.goto(origin);await mobile.locator('[data-theme-onboarding-dismiss]').last().click();await mobile.locator('[data-action="enable-layered"]').click();await mobile.locator('.scene-camera-controls').waitFor();
+  await mobile.goto(origin);await assertPanelBounds(mobile.locator('.theme-onboarding-panel'),'mobile first-user choice');
+  assert.ok(await mobile.locator('[data-theme-onboarding-apply]').evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.bottom<=innerHeight&&el.contains(hit);}));
+  await captureReview(mobile,'00c-boas-vindas-mobile');
+  await mobile.locator('[data-theme-onboarding-dismiss]').last().click();await mobile.locator('[data-action="enable-layered"]').click();await mobile.locator('.scene-camera-controls').waitFor();
   await assertMuralFits(mobile);await mobile.waitForFunction(()=>document.querySelector('.layered-room-shell [data-raster-ready="true"]'));await captureReview(mobile,'07-mesa-viva-mobile');
   await mobile.locator('[data-action="room-camera-toggle"]').click();
   const pan=mobile.locator('[data-camera="right"]');const panBox=await pan.boundingBox();assert.ok(panBox.width>=44&&panBox.height>=44,'mobile pan touch target');await pan.tap();assert.ok((await getState(mobile)).scene.camera.x>50);

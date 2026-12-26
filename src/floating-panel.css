@@ -220,3 +220,40 @@ body:has(.modal-backdrop,.side-panel-backdrop,.theme-onboarding-backdrop){overfl
  .fp-panel[data-fp-layout="managed"][data-fp-mode="mobile"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head)>.fp-tools{grid-column:2;grid-row:1;margin:0}
  .fp-panel[data-fp-layout="managed"][data-fp-mode="mobile"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head)>button:not(.fp-control){grid-column:3;grid-row:1}
 }
+/* Welcome is a bounded dialog with a dedicated scrolling body. Its choice
+   buttons never overlap the cards and the primary action is always reachable. */
+.fp-panel[data-fp-kind="onboarding"][data-fp-layout="managed"]{
+ display:flex!important;flex-direction:column;overflow:hidden!important;
+}
+.fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading{flex:0 0 auto;position:relative;top:auto;margin:0}
+.fp-panel[data-fp-kind="onboarding"] #theme-onboarding-form{
+ display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:0;overflow:hidden;
+}
+.fp-panel[data-fp-kind="onboarding"] .theme-onboarding-body{
+ flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;
+ padding:10px 27px 12px;scrollbar-width:thin;touch-action:pan-y;
+}
+.fp-panel[data-fp-kind="onboarding"] .theme-onboarding-footer{
+ flex:0 0 auto;position:static;margin:0;padding:9px 18px 12px;
+}
+.fp-panel[data-fp-kind="onboarding"] .theme-onboarding-security{margin:0 0 7px}
+@media(min-width:761px) and (max-height:780px){
+ .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading{padding:9px 22px 7px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading h2{font-size:30px;margin:3px 0 2px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading p{font-size:12px;line-height:1.25}
+ .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading .fp-tools{margin-top:4px}
+ .fp-panel[data-fp-kind="onboarding"] .fp-control{min-height:30px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-kit-card-body{min-height:145px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-kit-vignette{height:86px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-kit-card-copy{padding:5px 5px 2px;gap:3px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-kit-card-copy small{font-size:10px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-kit-palette i{width:10px;height:10px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-kit-grid{gap:8px}
+}
+@media(max-width:760px){
+ .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-body{padding:8px 12px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading{padding:10px 26px 7px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading h2{font-size:26px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-footer{padding:7px 8px 9px}
+ .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-security{font-size:10px;line-height:1.15}
+}

@@ -34,15 +34,15 @@
 /* Outdoor life is an overlay of tiny landscape-specific details. No furniture transforms or fast flashes. */
 .weather-pictorial-static .weather-pictorial-day,.weather-pictorial-static .weather-pictorial-night{filter:none!important;opacity:1!important;transition:none!important}
 .outdoor-drift{pointer-events:none;transform-box:fill-box;transform-origin:center}
-.weather-window .outdoor-clouds{animation:outdoor-cloud-drift 27s linear infinite alternate}
-.weather-window .outdoor-birds{animation:outdoor-birds-drift 18s ease-in-out infinite}
-.weather-window .outdoor-ripples{animation:outdoor-water-shimmer 6s ease-in-out infinite alternate}
-.weather-window .outdoor-petals{animation:outdoor-petals-drift 9s ease-in-out infinite alternate}
+.weather-window .outdoor-clouds{animation:outdoor-cloud-drift 34s ease-in-out -8s infinite alternate}
+.weather-window .outdoor-birds{animation:outdoor-birds-drift 23s linear -8s infinite}
+.weather-window .outdoor-ripples{animation:outdoor-water-shimmer 6s ease-in-out -1.4s infinite alternate}
+.weather-window .outdoor-petals{animation:outdoor-petals-drift 12s ease-in-out -3s infinite alternate}
 .weather-window .outdoor-flurries{animation:outdoor-snow-drift 9s linear infinite alternate}
 .weather-window .outdoor-fireflies{animation:outdoor-firefly-drift 7s ease-in-out infinite alternate}
 @keyframes outdoor-cloud-drift{from{transform:translateX(-16px)}to{transform:translateX(50px)}}
-@keyframes outdoor-birds-drift{0%,100%{transform:translateX(-7px);opacity:.36}20%,80%{opacity:.66}50%{transform:translate(90px,-8px);opacity:.72}}
-@keyframes outdoor-water-shimmer{from{transform:translate(-4px,0);opacity:.18}to{transform:translate(8px,3px);opacity:.48}}
+@keyframes outdoor-birds-drift{0%{transform:translate(-65px,4px);opacity:0}12%{opacity:.65}48%{transform:translate(75px,-3px);opacity:.76}88%{opacity:.65}100%{transform:translate(214px,-12px);opacity:0}}
+@keyframes outdoor-water-shimmer{from{transform:translate(-3px,-.7px);opacity:.34}to{transform:translate(5px,1.7px);opacity:.62}}
 @keyframes outdoor-petals-drift{from{transform:translate(-10px,-10px);opacity:.5}to{transform:translate(16px,14px) rotate(9deg);opacity:.83}}
 @keyframes outdoor-snow-drift{from{transform:translate(-6px,-11px);opacity:.42}to{transform:translate(13px,24px);opacity:.77}}
 @keyframes outdoor-firefly-drift{from{transform:translate(-3px,3px);opacity:.43}to{transform:translate(8px,-6px);opacity:.84}}
@@ -64,3 +64,21 @@
 .weather-window.compact .weather-window-caption,.weather-window.compact>small{display:none!important}
 .weather-window .outdoor-citylight{animation:outdoor-city-glow 7s ease-in-out infinite alternate}
 @keyframes outdoor-city-glow{from{opacity:.22}to{opacity:.55}}
+/* Small independent phases make the painted vista feel less mechanically
+   synchronized. Only transforms and opacity, scoped to the visible glass. */
+.weather-window .outdoor-cloud-near{animation:outdoor-cloud-parallax 23s ease-in-out -5s infinite alternate}
+.weather-window .outdoor-cloud-far{animation:outdoor-cloud-parallax 41s ease-in-out -17s infinite alternate-reverse;opacity:.78}
+@keyframes outdoor-cloud-parallax{from{transform:translateX(-8px) scaleX(.97)}to{transform:translateX(13px) scaleX(1.03)}}
+.weather-pictorial:is([data-ambient-landscape="magic"],[data-ambient-landscape="garden"]) .outdoor-birds{animation-delay:-12s}
+.weather-pictorial[data-ambient-landscape="forest"] .outdoor-birds{animation-delay:-5s}
+.weather-window .outdoor-bird-wing{animation:outdoor-wing-beat 1.35s ease-in-out infinite alternate}
+.weather-window .outdoor-bird-wing:nth-child(2){animation-duration:1.08s;animation-delay:-.54s}
+.weather-window .outdoor-bird-wing:nth-child(3){animation-duration:1.57s;animation-delay:-.92s}
+@keyframes outdoor-wing-beat{0%,35%{transform:scaleY(.76)}85%,100%{transform:scaleY(1.13)}}
+.weather-window .outdoor-ripple-line{animation:outdoor-ripple-slide 4.8s ease-in-out -.6s infinite alternate}
+.weather-window .outdoor-ripple-line:nth-child(even){animation-duration:6.2s;animation-delay:-2.2s;animation-direction:alternate-reverse}
+.weather-window .outdoor-ripple-line:nth-child(3n){animation-duration:7.3s;animation-delay:-4s}
+@keyframes outdoor-ripple-slide{from{transform:scaleX(.83);opacity:.5}to{transform:scaleX(1.12);opacity:1}}
+.weather-window .outdoor-leaf-flutter{animation:outdoor-leaf-sway 4.2s ease-in-out -.9s infinite alternate}
+.weather-window .outdoor-leaf-flutter:nth-child(even){animation-duration:5.7s;animation-delay:-2s;animation-direction:alternate-reverse}
+@keyframes outdoor-leaf-sway{from{transform:translate(-2px,1px) rotate(-19deg)}to{transform:translate(3px,-1px) rotate(23deg)}}

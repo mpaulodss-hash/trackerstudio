@@ -61,3 +61,10 @@
  .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>.lb-postit-full{display:block}
  .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>.lb-postit-compact{display:none}
 }
+/* Short postcard-style frames on laptops still identify both shortcuts. */
+@container wall-widget (min-width:65px) and (min-height:26px) and (max-height:37px){
+ .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget{gap:0;padding:2px 1px!important}
+ .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>strong{display:block;font-size:clamp(7px,8cqw,10px);line-height:1}
+ .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>span:not(.lb-wall-resize){font-size:8px;line-height:1}
+ .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>.lb-postit-compact{display:block;font-size:6px;line-height:1}
+}

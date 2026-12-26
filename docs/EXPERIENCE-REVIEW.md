@@ -12,3 +12,9 @@ Objetivo: ambiente pessoal de conforto e autorrealização, não uma coleção d
 - Rituais de chegada e encerramento: um pequeno espaço para registrar o que importa hoje, sem pontuação punitiva ou cobrança de sequência.
 - Memórias do mês: colagem opcional com fotos e entradas escolhidas pelo usuário, não leitura automática nem compartilhamento de conteúdo privado.
 - Temporizador de concentração discreto, como um relógio de mesa interativo que possa ser desligado; sem lembretes invasivos.
+
+## Último acabamento visual no monitor real
+
+A revisão em Chrome Windows, sessão descartável, confirmou que a escolha inicial precisava manter o botão de entrada à vista. A janela de boas-vindas agora divide cabeçalho, corpo que rola e rodapé fixo no fluxo de layout, sem sobrepor cartões; o enquadramento das miniaturas usa a proporção nativa das molduras e recorta o conteúdo às aberturas.
+
+A direção de movimento usa virada de folha com sombra móvel, dobra de luz, levantamento discreto e retorno suave ao soltar um gesto incompleto; a câmera e os adornos trabalham em camadas, sem adicionar custo de um motor 3D. Pássaros, nuvens, folhas, água e brilho do ambiente têm fases/velocidades independentes. A preferência de movimento reduzido continua respeitada. Em notebooks com tela baixa, a interface de páginas fica mais compacta para valorizar o espaço de escrita.

@@ -22,3 +22,41 @@
 @keyframes sheet-fold-light{0%{opacity:.25}45%{opacity:1}100%{opacity:.1}}
 @media(max-width:620px){.leaf-corner-next{right:2px}.leaf-corner-previous{left:2px}.leaf-corner{bottom:8px;background:#fff8eddd;min-width:44px;min-height:44px}}
 @media(prefers-reduced-motion:reduce){.page-turn-overlay{display:none!important}.book-page-leaf.is-page-revealed::after{animation:none!important;opacity:0}.book-page-leaf[data-turn-preview] .journal-paper-scroll,.book-page-leaf[data-turn-preview] .page-detail-card{transform:none!important}}
+/* Paper moves with the finger while grabbed. A cancelled drag eases back onto
+   the binding, and an actual turn keeps directional cast light on the next leaf. */
+.book-page-leaf .journal-paper-scroll,.book-page-leaf .page-detail-card{
+ transition:transform .24s cubic-bezier(.22,.75,.24,1),box-shadow .24s ease;
+}
+.book-page-leaf[data-turn-preview] .journal-paper-scroll,.book-page-leaf[data-turn-preview] .page-detail-card{
+ transition:none;will-change:transform;transform:perspective(1400px) rotateY(var(--drag-turn-angle)) rotateZ(var(--drag-turn-lift,0deg));
+}
+.page-turn-moving-leaf{will-change:transform,opacity;animation-timing-function:cubic-bezier(.25,.62,.3,1);animation-duration:var(--turn-duration,810ms)}
+.page-turn-overlay::before{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:5px 11px 12px 5px;
+ background:linear-gradient(90deg,#513d2b52,transparent 68%);
+ transform-origin:left center;animation:sheet-cast-shadow var(--turn-duration,810ms) ease-out both;
+}
+.page-turn-overlay[data-direction=previous]::before{background:linear-gradient(270deg,#513d2b52,transparent 68%);transform-origin:right center}
+.page-turn-front::after{
+ background:linear-gradient(100deg,#513c2c32 0%,transparent 24%,#fffdf383 50%,#aa856549 73%,transparent 100%);
+ background-size:180% 100%;animation:sheet-fold-light var(--turn-duration,810ms) ease-in-out both;
+}
+.page-turn-overlay[data-direction=previous] .page-turn-front::after{background:linear-gradient(260deg,#513c2c32 0%,transparent 24%,#fffdf383 50%,#aa856549 73%,transparent 100%);background-size:180% 100%}
+.page-turn-back{background:linear-gradient(98deg,#d9c3a9 0%,#f8ecd8 8%,#fff9ec 37%,#f8f0df 95%,#e3d0b8);box-shadow:inset -9px 0 16px #af967137,5px 8px 20px #60452c28}
+@keyframes sheet-turn-next{
+ 0%{opacity:1;transform:rotateY(var(--turn-start,0deg)) translateZ(1px) rotateZ(0deg)}
+ 38%{opacity:1;transform:rotateY(calc(var(--turn-start,0deg)*.55 - 65deg)) translateY(-4px) translateZ(18px) rotateZ(-.7deg)}
+ 72%{opacity:.99;transform:rotateY(-142deg) translateY(-1px) translateZ(5px) rotateZ(-.25deg)}
+ 100%{opacity:0;transform:rotateY(-179deg) translateZ(0)}
+}
+@keyframes sheet-turn-previous{
+ 0%{opacity:1;transform:rotateY(var(--turn-start,0deg)) translateZ(1px) rotateZ(0deg)}
+ 38%{opacity:1;transform:rotateY(calc(var(--turn-start,0deg)*.55 + 65deg)) translateY(-4px) translateZ(18px) rotateZ(.7deg)}
+ 72%{opacity:.99;transform:rotateY(142deg) translateY(-1px) translateZ(5px) rotateZ(.25deg)}
+ 100%{opacity:0;transform:rotateY(179deg) translateZ(0)}
+}
+@keyframes sheet-fold-light{0%{opacity:.15;background-position:100% 0}42%{opacity:.85;background-position:27% 0}100%{opacity:0;background-position:0 0}}
+@keyframes sheet-cast-shadow{0%{opacity:.08;transform:scaleX(.12)}42%{opacity:.65;transform:scaleX(.8)}100%{opacity:0;transform:scaleX(1)}}
+.app-reduced-motion .page-turn-overlay{display:none!important}
+.app-reduced-motion .book-page-leaf[data-turn-preview] .journal-paper-scroll,.app-reduced-motion .book-page-leaf[data-turn-preview] .page-detail-card{transform:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.book-page-leaf .journal-paper-scroll,.book-page-leaf .page-detail-card{transition:none!important}}

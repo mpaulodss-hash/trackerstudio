@@ -31,6 +31,7 @@ import './extra-decor.css';
 import './polish-decor.css';
 import './book-placement.css';
 import './floating-panel.css';
+import './experience-polish.css';
 import {attachFloatingPanels} from './ui/floating-panel.js';
 import './notebook-pages.css';
 import './album-editor.css';
