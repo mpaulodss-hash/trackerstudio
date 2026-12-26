@@ -174,7 +174,7 @@ function renderModal() {
       <h3 class="subsection-title">Legendas</h3>
       <div class="tracker-legend-editor">${Array.from({ length: 5 }, (_, index) => {
         const item = definition.legends[index] || { id: `legend-${index + 1}`, label: '', emoji: '', color: ['#8f9e8e','#d8c6ae','#d4a5a0','#a4afc1','#c9a7ae'][index] };
-        return `<div class="tracker-legend-edit-row"><input name="legendLabel${index}" maxlength="40" placeholder="Opção ${index + 1}" value="${escapeHtml(item.label)}"><input name="legendEmoji${index}" maxlength="8" aria-label="Emoji da opção ${index + 1}" placeholder="✓" value="${escapeHtml(item.emoji)}"><input name="legendColor${index}" type="color" aria-label="Cor da opção ${index + 1}" value="${item.color}"></div>`;
+        return `<div class="tracker-legend-edit-row"><input type="hidden" name="legendId${index}" value="${escapeHtml(item.id)}"><input name="legendLabel${index}" maxlength="40" placeholder="Opção ${index + 1}" value="${escapeHtml(item.label)}"><input name="legendEmoji${index}" maxlength="8" aria-label="Emoji da opção ${index + 1}" placeholder="✓" value="${escapeHtml(item.emoji)}"><input name="legendColor${index}" type="color" aria-label="Cor da opção ${index + 1}" value="${item.color}"></div>`;
       }).join('')}</div>
       <label class="tracker-choice"><input type="checkbox" name="numericEnabled" value="yes" ${definition.numericField.enabled ? 'checked' : ''}><span>Adicionar campo numérico por dia</span></label>
       <div class="form-grid"><label class="form-field"><span>Nome do valor</span><input name="numericLabel" maxlength="40" value="${escapeHtml(definition.numericField.label)}"></label><label class="form-field"><span>Unidade</span><input name="numericUnit" maxlength="16" value="${escapeHtml(definition.numericField.unit)}" placeholder="kg, h, km..."></label></div>
@@ -336,7 +336,7 @@ app.addEventListener('submit', (event) => {
   if (event.target.id === 'tracker-settings-form') {
     event.preventDefault(); const form = new FormData(event.target);
     const legends = Array.from({ length: 5 }, (_, index) => ({
-      id: `legend-${index + 1}`, label: form.get(`legendLabel${index}`), emoji: form.get(`legendEmoji${index}`), color: form.get(`legendColor${index}`)
+      id: form.get(`legendId${index}`) || `legend-${index + 1}`, label: form.get(`legendLabel${index}`), emoji: form.get(`legendEmoji${index}`), color: form.get(`legendColor${index}`)
     })).filter(item => String(item.label || '').trim());
     if (!legends.length) { showToast('Adicione pelo menos uma legenda.'); return; }
     const book = getNotebook(event.target.dataset.bookId); const page = getPage(book, event.target.dataset.pageId);
