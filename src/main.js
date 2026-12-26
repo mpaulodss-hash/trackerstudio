@@ -5,7 +5,7 @@ import { icon, escapeHtml } from './ui/icons.js';
 import { renderScene, HOTSPOT_META } from './scene/scene-view.js';
 import { NOTEBOOK_PAGE_TYPES as typeMeta } from './features/notebook-types.js';
 import { attachScenePointerInteractions } from './scene/scene-interactions.js';
-import { buildDateKey, daysInMonth, countTrackerDays, createTrackerDefinition } from './features/tracker-engine.js';
+import { buildDateKey, daysInMonth, countTrackerDays, createTrackerDefinition, MAX_TRACKER_LEGENDS } from './features/tracker-engine.js';
 
 const store = createStore();
 const app = document.querySelector('#app');
@@ -83,15 +83,16 @@ function renderTrackerDemo(page) {
       const date = buildDateKey(year, monthIndex, day);
       if (!date) return '<td class="matrix-cell-empty"></td>';
       const entry = entries[date];
-      const chosen = (entry?.legendIds || []).map(id => definition.legends.find(item => item.id === id)).filter(Boolean);
+      const chosen = (entry?.legendIds || []).map(id => [...definition.legends, ...(definition.archivedLegends || [])].find(item => item.id === id) || { label: 'Legenda arquivada', emoji: '•', color: '#a4afc1' });
+      const marked = Boolean(entry);
       const background = chosen.length === 1 ? chosen[0].color : chosen.length > 1
         ? `linear-gradient(135deg,${chosen.map((item,index) => `${item.color} ${index / chosen.length * 100}% ${(index + 1) / chosen.length * 100}%`).join(',')})`
-        : '#f1f0ea';
-      const title = chosen.map(item => item.label).join(', ') || entry?.note || 'Sem registro';
-      return `<td><button class="matrix-cell ${chosen.length ? 'is-marked' : ''}" style="--cell-color:${background}" data-action="edit-tracker-entry" data-date="${date}" aria-label="${day} de ${month} de ${year}: ${escapeHtml(title)}" aria-pressed="${chosen.length ? 'true' : 'false'}" title="${escapeHtml(title)}">${chosen.length > 1 ? chosen.length : chosen[0]?.emoji || ''}</button></td>`;
+        : marked ? '#9cae9a' : '#f1f0ea';
+      const title = [chosen.map(item => item.label).join(', '), entry?.value != null ? String(entry.value) : '', entry?.note].filter(Boolean).join(' · ') || 'Sem registro';
+      return `<td><button class="matrix-cell ${marked ? 'is-marked' : ''}" style="--cell-color:${background}" data-action="edit-tracker-entry" data-date="${date}" aria-label="${day} de ${month} de ${year}: ${escapeHtml(title)}" aria-pressed="${marked ? 'true' : 'false'}" title="${escapeHtml(title)}">${chosen.length > 1 ? chosen.length : chosen[0]?.emoji || (marked ? '•' : '')}</button></td>`;
     }).join('')}</tr>`;
   }).join('');
-  return `<div class="tracker-demo-header"><div><span class="eyebrow">REGISTROS DO ANO</span><h2>${escapeHtml(page.title)}</h2><p class="tracker-summary">${total} dias com registros em ${year}</p></div><div class="tracker-toolbar"><button class="button button-soft button-small" data-action="tracker-year" data-delta="-1" aria-label="Ano anterior">‹</button><strong>${year}</strong><button class="button button-soft button-small" data-action="tracker-year" data-delta="1" aria-label="Próximo ano">›</button><button class="button button-primary button-small" data-action="edit-tracker-settings">Editar tracker</button></div></div>
+  return `<div class="tracker-demo-header"><div><span class="eyebrow">REGISTROS DO ANO</span><h2>${escapeHtml(page.title)}</h2><p class="tracker-summary">${total} dias com registros em ${year}</p></div><div class="tracker-toolbar"><button class="button button-soft button-small" data-action="tracker-year" data-delta="-1" aria-label="Ano anterior" ${year <= 1900 ? 'disabled' : ''}>‹</button><strong>${year}</strong><button class="button button-soft button-small" data-action="tracker-year" data-delta="1" aria-label="Próximo ano" ${year >= 2100 ? 'disabled' : ''}>›</button><button class="button button-primary button-small" data-action="edit-tracker-settings">Editar tracker</button></div></div>
   <div class="matrix-scroll"><table class="year-matrix"><thead><tr><th>Dia</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div>
   <div class="legend-row">${definition.legends.map(item => `<span><i style="--legend:${item.color}"></i>${escapeHtml(item.emoji)} ${escapeHtml(item.label)}</span>`).join('')}</div>
   <p class="tracker-hint">Toque em qualquer dia para registrar uma ou mais opções, um valor e uma observação.</p>`;
@@ -156,9 +157,13 @@ function renderModal() {
     const page = getPage(book, modal.pageId);
     const definition = page?.tracker || createTrackerDefinition();
     const entry = page?.trackerEntries?.[modal.date] || { legendIds: [], value: '', note: '' };
+    const historical = entry.legendIds.filter(id => !definition.legends.some(item => item.id === id));
+    const activeSelected = entry.legendIds.filter(id => definition.legends.some(item => item.id === id));
     const dateLabel = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${modal.date}T12:00:00Z`));
     return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card tracker-modal" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">REGISTRO DIÁRIO</span><h2>${dateLabel}</h2><p>${escapeHtml(page?.title || 'Tracker')}</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close',17)}</button></div><form id="tracker-entry-form" data-book-id="${escapeHtml(modal.bookId)}" data-page-id="${escapeHtml(modal.pageId)}" data-date="${modal.date}">
-      <div class="tracker-choice-list">${definition.legends.map(item => `<label class="tracker-choice"><input type="${definition.allowMultiple ? 'checkbox' : 'radio'}" name="legendIds" value="${escapeHtml(item.id)}" ${entry.legendIds.includes(item.id) ? 'checked' : ''}><i style="--choice-color:${item.color}"></i><span>${escapeHtml(item.emoji)} ${escapeHtml(item.label)}</span></label>`).join('')}</div>
+      <div class="tracker-choice-list">${definition.legends.map(item => `<label class="tracker-choice"><input type="${definition.allowMultiple ? 'checkbox' : 'radio'}" name="legendIds" value="${escapeHtml(item.id)}" ${(definition.allowMultiple ? activeSelected.includes(item.id) : activeSelected[0] === item.id) ? 'checked' : ''}><i style="--choice-color:${item.color}"></i><span>${escapeHtml(item.emoji)} ${escapeHtml(item.label)}</span></label>`).join('')}</div>
+      ${historical.length ? `<p class="tracker-hint">Legendas arquivadas preservadas: ${historical.map(id => escapeHtml((definition.archivedLegends || []).find(item => item.id === id)?.label || 'Legenda arquivada')).join(', ')}.</p>` : ''}
+      ${!definition.allowMultiple && activeSelected.length > 1 ? '<p class="tracker-hint">Este dia tem várias opções anteriores. Elas serão preservadas se você não alterar a seleção.</p>' : ''}
       ${definition.numericField.enabled ? `<label class="form-field"><span>${escapeHtml(definition.numericField.label)} ${definition.numericField.unit ? `(${escapeHtml(definition.numericField.unit)})` : ''}</span><input name="value" type="number" step="any" value="${entry.value ?? ''}" placeholder="Digite um valor"></label>` : ''}
       <label class="form-field"><span>Observação</span><textarea name="note" rows="3" maxlength="5000" placeholder="Anote um detalhe deste dia...">${escapeHtml(entry.note || '')}</textarea></label>
       <div class="modal-actions"><button class="button button-danger button-small" type="button" data-action="clear-tracker-entry" data-book-id="${escapeHtml(modal.bookId)}" data-page-id="${escapeHtml(modal.pageId)}" data-date="${modal.date}">Limpar dia</button><button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Salvar registro</button></div>
@@ -172,8 +177,8 @@ function renderModal() {
       <label class="form-field"><span>Ano exibido</span><input name="year" type="number" min="1900" max="2100" value="${definition.year}" required></label>
       <label class="tracker-choice"><input type="checkbox" name="allowMultiple" value="yes" ${definition.allowMultiple ? 'checked' : ''}><span>Permitir mais de uma legenda no mesmo dia</span></label>
       <h3 class="subsection-title">Legendas</h3>
-      <div class="tracker-legend-editor">${Array.from({ length: 5 }, (_, index) => {
-        const item = definition.legends[index] || { id: `legend-${index + 1}`, label: '', emoji: '', color: ['#8f9e8e','#d8c6ae','#d4a5a0','#a4afc1','#c9a7ae'][index] };
+      <div class="tracker-legend-editor">${Array.from({ length: MAX_TRACKER_LEGENDS }, (_, index) => {
+        const item = definition.legends[index] || { id: makeId('legend'), label: '', emoji: '', color: ['#8f9e8e','#d8c6ae','#d4a5a0','#a4afc1','#c9a7ae'][index % 5] };
         return `<div class="tracker-legend-edit-row"><input type="hidden" name="legendId${index}" value="${escapeHtml(item.id)}"><input name="legendLabel${index}" maxlength="40" placeholder="Opção ${index + 1}" value="${escapeHtml(item.label)}"><input name="legendEmoji${index}" maxlength="8" aria-label="Emoji da opção ${index + 1}" placeholder="✓" value="${escapeHtml(item.emoji)}"><input name="legendColor${index}" type="color" aria-label="Cor da opção ${index + 1}" value="${item.color}"></div>`;
       }).join('')}</div>
       <label class="tracker-choice"><input type="checkbox" name="numericEnabled" value="yes" ${definition.numericField.enabled ? 'checked' : ''}><span>Adicionar campo numérico por dia</span></label>
@@ -329,13 +334,13 @@ app.addEventListener('submit', (event) => {
   if (event.target.id === 'tracker-entry-form') {
     event.preventDefault(); const form = new FormData(event.target);
     store.setTrackerEntry(event.target.dataset.bookId, event.target.dataset.pageId, event.target.dataset.date, {
-      legendIds: form.getAll('legendIds'), value: form.get('value'), note: form.get('note')
+      ...(event.target.dataset.choicesChanged === 'true' ? { legendIds: form.getAll('legendIds') } : {}), ...(form.has('value') ? { value: form.get('value') } : {}), note: form.get('note')
     });
     view.modal = null; render(); showToast('Registro salvo neste aparelho.');
   }
   if (event.target.id === 'tracker-settings-form') {
     event.preventDefault(); const form = new FormData(event.target);
-    const legends = Array.from({ length: 5 }, (_, index) => ({
+    const legends = Array.from({ length: MAX_TRACKER_LEGENDS }, (_, index) => ({
       id: form.get(`legendId${index}`) || `legend-${index + 1}`, label: form.get(`legendLabel${index}`), emoji: form.get(`legendEmoji${index}`), color: form.get(`legendColor${index}`)
     })).filter(item => String(item.label || '').trim());
     if (!legends.length) { showToast('Adicione pelo menos uma legenda.'); return; }
@@ -350,6 +355,7 @@ app.addEventListener('submit', (event) => {
 
 app.addEventListener('change', async (event) => {
   const target = event.target;
+  if (target.name === 'legendIds' && target.form?.id === 'tracker-entry-form') target.form.dataset.choicesChanged = 'true';
   if (target.id === 'backup-file' && target.files?.[0]) {
     try { store.importJSON(await target.files[0].text()); showToast('Backup restaurado com sucesso.'); }
     catch (error) { showToast(error.message || 'Não foi possível restaurar o backup.'); }
