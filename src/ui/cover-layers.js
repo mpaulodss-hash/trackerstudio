@@ -1,7 +1,8 @@
 import {escapeHtml as esc} from './icons.js';
+import {imageRatio} from '../core/image-geometry.js';
 
-export const COVER_LAYER_MAX = 24;
-export const COVER_IMAGE_MAX = 240000;
+export const COVER_LAYER_MAX = 48;
+export const COVER_IMAGE_MAX = 280000;
 const SAFE_IMAGE = /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/;
 export const clamp = (v,min,max,fallback) => v==null||v===''||!Number.isFinite(Number(v)) ? fallback : Math.max(min,Math.min(max,Number(v)));
 const ink = (v,fallback='#4e3736') => /^#[0-9a-f]{6}$/i.test(String(v||'')) ? v.toLowerCase() : fallback;
@@ -19,13 +20,13 @@ export function normalizeCoverLayers(raw) {
     if(seen.has(id))continue;
     const type=kind(value.kind), src=String(value.src||'');
     if(type==='image'&&(src.length>COVER_IMAGE_MAX||!SAFE_IMAGE.test(src))) continue;
-    const w=clamp(value.w,6,100,35),h=clamp(value.h,6,100,25);
+    const min=type==='image'?.01:6,w=clamp(value.w,min,100,35),h=clamp(value.h,min,100,25);
     const layer={id,kind:type,x:clamp(value.x,0,100-w,30),y:clamp(value.y,0,100-h,30),w,h,
       rotate:clamp(value.rotate,-180,180,0),opacity:clamp(value.opacity,0,100,100),ink:ink(value.ink),font:font(value.font),
       size:clamp(value.size,2,32,10),text:String(value.text||'').slice(0,120),
       art:art(value.art),shape:shape(value.shape),sticker:value.sticker===true,hidden:value.hidden===true};
     layer.x=clamp(layer.x,0,100-w,Math.min(30,100-w));layer.y=clamp(layer.y,0,100-h,Math.min(30,100-h));
-    if(type==='image') layer.src=src;
+    if(type==='image'){layer.src=src;if(value.imageRatio!=null&&Number.isFinite(Number(value.imageRatio)))layer.imageRatio=imageRatio(value.imageRatio);}
     layers.push(layer);seen.add(id);if(layers.length>=COVER_LAYER_MAX)break;
   }
   return layers;
@@ -82,21 +83,47 @@ export function removeEdgeBackground(data,width,height,tolerance=42) {
   while(head<tail){const i=queue[head++],x=i%width;data[i*4+3]=0;if(x>0)push(i-1);if(x<width-1)push(i+1);if(i>=width)push(i-width);if(i<total-width)push(i+width);}
   return data;
 }
-export async function makeCoverImage(fileOrSrc,{cutout=false,tolerance=42}={}) {
+// Bounding rectangle of visible pixels (not a generic square). Anti-aliased
+// edges count as content so remnant transparent space never limits sticker resizing.
+export function imageAlphaBounds(data,width,height){
+  let left=width,top=height,right=-1,bottom=-1,hasAlpha=false;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const a=data[(y*width+x)*4+3];if(a<255)hasAlpha=true;
+    if(a>0){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+  }
+  if(right<0)return {hasAlpha:true,empty:true,x:0,y:0,w:0,h:0};
+  return {hasAlpha,empty:false,x:left,y:top,w:right-left+1,h:bottom-top+1};
+}
+export async function makeCoverImage(fileOrSrc,{cutout=false,tolerance=42,maxChars=COVER_IMAGE_MAX,maxDimension=1400,trimAlpha=true}={}) {
   const local=typeof fileOrSrc!=='string';
-  if(local&&(!/^image\/(png|jpeg|webp|gif|bmp|avif)$/.test(fileOrSrc.type)||fileOrSrc.size>15*1024*1024))throw Error('Escolha PNG, JPG ou WebP de até 15 MB.');
+  if(local&&(!/^image\/(png|jpeg|webp|gif|bmp|avif)$/.test(fileOrSrc.type)||fileOrSrc.size>30*1024*1024))throw Error('Escolha PNG, JPG ou WebP de até 30 MB.');
   if(!local&&!SAFE_IMAGE.test(fileOrSrc))throw Error('Imagem não suportada.');
   const src=local?URL.createObjectURL(fileOrSrc):fileOrSrc;
+  maxChars=clamp(maxChars,4000,COVER_IMAGE_MAX,COVER_IMAGE_MAX);
+  maxDimension=clamp(maxDimension,220,1600,1400);
   try{
     const image=new Image();await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('Não consegui abrir esta imagem.'));image.src=src;});
-    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:cutout});
+    if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>80000000)throw Error('A imagem tem dimensões muito grandes. Experimente uma foto menor.');
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
     if(!ctx)throw Error('Não consegui processar esta imagem.');
-    for(const max of [720,540,400,300,220]){
+    for(const max of [...new Set([maxDimension,1000,800,640,480,360,256,160].map(a=>Math.min(maxDimension,a)))]){
       const scale=Math.min(1,max/Math.max(image.naturalWidth,image.naturalHeight));
       canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
       ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
-      if(cutout){const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);removeEdgeBackground(pixels.data,canvas.width,canvas.height,tolerance);ctx.putImageData(pixels,0,0);}
-      for(const q of [.88,.72,.5]){const out=canvas.toDataURL('image/webp',q);if(SAFE_IMAGE.test(out)&&out.length<=COVER_IMAGE_MAX)return {src:out,ratio:canvas.width/canvas.height};}
+      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+      // Existing transparent PNG/WebP art retains its silhouette. Remove a
+      // uniform background only when the source has no transparent pixels.
+      const original=imageAlphaBounds(pixels.data,canvas.width,canvas.height);
+      if(cutout&&!original.hasAlpha){removeEdgeBackground(pixels.data,canvas.width,canvas.height,tolerance);ctx.putImageData(pixels,0,0);}
+      const bounds=cutout&&!original.hasAlpha?imageAlphaBounds(pixels.data,canvas.width,canvas.height):original;
+      if(bounds.empty)throw Error('O recorte deixou a imagem vazia. Diminua a sensibilidade ou mantenha o fundo.');
+      let output=canvas;
+      if(trimAlpha&&bounds.hasAlpha&&(bounds.w!==canvas.width||bounds.h!==canvas.height)){
+        output=document.createElement('canvas');output.width=bounds.w;output.height=bounds.h;
+        const outCtx=output.getContext('2d');if(!outCtx)throw Error('Não consegui recortar a imagem.');
+        outCtx.drawImage(canvas,bounds.x,bounds.y,bounds.w,bounds.h,0,0,bounds.w,bounds.h);
+      }
+      for(const q of [.88,.76,.62,.46,.32]){const out=output.toDataURL('image/webp',q);if(SAFE_IMAGE.test(out)&&out.length<=maxChars)return {src:out,ratio:output.width/output.height,hasAlpha:bounds.hasAlpha};}
     }
     throw Error('Imagem grande demais para o armazenamento local.');
   } finally {if(local)URL.revokeObjectURL(src);}

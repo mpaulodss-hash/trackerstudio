@@ -1,5 +1,5 @@
 /* Tracker Living Desk. App-shell assets only; personal records remain in local storage. */
-const CACHE='tracker-living-desk-shell-20261226-pictorial-v3';
+const CACHE='tracker-living-desk-shell-20261226-immersive-v4';
 const SCOPE=new URL('./',self.registration.scope);
 const INDEX=new URL('index.html',SCOPE).href;
 const LOCAL_ASSET=/\.(?:js|css|svg|webp|png|jpg|jpeg|woff2?|webmanifest)$/i;
@@ -9,7 +9,7 @@ function localResources(html){
   for(const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/gi)){
     try{const u=new URL(match[1],INDEX);if(isLocal(u)&&LOCAL_ASSET.test(u.pathname))found.add(u.href);}catch{}
   }
-  for(const name of ['icon-192.png','tracker-icon-original.png','rose-room.webp','rose-notebook.svg','rose-bow.svg','rose-floral.svg','room-clean-base.webp','room-decor-book-stack.webp','room-decor-candle.webp','room-decor-flower-tulip.webp','room-decor-mug.webp','room-decor-pencil-holder.webp','room-decor-plant-succulent.webp','room-magic-base.webp','room-medieval-base.webp','room-pictorial-base.webp','room-pictorial-clock.webp','room-pictorial-plant.webp','room-pictorial-shelf.webp','room-pictorial-wall.webp','room-pictorial-window.webp','room-view-beach-night.webp','room-view-beach.webp','room-view-city-night.webp','room-view-city.webp','room-view-field-night.webp','room-view-field.webp','room-view-magic-night.webp','room-view-magic.webp'])found.add(new URL('assets/'+name,SCOPE).href);
+  for(const name of ['icon-192.png','tracker-icon-original.png','rose-room.webp','rose-notebook.svg','rose-bow.svg','rose-floral.svg','room-christmas-base.webp','room-clean-base.webp','room-decor-book-stack.webp','room-decor-candle.webp','room-decor-flower-tulip.webp','room-decor-mug.webp','room-decor-pencil-holder.webp','room-decor-plant-succulent.webp','room-fixture-shelf-arch.webp','room-fixture-shelf-cottage.webp','room-fixture-wall-blush.webp','room-fixture-wall-brass.webp','room-fixture-window-arch.webp','room-fixture-window-bronze.webp','room-magic-base.webp','room-medieval-base.webp','room-pictorial-base.webp','room-pictorial-clock.webp','room-pictorial-plant.webp','room-pictorial-shelf.webp','room-pictorial-wall.webp','room-pictorial-window.webp','room-theme-christmas-garland.webp','room-theme-christmas-gifts.webp','room-theme-christmas-lantern.webp','room-theme-christmas-snow-globe.webp','room-theme-christmas-tree.webp','room-theme-christmas-wreath.webp','room-theme-clean-eucalyptus.webp','room-theme-clean-teacup.webp','room-theme-clean-travertine.webp','room-theme-magic-celestial-globe.webp','room-theme-magic-crystal.webp','room-theme-magic-lantern.webp','room-theme-magic-mushrooms.webp','room-theme-magic-potion.webp','room-theme-magic-spellbooks.webp','room-theme-medieval-hourglass.webp','room-theme-medieval-quill.webp','room-theme-medieval-scroll.webp','room-view-beach-night.webp','room-view-beach.webp','room-view-city-night.webp','room-view-city.webp','room-view-field-night.webp','room-view-field.webp','room-view-magic-night.webp','room-view-magic.webp'])found.add(new URL('assets/'+name,SCOPE).href);
   return [...found];
 }
 self.addEventListener('install',event=>{

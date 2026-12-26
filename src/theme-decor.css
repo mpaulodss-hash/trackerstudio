@@ -1,0 +1,63 @@
+/* Art-specific natural aspect sizing for independent, transparent decorative cutouts.
+   Override standard decor wrappers, which otherwise constrain every object to 9:11.
+   No paint/glow is imposed on user-imported graphics. */
+.scene-theme-layered .custom-scene-object.is-drawn-object.is-themed-decor {
+  width:clamp(25px,var(--theme-decor-width,6%),var(--theme-decor-max,110px));
+  height:auto;
+  aspect-ratio:var(--theme-decor-ratio,1);
+}
+.scene-theme-layered .is-themed-decor .custom-object-art,
+.scene-theme-layered .is-themed-decor .room-pictorial-art {
+  width:100%;height:100%;aspect-ratio:inherit;
+}
+.scene-theme-layered .is-themed-decor .room-pictorial-image {
+  object-fit:contain;object-position:center bottom;
+}
+.scene-theme-layered .is-themed-decor:focus-visible {outline:2px solid #fff3ca;outline-offset:4px}
+.scene-theme-layered.is-decorating .is-themed-decor.is-selected {outline:2px solid #fff3ca;box-shadow:0 0 0 3px #654e4b52}
+.scene-theme-layered .is-themed-decor.room-surface-wall .room-pictorial-image {
+ filter:drop-shadow(1px 5px 3px #3c281f50);
+}
+.scene-theme-layered .is-themed-decor.room-surface-desk .room-pictorial-image,
+.scene-theme-layered .is-themed-decor.room-surface-shelf .room-pictorial-image {
+ filter:drop-shadow(-3px 4px 3px #30201e50);
+}
+/* Motion belongs to the room, and respects existing reduced-motion preferences.
+   Delicate light spill emphasizes the transparent cutout silhouette, not a bounding box. */
+.scene-theme-layered[data-room-kit="christmas"][data-room-phase="night"] .theme-decor-christmas .room-pictorial-image {
+ filter:drop-shadow(0px 3px 5px #e1a85a33) brightness(.94);
+}
+.scene-theme-layered[data-room-kit="magic"][data-room-phase="night"] .theme-decor-magic .room-pictorial-image {
+ filter:drop-shadow(0px 3px 5px #a993e044) brightness(.94);
+}
+/* Tiny localized light spills animate only illuminated decorations, not the entire art.
+   No fast flashing, no change in layout/hit box, and no animation while editing. */
+.scene-theme-layered .is-themed-decor .custom-object-art{position:relative}
+.scene-theme-layered .is-themed-decor .custom-object-art:has([data-room-raster="christmas-tree"])::after,
+.scene-theme-layered .is-themed-decor .custom-object-art:has([data-room-raster="christmas-garland"])::after,
+.scene-theme-layered .is-themed-decor .custom-object-art:has([data-room-raster="christmas-lantern"])::after,
+.scene-theme-layered .is-themed-decor .custom-object-art:has(:is([data-room-raster="magic-potion"],[data-room-raster="magic-lantern"],[data-room-raster="magic-mushrooms"]))::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;mix-blend-mode:screen;opacity:.42;
+  animation:theme-decor-glimmer 8s ease-in-out infinite alternate;
+}
+.scene-theme-layered .is-themed-decor .custom-object-art:has([data-room-raster="christmas-tree"])::after{
+  background:radial-gradient(circle at 45% 30%,#ffdb8759,transparent 9%),radial-gradient(circle at 61% 47%,#ffe9ac5e,transparent 8%),radial-gradient(circle at 40% 57%,#ffdc9856,transparent 10%);
+}
+.scene-theme-layered .is-themed-decor .custom-object-art:has([data-room-raster="christmas-garland"])::after{
+  background:radial-gradient(circle at 31% 45%,#ffdf9059,transparent 8%),radial-gradient(circle at 55% 63%,#ffe7a35e,transparent 9%),radial-gradient(circle at 72% 49%,#ffdc9856,transparent 7%);
+}
+.scene-theme-layered .is-themed-decor .custom-object-art:has([data-room-raster="christmas-lantern"])::after{
+  background:radial-gradient(ellipse 31% 27% at 49% 62%,#fff2a86e,transparent 80%);
+  animation-delay:-3s;
+}
+.scene-theme-layered .is-themed-decor .custom-object-art:has(:is([data-room-raster="magic-potion"],[data-room-raster="magic-lantern"],[data-room-raster="magic-mushrooms"]))::after{
+  background:radial-gradient(ellipse 32% 32% at 50% 59%,#c8b4ff60,transparent 80%);
+  animation-delay:-5s;
+}
+@keyframes theme-decor-glimmer{from{opacity:.28}to{opacity:.63}}
+.ambient-page-hidden .is-themed-decor .custom-object-art::after,
+.scene-stage.is-decorating .is-themed-decor .custom-object-art::after,
+.scene-world.is-camera-dragging .is-themed-decor .custom-object-art::after,
+.app-reduced-motion .is-themed-decor .custom-object-art::after,
+[data-ambient-off="1"] .is-themed-decor .custom-object-art::after{animation:none!important}
+@media(prefers-reduced-motion:reduce){.is-themed-decor .custom-object-art::after{animation:none!important}}

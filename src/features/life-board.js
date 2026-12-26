@@ -6,9 +6,9 @@ const hex = (v,fallback='#f2d2d8') => /^#[0-9a-f]{6}$/i.test(String(v||''))?Stri
 const safeId = (v,fallback) => /^[a-z0-9_-]{1,80}$/i.test(String(v||''))?String(v):fallback;
 const id = prefix => prefix+'-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9));
 const IMAGE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-export const BOARD_IMAGE_MAX=175000;
-export const BOARD_IMAGE_BUDGET=1100000;
-export const BOARD_CARD_MAX=16;
+export const BOARD_IMAGE_MAX=280000;
+export const BOARD_IMAGE_BUDGET=2200000;
+export const BOARD_CARD_MAX=40;
 const KINDS=['vision','photo','note'];
 const RELATIONS=['Família','Amizade','Amor','Trabalho','Conhecido','Outro'];
 const RELATION_COLORS={'Família':'#d7a1b4','Amizade':'#9ab49c','Amor':'#db948e','Trabalho':'#9faecc','Conhecido':'#d3b28c','Outro':'#bdabc9'};
@@ -188,13 +188,13 @@ export function renderBirthdays(raw,view={}){
   return panel('Pessoas queridas','Datas para lembrar e celebrar do seu jeito.',undo('birthdays')+hero+filters+'<div class="lb-list-layout"><div>'+list+'</div><aside>'+birthdayForm(selected)+'<p class="lb-small-note">Datas anuais funcionam offline. Para quem nasceu em 29 de fevereiro, o lembrete aparece em 28/02 nos anos comuns. O aviso é exibido dentro do app, não como push externo.</p></aside></div>');
 }
 export async function prepareBoardImage(file){
-  if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024)throw Error('Escolha uma imagem PNG, JPG ou WebP de até 15 MB.');
+  if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>30*1024*1024)throw Error('Escolha uma imagem PNG, JPG ou WebP de até 30 MB.');
   const url=URL.createObjectURL(file),img=new Image();
   try{
     await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Não consegui abrir a imagem.'));img.src=url;});
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
     if(!ctx)throw Error('Não consegui preparar a imagem.');
-    for(const max of [720,600,480,360,270]){
+    for(const max of [1200,1000,800,600,480,360,270]){
       const scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
       canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
       ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);

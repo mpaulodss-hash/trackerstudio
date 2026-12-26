@@ -1,0 +1,84 @@
+/* A room is the main canvas. Controls float over it, never compress it. */
+.desk-immersive {display:block;min-height:100dvh;background:#d8bd9f}
+.desk-immersive .main-content {width:100%;min-width:0}
+.desk-immersive .topbar,.desk-immersive .mobile-nav{display:none!important}
+.desk-immersive .page-content {width:100%;max-width:none;margin:0;padding:0!important}
+.desk-immersive .room-card {border:none;border-radius:0;box-shadow:none;position:relative;overflow:visible}
+.desk-immersive .scene-stage {width:100%;height:100dvh;min-height:0!important;max-height:none!important;aspect-ratio:auto;touch-action:none;overflow:hidden}
+.desk-immersive .scene-world {width:max(150%,170dvh)}
+.desk-immersive .scene-stage.scene-theme-layered{touch-action:none}
+.desk-immersive .sidebar {display:none;position:fixed;inset:12px auto 12px 12px;width:min(292px,calc(100vw - 24px));height:auto;z-index:33;border:1px solid #fff5;border-radius:22px;padding:18px 14px;background:#f9f5edfa;box-shadow:0 20px 70px #342c2866;overflow:auto;backdrop-filter:blur(25px)}
+.desk-immersive.room-menu-open .sidebar {display:flex}
+.desk-immersive .sidebar-brand {padding:3px 2px 20px;align-items:center;gap:9px}
+.desk-immersive .room-menu-close {margin-left:auto;font-size:24px}
+.desk-immersive .sidebar-bottom {margin-top:18px;gap:10px}
+.desk-immersive .sidebar-bottom .profile-button {display:none}
+.room-menu-actions{display:grid;gap:2px;padding-top:8px;border-top:1px solid #dbd0c5}
+.desk-immersive .room-menu-actions .nav-item,.desk-immersive .side-nav .nav-item{font-size:13px;min-height:44px;height:auto}
+.room-menu-scrim {position:fixed;inset:0;background:#26201d4f;border:0;z-index:32;cursor:default}
+.room-floating-header{position:absolute;z-index:19;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:clamp(10px,2vw,24px);pointer-events:none}
+.room-glass{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 15px;border-radius:14px;border:1px solid #fffaf0d4;background:#fffaf1ec;color:#4e5145;box-shadow:0 7px 22px #52391d2e;backdrop-filter:blur(12px);font-size:13px;font-weight:650;cursor:pointer;pointer-events:auto;transition:background .2s,transform .2s}
+.room-glass:hover{background:#fffdf5;transform:translateY(-1px)}
+.room-glass:focus-visible{outline:3px solid #9e715f;outline-offset:3px}
+.room-wordmark{font:600 22px/1 Georgia,serif;letter-spacing:-.9px;color:#4a5145}
+.room-wordmark span{color:#9aa58e}
+.room-floating-actions{display:flex;gap:8px}
+.room-action[aria-pressed=true]{background:#4c6250ed;color:#fffdf5;border-color:#dbe7d9}
+.room-floating-date{background:#3d332c9c;color:#fff9eb;padding:8px 16px;border:1px solid #fff4;border-radius:13px;box-shadow:0 5px 15px #49331e24;backdrop-filter:blur(8px);text-align:center;display:grid;gap:2px;font-size:11px;font-weight:600}
+.room-floating-date small{font:italic 13px Georgia,serif;color:#f6ead9}
+.room-layered-invite{position:absolute;inset:auto 0 5%;z-index:18;display:flex;justify-content:center;pointer-events:none}
+.room-camera-dock{position:absolute;z-index:17;left:50%;bottom:max(15px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;align-items:flex-end;max-width:calc(100% - 20px);pointer-events:none}
+.room-camera-dock .scene-camera-controls{display:flex;flex-wrap:wrap;gap:5px;border:1px solid #fff9;background:#fffaf1e8;box-shadow:0 6px 24px #49352538;border-radius:14px;backdrop-filter:blur(14px);padding:5px;pointer-events:auto}
+.room-camera-dock .scene-camera-controls button{min-height:44px;padding:6px 13px;background:transparent;border-color:transparent;color:#635447;font-size:12px;border-radius:10px}
+.room-camera-dock .scene-camera-presets button[aria-pressed=true]{background:#dfc8ba;border-color:#bfa392;color:#513b32}
+.room-camera-dock .scene-camera-controls small{display:none}
+.room-camera-dock:not(.camera-expanded) .scene-camera-navigation{display:none}
+.room-camera-dock .scene-camera-navigation{padding-left:6px;border-left:1px solid #d7c3b8;gap:6px}
+.room-editor-toggle{position:absolute;top:84px;right:clamp(10px,2vw,24px);z-index:22}
+.room-edit-drawer{position:absolute;z-index:20;top:138px;right:clamp(10px,2vw,24px);bottom:86px;width:min(410px,calc(100% - 24px));overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#fcf6eef5;border-radius:18px;border:1px solid #fffaf0db;box-shadow:0 18px 50px #33261854;backdrop-filter:blur(18px);padding:13px}
+.room-edit-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 3px 8px}
+.room-edit-drawer-head strong{display:block;font:600 22px Georgia,serif;color:#604b40}
+.room-edit-drawer-head small{display:block;color:#7b685b;font-size:11px;margin-top:3px}
+.room-edit-drawer-head .room-glass{min-width:44px;min-height:44px;padding:6px}
+.room-edit-drawer .decoration-dock,.room-edit-drawer .scene-workbench{background:transparent;border:0;padding:7px 0;display:block}
+.room-edit-drawer .dock-actions{display:flex;flex-wrap:wrap;gap:6px}
+.room-edit-drawer .scene-workbench-head{margin:10px 0}
+.room-edit-drawer .scene-material-controls{margin:8px 0;display:grid}
+.room-edit-drawer .room-kit-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+.room-edit-drawer .room-object-controls{max-width:none;width:100%;margin:8px 0;box-shadow:none}
+.room-edit-drawer label,.room-edit-drawer button,.room-edit-drawer select{pointer-events:auto}
+.desk-immersive .selection-toolbar{z-index:24;top:85px;left:50%;bottom:auto;transform:translateX(-50%);max-width:calc(100% - 24px);border-radius:14px;flex-wrap:wrap;justify-content:center}
+.desk-immersive .selection-toolbar button{min-width:44px;min-height:44px}
+.desk-immersive .scene-stage:not(.is-decorating) .room-camera-dock{opacity:.95}
+.desk-immersive .scene-greeting,.desk-immersive .scene-weather{display:none}
+.desk-immersive .toast-root{bottom:84px}
+.room-extras[hidden]{display:none!important}
+@media (max-width:760px){
+ .room-floating-header{padding:max(10px,env(safe-area-inset-top)) 10px 10px;gap:7px}
+ .room-floating-date{display:none}
+ .room-wordmark{font-size:19px}
+ .room-floating-actions{gap:6px}
+ .room-glass{min-height:44px;padding:9px 11px;font-size:12px}
+ .room-action span{display:none}
+ .room-action{min-width:44px}
+ .room-camera-dock{width:max-content;max-width:calc(100vw - 16px);align-items:center;gap:4px;bottom:max(10px,env(safe-area-inset-bottom))}
+ .room-camera-dock .camera-toggle{padding:8px;min-width:44px}
+ .camera-toggle span{display:none}
+ .room-camera-dock .scene-camera-controls{justify-content:center;flex-wrap:wrap;padding:4px}
+ .room-camera-dock .scene-camera-presets{gap:2px;justify-content:center}
+ .room-camera-dock .scene-camera-controls button{padding:6px 8px;min-height:44px;font-size:11px}
+ .room-camera-dock .scene-camera-navigation{border-left:none;border-top:1px solid #e2d0c5;padding:4px 0 0;width:100%;justify-content:center;gap:6px}
+ .room-camera-dock .scene-camera-navigation button{min-width:44px;height:44px}
+ .room-editor-toggle{top:66px;right:10px}
+ .room-edit-drawer{inset:auto 8px 66px;max-height:38dvh;width:auto;padding:10px}
+ .room-edit-drawer-head strong{font-size:17px}
+ .desk-immersive .selection-toolbar{top:67px;max-width:calc(100% - 100px);left:8px;transform:none}
+ .desk-immersive .selection-toolbar button{min-width:40px;min-height:44px}
+ .desk-immersive .sidebar {inset:8px auto 8px 8px;width:min(290px,calc(100vw - 16px))}
+}
+@media(prefers-reduced-motion:reduce){.room-glass{transition:none}}
+@media(max-width:760px){
+ .desk-immersive .selection-toolbar:has(.fixture-variant-controls){top:118px;left:8px;max-width:calc(100% - 16px);width:max-content}
+ .desk-immersive .selection-toolbar .fixture-variant-controls{flex-wrap:wrap}
+ .desk-immersive .selection-toolbar .fixture-cycle-arrow{min-width:40px}
+}

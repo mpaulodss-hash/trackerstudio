@@ -1,20 +1,22 @@
 import {escapeHtml} from '../ui/icons.js';
+import {CHRISTMAS_KIT,THEME_RASTER_FILES,THEME_BACKPLATES} from './theme-decor.js';
 export const ROOM_KITS=Object.freeze({
   rose:Object.freeze({label:'Papelaria Rosé',description:'Madeira clara, cerâmica rosada e tecidos naturais.',palette:['#e8d5bd','#cda678','#bc8f9b'],rasterPrefix:'room-pictorial'}),
   clean:Object.freeze({label:'Ateliê Clean',description:'Linho, carvalho claro, porcelana e luz suave.',palette:['#eeeae2','#dcc3a4','#9ea99b'],rasterPrefix:'room-clean'}),
   medieval:Object.freeze({label:'Biblioteca Medieval',description:'Pedra, carvalho envelhecido, pergaminho e latão.',palette:['#bfb09a','#846344','#cdb98a'],rasterPrefix:'room-medieval'}),
   magic:Object.freeze({label:'Estudo de Magia',description:'Madeira escura, veludo, ametista e luz de vela.',palette:['#6d627e','#745869','#d2b3a7'],rasterPrefix:'room-magic'}),
+  christmas:CHRISTMAS_KIT,
   illustrated:Object.freeze({label:'Clássico em camadas',description:'Versão vetorial original, todos os objetos editáveis.',palette:['#eadcc9','#cda678','#9aa18b'],rasterPrefix:''})
 });
 export function normalizeRoomKit(value){return Object.hasOwn(ROOM_KITS,value)?value:'rose';}
 // Only bundled, allowlisted artwork may be requested. Complete kit files can be added independently.
 const pictorial=Object.freeze({base:'room-pictorial-base.webp',shelf:'room-pictorial-shelf.webp',window:'room-pictorial-window.webp',wall:'room-pictorial-wall.webp',clock:'room-pictorial-clock.webp','plant-pothos':'room-pictorial-plant.webp','pencil-holder':'room-decor-pencil-holder.webp',mug:'room-decor-mug.webp','book-stack':'room-decor-book-stack.webp','flower-tulip':'room-decor-flower-tulip.webp','plant-succulent':'room-decor-plant-succulent.webp',candle:'room-decor-candle.webp'});
-export const ROOM_RASTER_MANIFEST=Object.freeze({rose:pictorial,clean:Object.freeze({...pictorial,base:'room-clean-base.webp'}),medieval:Object.freeze({...pictorial,base:'room-medieval-base.webp'}),magic:Object.freeze({...pictorial,base:'room-magic-base.webp'}),illustrated:Object.freeze({})});
+export const ROOM_RASTER_MANIFEST=Object.freeze({rose:pictorial,clean:Object.freeze({...pictorial,base:'room-clean-base.webp'}),medieval:Object.freeze({...pictorial,base:'room-medieval-base.webp'}),magic:Object.freeze({...pictorial,base:'room-magic-base.webp'}),christmas:Object.freeze({...pictorial,base:THEME_BACKPLATES.christmas}),illustrated:Object.freeze({})});
 const FIXTURE_IDS=new Set(['base','shelf','window','wall','clock','plant-pothos','plant-monstera','plant-snake','plant-succulent','flower-tulip','flower-daisy','flower-lavender','flower-rose','book-upright','book-stack','vase-ceramic','candle','mug','pencil-holder','photo-frame']);
 export function rasterFor(kit,id,manifest=ROOM_RASTER_MANIFEST){
   const key=normalizeRoomKit(kit);
-  if(!FIXTURE_IDS.has(id))return '';
-  const file=manifest[key]?.[id]||'';
+  if(!FIXTURE_IDS.has(id)&&!Object.hasOwn(THEME_RASTER_FILES,id))return '';
+  const file=manifest[key]?.[id]||((manifest===ROOM_RASTER_MANIFEST&&THEME_RASTER_FILES[id])||'');
   return /^room-[a-z0-9-]+\.webp$/i.test(file)?'./assets/'+file:'';
 }
 export function renderRoomRaster(kit,id,fallback,manifest=ROOM_RASTER_MANIFEST){

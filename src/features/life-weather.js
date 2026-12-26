@@ -1,3 +1,4 @@
+import {paintFixtureTime} from '../scene/fixture-styles.js';
 import {syncAmbientRoom} from '../scene/ambient-motion.js';
 // Janela viva: forecast and artwork are deliberately separate. No weather data is fabricated.
 const PALETTES={
@@ -252,6 +253,7 @@ export function paintRoomTime(root,phase,now=new Date()){
   const hands=selector=>stage.querySelectorAll?.(selector)||[stage.querySelector?.(selector)].filter(Boolean);
   for(const hand of hands('[data-room-clock-hour]'))hand.setAttribute('transform','rotate('+hour*30+' 80 80)');
   for(const hand of hands('[data-room-clock-minute]'))hand.setAttribute('transform','rotate('+min*6+' 80 80)');
+  paintFixtureTime(stage,now);
   return true;
 }
 export function attachWeather(app,{getState,updateLife,render,showToast}){

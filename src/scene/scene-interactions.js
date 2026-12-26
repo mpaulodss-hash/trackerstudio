@@ -1,5 +1,7 @@
 import { icon, escapeHtml } from '../ui/icons.js';
 import { HOTSPOT_META } from './scene-view.js';
+import {hasFixtureStyles,renderFixtureControls,changeFixtureVariant} from './fixture-styles.js';
+import {moveRoomObject,roomAnchorTarget,normalizeRoomPlacement} from './custom-room-assets.js';
 
 function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
 
@@ -22,7 +24,7 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     const state = getState(); const id = view.selectedObjectId;
     const selected = state.scene.objects[id] || state.scene.customObjects.find(item => item.id === id);
     const label = selected?.notebookId ? getNotebook(selected.notebookId)?.title : HOTSPOT_META[id]?.label || selected?.label || 'Objeto';
-    toolbar.innerHTML = `<strong>${escapeHtml(label)}</strong><button data-action="object-smaller" aria-label="Diminuir objeto">−</button><button data-action="object-bigger" aria-label="Aumentar objeto">+</button><button data-action="object-rotate" aria-label="Girar objeto">${icon('rotate',14)}</button><button data-action="object-hide" aria-label="Ocultar objeto">${icon('close',14)}</button><button data-action="object-deselect" aria-label="Concluir seleção">${icon('check',14)}</button>`;
+    toolbar.innerHTML = `<strong>${escapeHtml(label)}</strong><button data-action="object-smaller" aria-label="Diminuir objeto">−</button><button data-action="object-bigger" aria-label="Aumentar objeto">+</button><button data-action="object-rotate" aria-label="Girar objeto">${icon('rotate',14)}</button><button data-action="object-hide" aria-label="Ocultar objeto">${icon('close',14)}</button><button data-action="object-deselect" aria-label="Concluir seleção">${icon('check',14)}</button>${state.scene.theme==='rose-layered'?renderFixtureControls(id,selected):''}`;
   }
 
   const onDown = (event) => {
@@ -35,9 +37,11 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     const rect = coordinateSpace.getBoundingClientRect();
     const x = parseFloat(element.style.left) || 0;
     const y = parseFloat(element.style.top) || 0;
+    const repeatFixture=view.selectedObjectId===element.dataset.sceneObject&&hasFixtureStyles(element.dataset.sceneObject)&&getState().scene.theme==='rose-layered';
     view.selectedObjectId = element.dataset.sceneObject;
     view.isDragging = true;
-    drag = { id: element.dataset.sceneObject, element, startX: event.clientX, startY: event.clientY, startLeft: x, startTop: y, rect, pointerId: event.pointerId, moved: false };
+    const scene=getState().scene, fixture=scene.objects[element.dataset.sceneObject], followers=fixture?scene.customObjects.filter(o=>roomAnchorTarget(o)===fixture.id).map(o=>({object:o,node:[...stage.querySelectorAll('[data-scene-object]')].find(n=>n.dataset.sceneObject===o.id)})):[];
+    drag = { scene, fixture, followers, id: element.dataset.sceneObject, element, startX: event.clientX, startY: event.clientY, startLeft: x, startTop: y, rect, pointerId: event.pointerId, moved: false, repeatFixture };
     element.setPointerCapture?.(event.pointerId);
     document.querySelectorAll('.scene-object.is-selected').forEach(item => item.classList.remove('is-selected'));
     element.classList.add('is-selected');
@@ -55,6 +59,7 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     if (!drag.moved) return;
     drag.element.style.left = `${position.x}%`;
     drag.element.style.top = `${position.y}%`;
+    if(drag.fixture&&drag.followers.length){const scene={...drag.scene,objects:{...drag.scene.objects,[drag.id]:{...drag.fixture,...position}}};for(const {object,node} of drag.followers){if(!node)continue;const next=normalizeRoomPlacement(object,scene);node.style.left=next.x+'%';node.style.top=next.y+'%';}}
   };
 
   const onUp = (event) => {
@@ -62,13 +67,17 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     const active = drag;
     drag = null;
     view.isDragging = false;
-    if (!active.moved) {if(active.element.dataset.objectKind==='custom')render();return;}
+    if (!active.moved) {
+      if(active.repeatFixture){try{changeFixtureVariant(store,getState,active.id);render();}catch(error){showToast(error.message);}}
+      else if(active.element.dataset.objectKind==='custom')render();
+      return;
+    }
     const x = parseFloat(active.element.style.left);
     const y = parseFloat(active.element.style.top);
     const state = getState();
-    if (state.scene.objects[active.id]) store.updateSceneObject(active.id, { x, y });
-    else store.updateScene({ customObjects: state.scene.customObjects.map(item => item.id === active.id ? { ...item, x, y } : item) });
-    showToast('Posição salva.');
+    try{if (state.scene.objects[active.id]) store.updateSceneObject(active.id, { x, y });
+    else store.updateScene({ customObjects: state.scene.customObjects.map(item => item.id === active.id ? moveRoomObject(state.scene,item,{x,y}) : item) });
+    showToast('Posição salva.');}catch(error){showToast(error.message||'Não foi possível salvar a posição.');}
     render();
   };
 
@@ -86,7 +95,7 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     event.preventDefault();view.selectedObjectId=id;
     if(event.key==='Enter'||event.key===' '){document.querySelectorAll('.scene-object.is-selected').forEach(n=>n.classList.remove('is-selected'));element.classList.add('is-selected');selectionToolbar();if(element.dataset.objectKind==='custom'){render();[...app.querySelectorAll('[data-scene-object]')].find(n=>n.dataset.sceneObject===id)?.focus?.();}return;}
     const step=event.shiftKey?5:1,x=clamp(object.x+(event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0),3,97),y=clamp(object.y+(event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0),4,96);
-    if(state.scene.objects[id])store.updateSceneObject(id,{x,y});else store.updateScene({customObjects:state.scene.customObjects.map(o=>o.id===id?{...o,x,y}:o)});
+    try{if(state.scene.objects[id])store.updateSceneObject(id,{x,y});else store.updateScene({customObjects:state.scene.customObjects.map(o=>o.id===id?moveRoomObject(state.scene,o,{x,y}):o)});}catch(error){showToast(error.message||'Não foi possível salvar a posição.');}
     render();
     // Reclaim the same focused object after render without using untrusted selector syntax.
     [...app.querySelectorAll('[data-scene-object]')].find(n=>n.dataset.sceneObject===id)?.focus?.();

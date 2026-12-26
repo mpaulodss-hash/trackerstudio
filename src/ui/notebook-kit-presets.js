@@ -7,6 +7,7 @@ const KITS={
  clean:{label:'Ateliê Clean',description:'Linho cru, título editorial e detalhes de sálvia.',cover:'#e5dfd2',material:'paper',ink:'#49554c',font:'sans',emoji:'✎',accent:'#788b74',paper:'blank',paperBg:'#fcfbf7',paperInk:'#49554c',finish:'deboss',binding:'hardcover',metal:'graphite',ribbon:'single',ribbonColor:'#81917d',second:'#d2c3a9',thread:'#baad99',mark:'✧',sticker:null},
  medieval:{label:'Biblioteca Medieval',description:'Couro caramelo, latão envelhecido e papel de pergaminho.',cover:'#9a6847',material:'leather',ink:'#f7e2b7',font:'classic',emoji:'▤',accent:'#e9ca8d',paper:'ruled',paperBg:'#f6ead0',paperInk:'#65472f',finish:'corners',binding:'hardcover',metal:'brass',ribbon:'double',ribbonColor:'#674138',second:'#b89759',thread:'#e5b97e',mark:'❖',sticker:null},
  magic:{label:'Estudo de Magia',description:'Veludo ameixa, estrelas douradas e folhas de tom lavanda.',cover:'#66536d',material:'velvet',ink:'#f4e1a6',font:'serif',emoji:'☾',accent:'#e1c77e',paper:'dots',paperBg:'#f6f0fa',paperInk:'#5c456d',finish:'foil',binding:'hardcover',metal:'brass',ribbon:'double',ribbonColor:'#b6a0c8',second:'#debd72',thread:'#dcc5a4',mark:'☾',sticker:'sparkle'},
+ christmas:{label:'Natal acolhedor',description:'Veludo verde pinheiro, dourado suave e papel creme.',cover:'#315444',material:'velvet',ink:'#ffe4b8',font:'classic',emoji:'✧',accent:'#e9c988',paper:'dots',paperBg:'#fff7e8',paperInk:'#475c4b',finish:'foil',binding:'hardcover',metal:'brass',ribbon:'double',ribbonColor:'#a44948',second:'#d5b16c',thread:'#ead6af',mark:'✧',sticker:'sparkle'},
  illustrated:{label:'Clássico em camadas',description:'Papel texturizado, costura discreta e raminho botânico.',cover:'#a7b4a1',material:'botanical',ink:'#3f5245',font:'lettering',emoji:'✿',accent:'#806b56',paper:'grid',paperBg:'#fbf6e9',paperInk:'#49564a',finish:'stitch',binding:'stitched',metal:'brass',ribbon:'single',ribbonColor:'#927f65',second:'#c2a68a',thread:'#e2d8bc',mark:'✿',sticker:'botanical'}
 };
 export const NOTEBOOK_KITS=Object.freeze(Object.fromEntries(Object.entries(KITS).map(([id,k])=>[id,Object.freeze({label:k.label,description:k.description,color:k.cover})])));
@@ -16,9 +17,9 @@ function makeTitle(k){return {id:'kit-title',kind:'title',x:12,y:37,w:76,h:26,fo
 function makeLayers(k,id){
  const layers=[];
  if(k.art)layers.push({id:'kit-motif',kind:'art',art:k.art,x:35,y:12,w:30,h:26,ink:k.accent,opacity:100});
- else if(id==='medieval'||id==='magic')layers.push({id:'kit-motif',kind:'symbol',text:k.mark,x:35,y:13,w:30,h:24,font:'serif',ink:k.accent,size:19,opacity:100});
+ else if(id==='medieval'||id==='magic'||id==='christmas')layers.push({id:'kit-motif',kind:'symbol',text:k.mark,x:35,y:13,w:30,h:24,font:'serif',ink:k.accent,size:19,opacity:100});
  else layers.push({id:'kit-motif',kind:'symbol',text:k.mark,x:41,y:17,w:18,h:14,font:k.font,ink:k.accent,size:12,opacity:100});
- layers.push(makeTitle(k),{id:'kit-detail',kind:'symbol',text:id==='magic'?'✧ ✧':id==='medieval'?'❧':id==='rose'?'♡':id==='clean'?'·':'✿',x:37,y:69,w:26,h:10,font:'serif',ink:k.accent,size:9,opacity:100});
+ layers.push(makeTitle(k),{id:'kit-detail',kind:'symbol',text:id==='christmas'?'❋':id==='magic'?'✧ ✧':id==='medieval'?'❧':id==='rose'?'♡':id==='clean'?'·':'✿',x:37,y:69,w:26,h:10,font:'serif',ink:k.accent,size:9,opacity:100});
  return normalizeCoverLayers(layers);
 }
 export function createNotebookKitDefaults(kit){

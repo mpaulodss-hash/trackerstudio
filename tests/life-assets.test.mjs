@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ASSET_MAX_CHARS, ASSET_IMAGE_BUDGET, normalizeAssetTags, normalizeAssets, assetImageChars, searchAssets, putAsset, removeAsset, prepareAssetImage, renderAssets, renderAssetPicker } from '../src/features/life-assets.js';
+import { ASSET_MAX_CHARS, ASSET_IMAGE_BUDGET, ASSET_ITEM_LIMIT, normalizeAssetTags, normalizeAssets, assetImageChars, searchAssets, putAsset, removeAsset, prepareAssetImage, renderAssets, renderAssetPicker } from '../src/features/life-assets.js';
 
 const SRC='data:image/webp;base64,AAAA';
 const ITEM={id:'rose-1',name:'Minha flor',tags:['Botânica','Aquarela'],kind:'sticker',src:SRC,ratio:1.2};
@@ -44,21 +44,22 @@ test('CRUD adds an independent asset, updates metadata without replacing another
 test('strict writes preserve all existing assets on budget or invalid input error',()=>{
   let state={items:[]};
   const big='data:image/webp;base64,'+'A'.repeat(140000);
-  for(let i=0;i<6;i++)state=putAsset(state,{...ITEM,id:'item-'+i,src:big},NOW);
+  const max=Math.floor(ASSET_IMAGE_BUDGET/big.length);
+  for(let i=0;i<max;i++)state=putAsset(state,{...ITEM,id:'item-'+i,src:big},NOW);
   assert.ok(assetImageChars(state)<ASSET_IMAGE_BUDGET);
   assert.throws(()=>putAsset(state,{...ITEM,id:'seventh',src:big},NOW),/cheia/);
-  assert.equal(state.items.length,6);
+  assert.equal(state.items.length,max);
   assert.throws(()=>putAsset(state,{...ITEM,id:'rose-1',src:'https://example.com/a'},NOW),/imagem/);
   assert.throws(()=>putAsset(state,{...ITEM,name:'  '},NOW),/nome/);
 });
 test('backup normalization enforces both item count and global character budget',()=>{
-  const many=Array.from({length:80},(_,i)=>({...ITEM,id:'small-'+i}));
-  assert.equal(normalizeAssets({items:many}).items.length,60);
+  const many=Array.from({length:ASSET_ITEM_LIMIT+20},(_,i)=>({...ITEM,id:'small-'+i}));
+  assert.equal(normalizeAssets({items:many}).items.length,ASSET_ITEM_LIMIT);
   const big='data:image/webp;base64,'+'A'.repeat(140000);
   const oversized=Array.from({length:20},(_,i)=>({...ITEM,id:'big-'+i,src:big}));
   const clean=normalizeAssets({items:oversized});
   assert.ok(assetImageChars(clean)<=ASSET_IMAGE_BUDGET);
-  assert.equal(clean.items.length,6);
+  assert.equal(clean.items.length,Math.floor(ASSET_IMAGE_BUDGET/big.length));
 });
 test('gallery and shared picker provide escaped titles, exact id and editor-specific callback mode',()=>{
   const section={items:[{...ITEM,name:'Flor <bonita>',tags:['<tag>']}]};

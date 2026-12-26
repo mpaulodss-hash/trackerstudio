@@ -1,9 +1,9 @@
 import { escapeHtml as esc, icon } from '../ui/icons.js';
-import { makeCoverImage } from '../ui/cover-layers.js';
+import { makeCoverImage, COVER_IMAGE_MAX } from '../ui/cover-layers.js';
 
-export const ASSET_MAX_CHARS = 145000;
-export const ASSET_IMAGE_BUDGET = 850000;
-export const ASSET_ITEM_LIMIT = 60;
+export const ASSET_MAX_CHARS = COVER_IMAGE_MAX;
+export const ASSET_IMAGE_BUDGET = 2200000;
+export const ASSET_ITEM_LIMIT = 200;
 const SAFE_IMAGE=/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const SAFE_ID=/^[a-zA-Z0-9_-]{1,80}$/;
 const TAG_LIMIT=12;
@@ -68,27 +68,9 @@ export function removeAsset(section,id){
 }
 
 export async function prepareAssetImage(fileOrSrc,options={}){
-  // Reuse the verified cover pipeline for local decoding and uniform-background removal.
-  const result=await makeCoverImage(fileOrSrc,{cutout:options.cutout===true,tolerance:clamp(options.tolerance,10,110,42)});
+  const result=await makeCoverImage(fileOrSrc,{cutout:options.cutout===true,tolerance:clamp(options.tolerance,10,110,42),maxChars:ASSET_MAX_CHARS});
   if(typeof result.src==='string'&&SAFE_IMAGE.test(result.src)&&result.src.length<=ASSET_MAX_CHARS)
-    return {src:result.src,ratio:clamp(result.ratio,.02,50,1)};
-  // Covers can accept up to 240k characters; journal images only 160k. Compress
-  // further without a JPEG fallback (that would erase sticker transparency).
-  if(typeof result.src!=='string'||!SAFE_IMAGE.test(result.src))throw new Error('Imagem inválida.');
-  const image=new Image();
-  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('Não consegui preparar a imagem.'));image.src=result.src;});
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-  if(!ctx)throw new Error('Não consegui redimensionar a imagem.');
-  for(const max of [540,400,300,220,160]){
-    const scale=Math.min(1,max/Math.max(image.naturalWidth,image.naturalHeight));
-    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
-    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-    ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
-    for(const quality of [.82,.62,.42,.30]){
-      const src=canvas.toDataURL('image/webp',quality);
-      if(src.length<=ASSET_MAX_CHARS&&SAFE_IMAGE.test(src))return {src,ratio:canvas.width/canvas.height};
-    }
-  }
+    return {src:result.src,ratio:clamp(result.ratio,.02,50,1),hasAlpha:result.hasAlpha===true};
   throw new Error('Não consegui compactar a imagem para os cadernos. Tente uma versão menor.');
 }
 
@@ -153,7 +135,7 @@ export function renderAssets(section,view={}){
     '<small data-asset-result-count>'+visible.size+' '+(visible.size===1?'elemento':'elementos')+'</small></div>'+
     '<div class="life-asset-grid">'+items.map(item=>assetCard(item,visible.has(item.id),deleteId===item.id)).join('')+'</div>'+
     '<div class="life-assets-empty" data-asset-empty'+(visible.size?' hidden':'')+'><span aria-hidden="true">✦</span><p>'+(!items.length?'Sua coleção ainda está em branco. Comece com uma imagem que goste.':'Nenhum elemento encontrado. Tente outro nome ou tag.')+'</p></div>'+
-    '<footer class="life-assets-footer"><small>As imagens são compactadas localmente. A biblioteca e as cópias usadas em cadernos entram no backup. Excluir um item daqui não remove cópias já adicionadas.</small><label><span>Espaço reservado para a biblioteca: '+Math.round(assetImageChars(state)/ASSET_IMAGE_BUDGET*100)+'% usado</span><progress value="'+assetImageChars(state)+'" max="'+ASSET_IMAGE_BUDGET+'"></progress></label></footer></section>';
+    '<footer class="life-assets-footer"><small>As imagens são compactadas localmente. A biblioteca e as cópias usadas em cadernos entram no backup. O limite também depende do espaço disponível no aparelho. Excluir um item daqui não remove cópias já adicionadas.</small><label><span>Espaço reservado para a biblioteca: '+Math.round(assetImageChars(state)/ASSET_IMAGE_BUDGET*100)+'% usado</span><progress value="'+assetImageChars(state)+'" max="'+ASSET_IMAGE_BUDGET+'"></progress></label></footer></section>';
 }
 
 function currentRoot(app){return app.querySelector?.('[data-assets-root]')||null;}
@@ -242,7 +224,7 @@ export function attachAssets(app,{getState,updateLife,render,showToast=()=>{}}={
     if(target.hasAttribute('data-asset-file')){
       const file=target.files?.[0];
       if(!editor||!file||editor.busy)return;
-      if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>15*1024*1024){editor.status='Use PNG, JPG ou WebP de até 15 MB.';rerender();return;}
+      if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>30*1024*1024){editor.status='Use PNG, JPG ou WebP de até 30 MB.';rerender();return;}
       await processImage(file,false);
     }else readField(event);
   });

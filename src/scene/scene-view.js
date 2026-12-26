@@ -1,3 +1,5 @@
+import {fixtureStyleAttrs,renderFixtureControls} from './fixture-styles.js';
+import {themeDecorVisual} from './theme-decor.js';
 import { icon, escapeHtml } from '../ui/icons.js';
 import { formatLongDate } from '../core/date.js';
 import {renderSceneTools,sceneBookDepth} from './scene-effects.js';
@@ -5,7 +7,7 @@ import {cameraStyle,renderCameraControls} from './scene-camera.js';
 import {renderLayeredRoom,renderLayeredProp,renderDecorArt,safeDecorArt} from './rose-layered-art.js';
 import {ambientRoomAttributes,renderAmbientRoomLight} from './ambient-motion.js';
 import {weatherAt} from '../features/life-weather.js';
-import {renderRoomImage,renderRoomAssetControls} from './custom-room-assets.js';
+import {renderRoomImage,renderRoomAssetControls,roomObjectVisual,roomObjectVisible} from './custom-room-assets.js';
 import {normalizeRoomKit} from './room-kits.js';
 import { renderRoseBook } from '../ui/notebook-art.js';
 
@@ -52,15 +54,15 @@ function renderHotspot(id, object, decorate, selected = false, rose = false) {
 function renderLayeredHotspot(id,object,decorate,selected,adapters,kit){
   const meta=HOTSPOT_META[id];if(!meta||!object?.visible)return '';
   const internal=!decorate&&typeof adapters[id]==='function'?adapters[id](): '';
-  return '<div class="scene-object scene-hotspot layered-fixture prop-'+id+(selected?' is-selected':'')+(decorate?' is-editable':'')+'" data-scene-object="'+id+'" data-object-kind="hotspot" style="'+objectPosition(object)+'" aria-label="'+escapeHtml(meta.label)+'" '+(decorate?'tabindex="0"':'')+'><span class="prop-art">'+renderLayeredProp(id,object,kit)+'</span>'+(!decorate?'<button type="button" class="layered-prop-hit" data-action="open-panel" data-panel="'+id+'" aria-label="Abrir '+escapeHtml(meta.label)+'"><span class="hotspot-label">'+escapeHtml(meta.label)+'</span></button>':'<span class="hotspot-label">'+escapeHtml(meta.label)+'</span>')+(internal?'<div class="layered-fixture-content layered-fixture-content--'+id+(id==='window'?' scene-window-live':'')+'">'+internal+'</div>':'')+'</div>';
+  return '<div class="scene-object scene-hotspot layered-fixture prop-'+id+(selected?' is-selected':'')+(decorate?' is-editable':'')+'" data-scene-object="'+id+'" data-object-kind="hotspot"'+fixtureStyleAttrs(id,object)+' style="'+objectPosition(object)+'" aria-label="'+escapeHtml(meta.label)+'" '+(decorate?'tabindex="0"':'')+'><span class="prop-art">'+renderLayeredProp(id,object,kit)+'</span>'+(!decorate?'<button type="button" class="layered-prop-hit" data-action="open-panel" data-panel="'+id+'" aria-label="Abrir '+escapeHtml(meta.label)+'"><span class="hotspot-label">'+escapeHtml(meta.label)+'</span></button>':'<span class="hotspot-label">'+escapeHtml(meta.label)+'</span>')+(internal?'<div class="layered-fixture-content layered-fixture-content--'+id+(id==='window'?' scene-window-live':'')+'">'+internal+'</div>':'')+'</div>';
 }
-function renderCustomObject(object, selected = false, layered=false,kit=null) {
-  if (!object.visible || object.scope==='layered'&&!layered) return '';
+function renderCustomObject(object, selected = false, layered=false,kit=null,scene) {
+  if (!roomObjectVisible(object,scene) || object.scope==='layered'&&!layered) return '';
   const art=safeDecorArt(object.art);
-  const imageMarkup=renderRoomImage(object);
+  const imageMarkup=renderRoomImage(object),visual=roomObjectVisual(object),themed=themeDecorVisual(art);
   const markup=imageMarkup||(art?renderDecorArt(art,object.id,layered?kit:null):escapeHtml(object.emoji||'✿'));
   const className=art.startsWith('plant-')||art.startsWith('flower-')?'is-decor-plant':art.startsWith('book-')?'is-decor-book':'is-decor-small';
-  return '<button class="scene-object custom-scene-object '+(art||imageMarkup?'is-drawn-object ':'')+className+' '+(selected?'is-selected':'')+'" data-scene-object="'+escapeHtml(object.id)+'" data-object-kind="custom" style="'+objectPosition(object)+'" aria-label="'+escapeHtml(object.label)+'" title="'+escapeHtml(object.label)+'"><span class="custom-object-art">'+markup+'</span><small>'+escapeHtml(object.label)+'</small></button>';
+  return '<button class="scene-object custom-scene-object '+(art||imageMarkup?'is-drawn-object ':'')+className+' '+visual.classes+' '+themed.classes+' '+(selected?'is-selected':'')+'" data-scene-object="'+escapeHtml(object.id)+'" data-object-kind="custom" style="'+objectPosition(object)+visual.style+themed.style+'" aria-label="'+escapeHtml(object.label)+'" title="'+escapeHtml(object.label)+'"><span class="custom-object-art">'+markup+'</span><small>'+escapeHtml(object.label)+'</small></button>';
 }
 export function renderScene(state, view, getNotebook, adapters={}) {
   const objects = state.scene.objects;
@@ -75,16 +77,20 @@ export function renderScene(state, view, getNotebook, adapters={}) {
     return object && object.visible ? renderBookObject(book, object, view.selectedObjectId === object.id, rose) : '';
   }).join('');
   const hotspots = Object.entries(HOTSPOT_META).map(([id]) => layered?renderLayeredHotspot(id,objects[id],view.decorate,view.selectedObjectId===id,adapters,kit):renderHotspot(id, objects[id], view.decorate, view.selectedObjectId === id, photo)).join('');
-  const custom = state.scene.customObjects.map(object => renderCustomObject(object, view.selectedObjectId === object.id, layered,kit)).join('');
+  const custom = state.scene.customObjects.map(object => renderCustomObject(object, view.selectedObjectId === object.id, layered,kit,state.scene)).join('');
   const selected = view.selectedObjectId ? (objects[view.selectedObjectId] || state.scene.customObjects.find(object => object.id === view.selectedObjectId)) : null;
   const selectedLabel = selected?.notebookId ? getNotebook(selected.notebookId)?.title : HOTSPOT_META[view.selectedObjectId]?.label || state.scene.customObjects.find(item => item.id === view.selectedObjectId)?.label || 'Objeto';
-  return `<section class="room-card" aria-label="Mesa virtual">
-    <div class="room-toolbar">
-      <div class="room-breadcrumb"><span class="room-kicker">SEU ESPAÇO</span><span class="room-dot"></span><span class="room-date" data-local-date>${formatLongDate()}</span></div>
-      <div class="room-actions"><span class="save-indicator"><i></i> Salvo neste aparelho</span><button class="button ${view.decorate ? 'button-dark' : 'button-soft'} button-small" data-action="toggle-decorate">${icon('edit', 15)} ${view.decorate ? 'Concluir' : 'Decorar mesa'}</button><button class="button button-soft button-small" data-action="create-notebook">+ Caderno</button></div>
-    </div>
-    ${layered?renderCameraControls(state.scene.camera,true):''}
+  return `<section class="room-card room-immersive" aria-label="Mesa virtual">
     <div class="scene-stage ${rose?'scene-theme-rose':'scene-theme-classic'} ${layered?'scene-theme-layered':''} tone-${escapeHtml(state.scene.tone)} wall-${escapeHtml(state.scene.wall)} wood-${escapeHtml(state.scene.wood)} ${view.decorate ? 'is-decorating' : ''}" id="scene-stage" ${layered?'data-room-phase="'+phase+'" data-room-kit="'+kit+'"':''} ${layered?ambientRoomAttributes(at,state.preferences?.reduceMotion===true):''} aria-label="Cenário interativo da mesa">
+      <div class="room-floating-header">
+        <button class="room-menu-trigger room-glass" type="button" data-action="room-menu-toggle" aria-expanded="${!!view.roomMenu}" aria-controls="room-navigation" aria-label="Abrir menu">${icon('menu',20)}<span class="room-wordmark">tracker<span>.</span></span></button>
+        <div class="room-floating-date"><span data-local-date>${formatLongDate()}</span><small>Seu cantinho</small></div>
+        <div class="room-floating-actions">
+          <button class="room-glass room-action" data-action="toggle-decorate" aria-pressed="${!!view.decorate}" title="${view.decorate?'Concluir':'Decorar mesa'}">${icon(view.decorate?'check':'edit',19)}<span>${view.decorate?'Concluir':'Decorar mesa'}</span></button>
+          <button class="room-glass room-action room-new-book" data-action="create-notebook" aria-label="Criar caderno" title="Criar caderno">${icon('plus',21)}<span>Caderno</span></button>
+        </div>
+      </div>
+      ${!layered?`<div class="room-layered-invite"><button class="room-glass" data-action="enable-layered">${icon('layers',17)} Experimentar cenário editável</button></div>`:''}
       ${layered?'<div class="scene-world" data-scene-world style="'+cameraStyle(state.scene.camera,true)+'">'+renderLayeredRoom(kit):'<div class="scene-photo" '+(photo?'style="background-image:url(./assets/rose-room.webp)"':'')+' role="img" aria-label="Mesa de trabalho iluminada, com estante, janela e decoração minimalista"></div>'}
       ${photo?'<div class="scene-material-wall" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div><div class="scene-material-wood" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div>':''}
       ${!layered?'<div class="scene-soft-overlay"></div>':''}
@@ -92,12 +98,11 @@ export function renderScene(state, view, getNotebook, adapters={}) {
       <div class="scene-greeting"><span class="greeting-overline">UM ESPAÇO PARA VOCÊ</span><strong>Que bom ter você aqui.</strong><small>Um passo de cada vez.</small></div>
       <button class="scene-weather scene-window-shortcut" data-action="open-panel" data-panel="window"><span class="weather-symbol">☀</span><span><strong>Janela</strong><small>Tempo e paisagem</small></span></button>
       ${!layered?hotspots+bookObjects+custom:''}
-      ${view.decorate ? '<div class="scene-edit-hint">Arraste os objetos para reorganizar a mesa</div>' : layered?'<div class="scene-tap-hint">Deslize o fundo para explorar · toque nos elementos <span>↗</span></div>':'<div class="scene-tap-hint">Toque em um objeto para explorar <span>↗</span></div>'}
-      ${view.decorate && view.selectedObjectId ? `<div class="selection-toolbar" id="selection-toolbar"><strong>${escapeHtml(selectedLabel)}</strong><button data-action="object-smaller" aria-label="Diminuir objeto">−</button><button data-action="object-bigger" aria-label="Aumentar objeto">+</button><button data-action="object-rotate" aria-label="Girar objeto">${icon('rotate', 14)}</button><button data-action="object-hide" aria-label="Ocultar objeto">${icon('close', 14)}</button><button data-action="object-deselect" aria-label="Desselecionar">${icon('check', 14)}</button></div>` : ''}
+      ${layered?`<div class="room-camera-dock ${view.roomCamera?'camera-expanded':''}"><button class="room-glass camera-toggle" data-action="room-camera-toggle" aria-expanded="${!!view.roomCamera}" aria-label="Controles da câmera">${icon('expand',17)}<span>Explorar</span></button>${renderCameraControls(state.scene.camera,true)}</div>`:''}
+      ${view.decorate?`<button class="room-glass room-editor-toggle" data-action="room-editor-toggle" aria-expanded="${view.roomEditor!==false}">${icon('layers',17)} <span>Ateliê</span></button>`:''}
+      ${view.decorate && view.selectedObjectId ? `<div class="selection-toolbar" id="selection-toolbar"><strong>${escapeHtml(selectedLabel)}</strong><button data-action="object-smaller" aria-label="Diminuir objeto">−</button><button data-action="object-bigger" aria-label="Aumentar objeto">+</button><button data-action="object-rotate" aria-label="Girar objeto">${icon('rotate', 14)}</button><button data-action="object-hide" aria-label="Ocultar objeto">${icon('close', 14)}</button><button data-action="object-deselect" aria-label="Desselecionar">${icon('check', 14)}</button>${layered?renderFixtureControls(view.selectedObjectId,selected):''}</div>` : ''}
+      ${view.decorate&&view.roomEditor!==false ? `<aside class="room-edit-drawer" data-room-selected="${escapeHtml(view.selectedObjectId||'')}" aria-label="Ateliê de decoração"><div class="room-edit-drawer-head"><div><strong>Seu ateliê</strong><small>Toque, arraste e personalize.</small></div><button class="room-glass" data-action="room-editor-toggle" aria-label="Recolher ateliê">${icon('close',17)}</button></div><div class="decoration-dock"><div class="dock-actions"><button class="button button-primary button-small" data-action="add-room-object">${icon('plus',15)} Adicionar objeto</button><button class="button button-ghost button-small" data-action="open-panel" data-panel="objects">${icon('layers',15)} Elementos</button><button class="button button-ghost button-small" data-action="reset-scene">Restaurar posição</button></div></div>${selected?.type==='custom'?renderRoomAssetControls(selected):''}${renderSceneTools(state.scene)}</aside>`:''}
     </div>
-    ${view.decorate ? `<div class="decoration-dock"><div><strong>Modo de decoração</strong><small>${photo?'Mova cadernos e adornos. A arquitetura faz parte desta imagem.':layered?'Selecione, mova e redimensione cada objeto. A câmera é independente.':'Personalize a posição do que aparece na sua mesa.'}</small></div><div class="dock-actions"><button class="button button-ghost button-small" data-action="add-room-object">${icon('plus', 15)} Adicionar objeto</button><button class="button button-ghost button-small" data-action="open-panel" data-panel="objects">${icon('layers', 15)} Elementos</button><button class="button button-ghost button-small" data-action="reset-scene">Restaurar posição</button></div></div>` : ''}
-    ${view.decorate&&selected?.type==='custom'?renderRoomAssetControls(selected):''}
-    ${view.decorate ? renderSceneTools(state.scene) : ''}
   </section>
-  ${typeof adapters.homeExtras==='function'?adapters.homeExtras():''}`;
+  ${typeof adapters.homeExtras==='function'?'<div class="room-extras" hidden>'+adapters.homeExtras()+'</div>':''}`;
 }

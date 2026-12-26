@@ -1,0 +1,42 @@
+/* Each selected fixture keeps its existing anchor, scale, position and navigation target. */
+.selection-toolbar:has(.fixture-variant-controls){flex-wrap:wrap;justify-content:center;max-width:min(95%,420px);width:max-content;gap:5px;padding:7px}
+.selection-toolbar .fixture-variant-controls{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;flex:1 0 100%;min-width:0;width:100%;border-top:1px solid #e6d8ce;padding-top:5px}
+.selection-toolbar .fixture-cycle-label{width:auto;flex:1 0 100px;min-width:90px;max-width:165px;height:38px;padding:4px 8px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;line-height:1.05;background:#f6eee5;color:#6f5549;border:1px solid #e6d8ce}
+.fixture-cycle-label span{font-size:11px;white-space:nowrap;text-overflow:ellipsis;max-width:100%;overflow:hidden}.fixture-cycle-label small{font-size:9px;letter-spacing:.02em;font-weight:500;color:#856f60}
+.selection-toolbar .fixture-cycle-arrow{width:29px;min-width:26px;height:38px;font-size:24px;line-height:1;background:#f6eee5;color:#725749;border:1px solid #e6d8ce}
+.fixture-color-control{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:600;color:#735b4d;height:38px;gap:1px}
+.fixture-color-control input{border:0;border-radius:6px;padding:0;width:34px;height:25px;min-height:23px;cursor:pointer;background:transparent}
+.selection-toolbar .fixture-color-reset{width:auto;min-width:45px;height:38px;padding:4px;color:#735b4d;background:#f6eee5;font-size:9px}
+.selection-toolbar .fixture-variant-controls :is(button,input):focus-visible{outline:2px solid #967268;outline-offset:2px}
+@media(max-width:620px){.selection-toolbar:has(.fixture-variant-controls){max-width:min(calc(100% - 12px),420px)}.selection-toolbar .fixture-cycle-label,.selection-toolbar .fixture-cycle-arrow,.selection-toolbar .fixture-color-reset,.fixture-color-control{height:42px}.fixture-color-control input{height:27px;width:39px}.selection-toolbar .fixture-cycle-arrow{width:37px}.fixture-cycle-label span{font-size:10px}}
+/* The mask is the sprite's original alpha, not a rectangle; glass openings remain clear. */
+.room-pictorial-art:has(.fixture-tint){isolation:isolate}
+.fixture-tint{display:none;position:absolute;inset:0;z-index:1;pointer-events:none;background:var(--fixture-swatch);mix-blend-mode:color;opacity:.96;mask-image:var(--fixture-mask);mask-size:100% 100%;mask-position:center;mask-repeat:no-repeat;-webkit-mask-image:var(--fixture-mask);-webkit-mask-size:100% 100%;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center}
+.room-pictorial-art[data-raster-ready="true"]>.fixture-tint{display:block}
+.room-pictorial-art.fixture-custom-tint[data-raster-ready="true"]>.room-pictorial-image{filter:brightness(var(--fixture-luminance,1))}
+.scene-theme-layered[data-room-kit] .layered-fixture .prop-art:has(.fixture-custom-tint[data-raster-ready="true"]){filter:drop-shadow(-4px 6px 5px #503a2b46)}
+.prop-clock .fixture-tint{mask-size:contain;-webkit-mask-size:contain}
+.fixture-vector-tint{position:absolute;inset:0;display:block;filter:var(--fixture-filter,none)}
+/* Art variations preserve the functional content. A window's true weather scene sits in its opening. */
+.scene-theme-layered .layered-fixture.prop-window:is([data-fixture-variant="arch"],[data-fixture-variant="bronze"]) .prop-art{z-index:4}
+.scene-theme-layered .layered-fixture.prop-window[data-fixture-variant="arch"] .layered-fixture-content--window .weather-window.compact{inset:9% 15% 10.5%}
+.scene-theme-layered .layered-fixture.prop-window[data-fixture-variant="arch"] .weather-window-frame{border-radius:50% 50% 2px 2px / 35% 35% 2px 2px}
+.scene-theme-layered .layered-fixture.prop-window[data-fixture-variant="bronze"] .layered-fixture-content--window .weather-window.compact{inset:14% 15% 11%}
+.scene-theme-layered .layered-fixture.prop-window[data-fixture-variant="panes"] .weather-window.compact .weather-window-muntin,
+.scene-theme-layered .layered-fixture.prop-window[data-fixture-variant="panes"] .weather-window.compact .weather-window-frame::before{display:block}
+.scene-theme-layered .layered-fixture.prop-window[data-fixture-variant="panes"] .weather-window-muntin,
+.scene-theme-layered .layered-fixture.prop-window[data-fixture-variant="panes"] .weather-window-frame::before{background:linear-gradient(90deg,#ab8268,#f1d3ab,#a77a5c);box-shadow:1px 2px 3px #3828166b}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="brass"] .layered-fixture-content--wall{left:13%;right:13%;top:14%;bottom:14%}
+/* Readable digital alternatives: true clock/date text, not images of dates. */
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="digital"]{width:12%;height:13%}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="calendar"]{width:10.3%;height:22%}
+.fixture-clock-digital{position:absolute;inset:8% 0 8%;display:flex;align-items:stretch;justify-content:center;padding:5%;box-sizing:border-box;border-radius:9%;background:linear-gradient(145deg,#f4e7db34,transparent 25%,#0004),var(--fixture-case,#66594d);box-shadow:inset 1px 2px 2px #ffedd17a,inset -1px -2px 2px #30271c55,0 4px 7px #432d2040;border:1px solid #342a235c}
+.fixture-digital-screen{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border-radius:6%;background:radial-gradient(ellipse at 40% 0,#41504c,#252f2e 72%);border:1px solid #3c423a;box-shadow:inset 0 3px 5px #0c1a1675;color:#e6efba;text-shadow:0 0 8px #c8df9180;container-type:size}
+.fixture-digital-reading{font:700 clamp(10px,20cqh,24px)/1.15 ui-monospace,'Courier New',monospace;font-variant-numeric:tabular-nums;letter-spacing:.025em}
+.fixture-digital-screen small{color:#cad4b8;display:block;font:500 clamp(6px,12cqh,11px)/1.15 system-ui,sans-serif;text-transform:lowercase;white-space:nowrap;text-shadow:none}
+.fixture-calendar-sheet{position:absolute;inset:7% 9% 3%;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;padding-top:4%;background:linear-gradient(0deg,#e2d6c4 3%,#fffcf3 5%,#fffbef);color:#4f463e;border-radius:4px;box-shadow:inset 0 -4px 0 #ccc1af,inset 0 -7px 0 #f3efea,0 5px 7px #503a2c45;container-type:size}
+.fixture-calendar-rings{position:absolute;top:-5%;left:25%;right:25%;height:15%;background:linear-gradient(90deg,#88704d 0 14%,transparent 15% 85%,#88704d 86%);border-radius:2px;pointer-events:none;filter:drop-shadow(1px 1px 1px #503b30a8)}
+.fixture-calendar-month{background:var(--fixture-case,#a57170);color:#fff8ee;position:absolute;top:0;left:0;right:0;text-align:center;font:600 clamp(8px,13cqh,16px)/1.75 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.1em;padding-top:2%}
+.fixture-calendar-day{font:500 clamp(13px,34cqh,40px)/1 Georgia,serif;padding-top:17%;font-variant-numeric:tabular-nums}
+.fixture-calendar-date{font:500 clamp(6px,8cqh,11px)/1.2 system-ui,sans-serif;white-space:nowrap;max-width:95%;overflow:hidden;text-overflow:ellipsis;padding-top:3%}
+@media(prefers-reduced-motion:reduce){.fixture-tint,.fixture-clock-digital,.fixture-calendar-sheet{transition:none!important}}
