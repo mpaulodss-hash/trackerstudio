@@ -26,3 +26,6 @@
 .personal-goal-head{display:flex;align-items:center;gap:10px}.personal-goal-head>span{width:37px;height:37px;border-radius:10px;background:var(--goal);color:white;display:grid;place-items:center;font-size:22px}.personal-goal-head>div{flex:1}.personal-goal.archived{opacity:.7}
 .personal-empty{text-align:center;padding:27px 18px}.personal-empty>span{font-size:27px}.personal-empty p{color:#7c6a5e}
 @media(max-width:560px){.personal-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.personal-form-grid{grid-template-columns:1fr}.personal-reading-item{grid-template-columns:65px minmax(0,1fr);padding:12px;gap:12px}.personal-book-cover{min-height:100px;padding:7px}.personal-intro{align-items:flex-start}.personal-actions{gap:5px}.personal-action{padding:8px}}
+
+/* The empty shelf is furniture, not a floating text banner across decorations. */
+.layered-fixture-content--shelf .living-shelf-empty{display:none;}

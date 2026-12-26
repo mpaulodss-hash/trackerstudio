@@ -48,7 +48,7 @@ test('scene magnet buttons are real entry points and output escaped names, photo
  const s=normalizeBoard({cards:[{title:'<script>',src:'data:image/webp;base64,YWJj'}],birthdays:[{name:'<Ana>',day:28,month:2}],reminders:[{title:'Remember',date:'2026-02-28'}]});
  const scene=renderWallBoard(s,{now});
  for(const name of ['board','reminders','birthdays'])assert.match(scene,new RegExp('data-action="open-life" data-life-tab="'+name+'"'));
- assert.ok(scene.includes('1 para hoje'));assert.ok(scene.includes('1 hoje'));assert.ok(scene.includes('&lt;Ana&gt;'));assert.ok(!scene.includes('<Ana>'));
+ assert.ok(scene.includes('1 para hoje'));assert.match(scene,/lb-postit-compact[^>]*>1 pend\./);assert.match(scene,/lb-postit-compact[^>]*>1 hoje/);assert.ok(scene.includes('1 hoje'));assert.ok(scene.includes('&lt;Ana&gt;'));assert.ok(!scene.includes('<Ana>'));
  const board=renderBoard(s);assert.match(board,/data-board-form="card"/);assert.ok(board.includes('&lt;script&gt;'));assert.ok(!board.includes('<script>'));
  assert.match(renderReminders(s,{now}),/data-board-action="toggle-task"/);
  assert.match(renderBirthdays(s,{now}),/data-board-form="person"/);

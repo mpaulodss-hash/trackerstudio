@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detectAnnualGrid, normalizePhotoGeometry, buildPhotoTrackerPayload, renderPhotoImport } from '../src/features/photo-tracker-import.js';
+import { detectAnnualGrid, normalizePhotoGeometry, buildPhotoTrackerPayload, renderPhotoImport, suggestPhotoLegend, photoRectsOverlap } from '../src/features/photo-tracker-import.js';
 
 function photoGrid(cols,rows,x=58,y=120,stepX=25,stepY=24,thickness=1){
   const width=700,height=1000;
@@ -76,4 +76,19 @@ test('rendered import dialog escapes user text and clearly requires explicit con
   assert.match(html,/dias vazios/);
   assert.match(html,/nenhuma imagem é enviada/);
   assert.doesNotMatch(html,/<Nome>/);
+});
+
+
+test('wide photograph grid relocates suggested legend into a free margin without moving the grid',()=>{
+ const geometry={grid:{x:6,y:14,w:80,h:74},title:{x:6,y:2,w:88,h:8},legend:{x:59,y:16,w:35,h:44}};
+ const before=JSON.stringify(geometry.grid),next=suggestPhotoLegend(geometry,1);
+ assert.ok(next);assert.ok(next.y>=88);assert.equal(photoRectsOverlap(geometry.grid,next),false);
+ assert.equal(photoRectsOverlap(geometry.title,next),false);assert.equal(JSON.stringify(geometry.grid),before);
+ assert.equal(suggestPhotoLegend(geometry,8),null,'do not pretend eight categories fit in a narrow margin');
+});
+test('photo import starts with clean paper and an explicit option to keep the reference',()=>{
+ const html=renderPhotoImport({id:'b',title:'Teste'},{});
+ assert.match(html,/data-photo-field="keepReference">/);
+ assert.match(html,/Organizar folha/);
+ assert.match(html,/linhas duplicadas/);
 });

@@ -67,3 +67,10 @@ Os comandos de câmera atualizam apenas as variáveis CSS do cenário e os contr
 ## Revisão visual com dados sintéticos
 
 O CI pode guardar capturas da mesa original e da Mesa Viva, estante, finanças, folha e ateliê de capa, além de vistas móveis, em um artefato de revisão separado do bundle de produção. São imagens do navegador de testes isolado, não registram dados reais, e expiram após sete dias. Para obter as mesmas capturas em uma máquina com Chrome instalado: `TRACKER_VISUAL_REVIEW=1 npm run test:browser`. As capturas são uma ajuda de inspeção; aprovação da suíte não equivale à aprovação estética pelo usuário.
+
+
+### Ajustes identificados nas capturas reais do CI
+
+- Mural magnético preenche a moldura disponível, sem obrigar um segundo aspecto fixo que cortava os post-its. A versão compacta do mural conserva os contadores de lembretes e aniversários e os nomes acessíveis dos atalhos.
+- Removido o texto flutuante da estante vazia na cena; a área de leitura continua mostrando a mensagem de boas-vindas.
+- Ao importar foto de tracker, a folha final fica limpa por padrão; o fundo da foto é opt-in para evitar grade duplicada. A legenda sugerida procura margens com espaço livre, sem mover a grade detectada ou uma legenda posicionada manualmente. Caso não caibam todas as categorias, o editor informa a sobreposição ou altura insuficiente e oferece Organizar folha (layout separado, sem fundo da foto). A confirmação continua explícita e os registros diários continuam vazios.

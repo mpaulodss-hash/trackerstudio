@@ -28,6 +28,10 @@ async function openTab(page,tab){
  if(!(await page.locator('.life-tabs').count()))await page.locator('.side-nav [data-life-tab="overview"]').click();
  await page.locator('.life-tabs [data-life-tab="'+tab+'"]').click();
 }
+async function assertMuralFits(page){
+ const fits=await page.evaluate(()=>{const fixture=document.querySelector('.layered-fixture-content--wall'),board=fixture?.querySelector('.lb-wall-board');if(!board)return false;const f=fixture.getBoundingClientRect(),b=board.getBoundingClientRect();return b.bottom<=f.bottom+1&&b.right<=f.right+1&&[...board.querySelectorAll('.lb-wall-postits>button')].every(n=>n.getBoundingClientRect().bottom<=b.bottom+1);});
+ assert.ok(fits,'magnetic board and both notes fit inside their frame');
+}
 async function testImage(page){
  return Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=420;c.height=600;const x=c.getContext('2d');x.fillStyle='#fff8ed';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#79574d';x.lineWidth=2;for(let i=0;i<=13;i++){x.beginPath();x.moveTo(25+i*26,85);x.lineTo(25+i*26,85+32*14);x.stroke();}for(let i=0;i<=32;i++){x.beginPath();x.moveTo(25,85+i*14);x.lineTo(25+13*26,85+i*14);x.stroke();}return c.toDataURL('image/png').split(',')[1];}),'base64');
 }
@@ -51,7 +55,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await captureReview(page,'01-original-rose-desktop');
   await page.locator('[data-action="enable-layered"]').click();
   await page.locator('[data-scene-world]').waitFor();assert.equal(await page.locator('.lb-wall-board').count(),1);
-  await captureReview(page,'02-mesa-viva-desktop');
+  await assertMuralFits(page);await captureReview(page,'02-mesa-viva-desktop');
   let state=await getState(page);assert.equal(state.scene.theme,'rose-layered');const original=state.scene.objects;
   await page.evaluate(()=>{window.__auditWorld=document.querySelector('[data-scene-world]');});
   await page.locator('[data-camera="shelf"]').click();assert.ok((await getState(page)).scene.camera.x<50);
@@ -113,7 +117,11 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('[data-photo-field="title"]').fill('Tracker sintético');await page.locator('[data-photo-legend-field="label"]').first().fill('Dia registrado');await page.locator('[data-photo-field="accepted"]').check();
   await page.locator('[data-photo-submit]').click();await page.locator('.journal-grid').waitFor();
   const imported=(await getState(page)).notebooks.find(b=>b.id==='book-habits').pages.find(p=>p.title==='Tracker sintético');assert.ok(imported);assert.deepEqual(imported.trackerEntries,{});
+  assert.equal(imported.journal.backdrop,null);
+  const g=imported.journal.objects.find(o=>o.kind==='grid'),l=imported.journal.objects.find(o=>o.kind==='legend');
+  assert.ok(g.x+g.w<=l.x||l.x+l.w<=g.x||g.y+g.h<=l.y||l.y+l.h<=g.y,'suggested legend stays outside the imported grid');
   await captureReview(page,'05-folha-desktop');
+  if(visualReview){await page.locator('[data-action="journal-zoom"]').click();await captureReview(page,'05b-folha-inteira-desktop');await page.locator('[data-action="journal-zoom"]').click();}
   await page.locator('[data-action="journal-toggle"]').click();await page.locator('.life-asset-picker[data-asset-picker="journal"] summary').click();await page.locator('[data-asset-picker-mode="journal"]').first().click();
   assert.ok((await getState(page)).notebooks.find(b=>b.id==='book-habits').pages.find(p=>p.id===imported.id).journal.objects.some(o=>o.kind==='image'));
   await page.locator('[data-action="journal-toggle"]').click();
@@ -156,7 +164,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   // Emulate a phone-sized viewport without writing any real user records.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   await mobile.goto(origin);await mobile.locator('[data-action="enable-layered"]').click();await mobile.locator('.scene-camera-controls').waitFor();
-  await captureReview(mobile,'07-mesa-viva-mobile');
+  await assertMuralFits(mobile);await captureReview(mobile,'07-mesa-viva-mobile');
   const pan=mobile.locator('[data-camera="right"]');const panBox=await pan.boundingBox();assert.ok(panBox.width>=44&&panBox.height>=44,'mobile pan touch target');await pan.tap();assert.ok((await getState(mobile)).scene.camera.x>50);
   await mobile.locator('.mobile-nav [data-life-tab="overview"]').click();await mobile.locator('.life-tabs [data-life-tab="finance"]').click();await mobile.locator('.life-finance').waitFor();
   assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+5),'mobile horizontal overflow');

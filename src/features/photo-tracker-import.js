@@ -134,11 +134,47 @@ export function detectAnnualGrid(imageData) {
   return {geometry:normalizePhotoGeometry('grid',raw),columns:x.cells,rows:y.cells,score:best.score};
 }
 
+// Suggest a free region without moving the detected grid or a manually positioned legend.
+export function photoRectsOverlap(a,b){
+  return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+}
+export function suggestPhotoLegend(geometry,count=1){
+  const {grid:g,title:t,legend:l}=geometry;
+  const height=Math.max(8,4+3.1*Math.max(1,count));
+  const free=[
+    {x:g.x+g.w+2,y:Math.max(2,g.y,t.y+t.h+1),w:98-(g.x+g.w+2),h:96-g.y},
+    {x:2,y:Math.max(2,g.y,t.y+t.h+1),w:g.x-4,h:96-g.y},
+    {x:Math.max(2,g.x),y:g.y+g.h+1.5,w:Math.min(96,g.w),h:98-(g.y+g.h+1.5)},
+    {x:Math.max(2,g.x),y:t.y+t.h+1.5,w:Math.min(96,g.w),h:g.y-(t.y+t.h+3)}
+  ];
+  if(!photoRectsOverlap(l,g)&&!photoRectsOverlap(l,t)&&l.h>=height)return l;
+  for(const box of free){
+    if(box.w<22||box.h<height)continue;
+    const candidate=normalizePhotoGeometry('legend',{...box,w:Math.min(box.w,46),h:height});
+    if(!photoRectsOverlap(candidate,g)&&!photoRectsOverlap(candidate,t))return candidate;
+  }
+  return null;
+}
+function placeSuggestedLegend(draft){
+  if(!draft.legendManual){
+    const next=suggestPhotoLegend(draft.geometry,draft.legends.length);
+    if(next)draft.geometry.legend=next;
+  }
+}
+function layoutWarning(draft){
+  const {grid,title,legend}=draft.geometry;
+  if(photoRectsOverlap(grid,legend)||photoRectsOverlap(grid,title)||photoRectsOverlap(title,legend))
+    return 'Alguns elementos se sobrepõem. Você pode ajustar as caixas ou usar Organizar folha.';
+  if(legend.h<Math.max(8,4+3.1*draft.legends.length))
+    return 'Talvez falte altura para todas as legendas. Aumente a caixa ou organize a folha.';
+  return '';
+}
+
 function initialLegends(){return [{label:'',emoji:'✿',display:'color',color:PALETTE[0]}];}
 function initialDraft(bookId) {
   const layout=defaultJournalLayout();
   const geometry=Object.fromEntries(layout.objects.filter(o=>['title','grid','legend'].includes(o.kind)).map(o=>[o.kind,normalizePhotoGeometry(o.kind,o)]));
-  return {bookId,title:'',year:new Date().getFullYear(),src:'',fileName:'',keepReference:true,opacity:.24,allowMultiple:true,selected:'grid',
+  return {bookId,title:'',year:new Date().getFullYear(),src:'',fileName:'',keepReference:false,opacity:.24,allowMultiple:true,selected:'grid',legendManual:false,
     geometry,legends:initialLegends(),detected:null,status:'',busy:false,accepted:false};
 }
 
@@ -255,7 +291,7 @@ export function renderPhotoImport(book,view={}) {
     '<p class="photo-import-tip">Fotografe de frente, com a folha inteira, em boa luz. A foto fica no aparelho; nenhuma imagem é enviada para fora.</p>'+
     '<div data-photo-stage-wrap>'+renderStage(draft)+'</div><p class="photo-import-file" data-photo-file-name>'+esc(draft.fileName)+'</p>'+
     '<p class="photo-import-status" data-photo-status role="status" aria-live="polite">'+esc(draft.status||'Ajuste as caixas sobre a foto para orientar o editor.')+'</p>'+
-    '<div class="photo-preview-actions"><button class="button button-soft button-small" type="button" data-photo-action="detect"'+(!draft.detected?' disabled':'')+'>Usar sugestão da foto</button><button class="button button-ghost button-small" type="button" data-photo-action="reset">Restaurar posições</button></div></div>'+
+    '<p class="photo-import-tip" data-photo-layout-warning role="status">'+esc(layoutWarning(draft))+'</p><div class="photo-preview-actions"><button class="button button-soft button-small" type="button" data-photo-action="detect"'+(!draft.detected?' disabled':'')+'>Usar sugestão da foto</button><button class="button button-ghost button-small" type="button" data-photo-action="reset">Restaurar posições</button><button class="button button-ghost button-small" type="button" data-photo-action="tidy">Organizar folha</button></div></div>'+
     '<div class="photo-import-fields"><fieldset><legend>2 · Confirmar o desenho</legend><p class="photo-import-tip">A sugestão procura linhas regulares, não interpreta o texto. Arraste as caixas ou ajuste os números. A grade final tem 12 meses e 31 dias, mais cabeçalhos.</p>'+
     '<div class="photo-object-tabs">'+Object.entries(KINDS).map(([k,label])=>'<button type="button" class="photo-object-tab'+(draft.selected===k?' is-selected':'')+'" data-photo-action="select" data-photo-kind="'+k+'" aria-pressed="'+(draft.selected===k)+'">'+label+'</button>').join('')+'</div><div data-photo-geometry-wrap>'+geometryControls(draft)+'</div>'+
     '<label class="form-field"><span>Título que você quer usar</span><input type="text" maxlength="90" data-photo-field="title" value="'+esc(draft.title)+'" required placeholder="Meu ano em pixels"></label>'+
@@ -264,7 +300,7 @@ export function renderPhotoImport(book,view={}) {
     '<label class="photo-import-check"><input type="checkbox" data-photo-field="allowMultiple"'+(draft.allowMultiple?' checked':'')+'> Permitir mais de uma marca por dia</label></fieldset>'+
     '<fieldset><legend>4 · Referência</legend><label class="photo-import-check"><input type="checkbox" data-photo-field="keepReference"'+(draft.keepReference?' checked':'')+'> Guardar a foto como fundo removível</label>'+
     '<label class="form-field"><span>Opacidade do fundo</span><input type="range" data-photo-field="opacity" min=".05" max="1" step=".05" value="'+draft.opacity+'"></label>'+
-    '<p class="photo-import-tip">O fundo é uma referência, não registros importados. Depois você pode removê-lo, redimensionar elementos e trocar texturas no editor.</p>'+
+    '<p class="photo-import-tip">Por padrão, criamos uma folha limpa para evitar linhas duplicadas. O fundo é uma referência opcional, não registros importados. Depois você pode removê-lo, redimensionar elementos e trocar texturas no editor.</p>'+
     '<label class="photo-import-check photo-import-confirm"><input type="checkbox" required data-photo-field="accepted"'+(draft.accepted?' checked':'')+'> Entendi que a nova página terá os dias vazios. Vou marcar meus registros manualmente.</label></fieldset>'+
     '</div></div><div class="photo-import-footer"><p class="photo-import-tip">Nada será salvo até você confirmar.</p><button class="button button-ghost" type="button" data-photo-action="cancel">Cancelar</button>'+
     '<button class="button button-primary" type="submit" data-photo-submit'+(!draft.src||draft.busy?' disabled':'')+'>Criar página editável</button></div></form></section></div>';
@@ -279,6 +315,7 @@ function updateOverlays(modal,draft,updateFields=true){
   for(const tab of modal.querySelectorAll('[data-photo-kind]')){
     const selected=tab.dataset.photoKind===draft.selected;tab.setAttribute('aria-pressed',String(selected));tab.classList.toggle('is-selected',selected);
   }
+  const warning=modal.querySelector('[data-photo-layout-warning]');if(warning)warning.textContent=layoutWarning(draft);
   if(updateFields){const g=draft.geometry[draft.selected];for(const input of modal.querySelectorAll('[data-photo-geometry]'))input.value=g[input.dataset.photoGeometry];}
 }
 function updatePreview(modal,draft){
@@ -302,7 +339,7 @@ function readInput(input,modal,draft){
   if(input.hasAttribute('data-photo-geometry')){
     if(input.value===''||!Number.isFinite(Number(input.value)))return;
     const kind=draft.selected,key=input.dataset.photoGeometry;
-    draft.geometry[kind]=normalizePhotoGeometry(kind,{...draft.geometry[kind],[key]:Number(input.value)});
+    draft.geometry[kind]=normalizePhotoGeometry(kind,{...draft.geometry[kind],[key]:Number(input.value)});if(kind==='legend')draft.legendManual=true;
     updateOverlays(modal,draft,false);
   }else if(input.hasAttribute('data-photo-field')){
     const key=input.dataset.photoField;
@@ -327,13 +364,16 @@ export function attachPhotoImport(app,{getState,createImportedTracker,showToast=
       case 'cancel':cancel();break;
       case 'select':draft.selected=button.dataset.photoKind;updateOverlays(modal,draft);break;
       case 'detect':
-        if(draft.detected){draft.geometry.grid={...draft.detected.geometry};draft.selected='grid';draft.status='Sugestão aplicada. Confira cada limite e faça os ajustes que precisar.';updatePreview(modal,draft);}
+        if(draft.detected){draft.geometry.grid={...draft.detected.geometry};placeSuggestedLegend(draft);draft.selected='grid';draft.status='Sugestão aplicada. Confira cada limite e faça os ajustes que precisar.';updatePreview(modal,draft);}
         break;
       case 'reset': {
-        const base=initialDraft(draft.bookId);draft.geometry=base.geometry;draft.selected='grid';updateOverlays(modal,draft);break;
+        const base=initialDraft(draft.bookId);draft.geometry=base.geometry;draft.legendManual=false;draft.selected='grid';updateOverlays(modal,draft);break;
+      }
+      case 'tidy':{
+        const base=initialDraft(draft.bookId);draft.geometry=base.geometry;draft.legendManual=false;draft.selected='grid';draft.keepReference=false;modal.querySelector('[data-photo-field="keepReference"]').checked=false;draft.status='Folha organizada. A grade e a legenda agora usam espaços separados, sem o fundo da foto.';updatePreview(modal,draft);break;
       }
       case 'add-legend':
-        if(draft.legends.length<MAX_TRACKER_LEGENDS){draft.legends.push({label:'',emoji:'•',display:'color',color:PALETTE[draft.legends.length]});updateLegends(modal,draft);modal.querySelector('[data-photo-legend="'+(draft.legends.length-1)+'"][data-photo-legend-field="label"]')?.focus();}
+        if(draft.legends.length<MAX_TRACKER_LEGENDS){draft.legends.push({label:'',emoji:'•',display:'color',color:PALETTE[draft.legends.length]});placeSuggestedLegend(draft);updateLegends(modal,draft);updateOverlays(modal,draft);modal.querySelector('[data-photo-legend="'+(draft.legends.length-1)+'"][data-photo-legend-field="label"]')?.focus();}
         break;
       case 'remove-legend':
         if(draft.legends.length>1){draft.legends.splice(Number(button.dataset.photoIndex),1);updateLegends(modal,draft);}
@@ -357,7 +397,7 @@ export function attachPhotoImport(app,{getState,createImportedTracker,showToast=
       if(session?.token!==token||!activeModal(app))return;
       Object.assign(draft,result);
       if(result.detected){
-        draft.geometry.grid={...result.detected.geometry};
+        draft.geometry.grid={...result.detected.geometry};placeSuggestedLegend(draft);
         draft.status='Encontrei um possível padrão de '+result.detected.columns+' colunas por '+result.detected.rows+' linhas. Confira a caixa antes de criar.';
       }else draft.status='Não encontrei uma grade confiável nesta foto. Você pode posicionar tudo manualmente.';
       draft.selected='grid';
@@ -377,6 +417,7 @@ export function attachPhotoImport(app,{getState,createImportedTracker,showToast=
     const modal=activeModal(app);if(!modal||!drag||session.token!==drag.token||event.pointerId!==drag.id)return;
     const dx=(event.clientX-drag.startX)*100/drag.width,dy=(event.clientY-drag.startY)*100/drag.height, g=drag.geometry;
     const patch=drag.resize?{w:clamp(g.w+dx,0,100-g.x),h:clamp(g.h+dy,0,100-g.y)}:{x:g.x+dx,y:g.y+dy};
+    if(drag.kind==='legend')session.draft.legendManual=true;
     session.draft.geometry[drag.kind]=normalizePhotoGeometry(drag.kind,{...g,...patch});updateOverlays(modal,session.draft);
   });
   const stop=event=>{if(drag?.id===event.pointerId)drag=null;};
