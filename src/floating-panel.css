@@ -1,0 +1,121 @@
+/* All editing windows share a viewport-bound scroll surface. A portal keeps
+   the room drawer outside the scene's clipping/touch-action boundary. */
+.fp-panel{min-width:0;min-height:0;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#bba99b transparent;overscroll-behavior:contain;scroll-padding-top:100px;scroll-padding-bottom:72px}
+.fp-panel[data-fp-layout="managed"]{
+ position:fixed!important;left:var(--fp-x)!important;top:var(--fp-y)!important;right:auto!important;bottom:auto!important;
+ width:var(--fp-width)!important;height:var(--fp-height)!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
+ margin:0!important;overflow:auto!important;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;
+ border-radius:18px;transform:none!important;animation:none!important;
+ container-type:inline-size;
+}
+.fp-panel[data-fp-layout="managed"][data-fp-mode="mobile"]{
+ border-radius:17px;scrollbar-width:auto;scroll-padding-top:100px;scroll-padding-bottom:72px;
+}
+.fp-panel[data-fp-kind="drawer"]{z-index:26}
+.fp-panel[data-fp-kind="journal"][data-fp-layout="managed"]{z-index:28;background:#fffdfa;box-shadow:0 15px 40px #372a2755;display:block!important}
+.fp-panel[data-fp-kind="journal"][data-fp-layout="docked"] .fp-journal-heading{grid-column:1/-1}
+.journal-layout.is-editing:has(.journal-inspector[data-fp-layout="managed"]){grid-template-columns:minmax(0,1fr)!important}
+.fp-panel[data-fp-kind="organizer"] .book-placement-list{flex:1 1 auto;min-height:120px;overflow:auto;touch-action:pan-y}
+.fp-panel[data-fp-kind="organizer"] .book-placement-panel-tools,.fp-panel[data-fp-kind="organizer"] .book-placement-search{flex:0 0 auto;min-width:0}
+.fp-panel.fp-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none;touch-action:none}
+.fp-panel.fp-dragging *{cursor:inherit}
+.fp-panel:focus{outline:none}
+.fp-panel:focus-visible{outline:2px solid #a57d6a;outline-offset:1px}
+body:has(.modal-backdrop,.side-panel-backdrop,.theme-onboarding-backdrop){overflow:hidden}
+/* The header keeps a close affordance and window controls on screen throughout
+   scrolling; long headings wrap rather than forcing a horizontal crop. */
+.fp-panel[data-fp-layout="managed"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head,.theme-onboarding-heading,.fp-journal-heading){
+ position:sticky;top:0;z-index:12;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px 10px;
+ background:#fffaf3;border-bottom:1px solid #e7d9cc;margin:0 0 10px;padding:8px 3px 9px;box-shadow:0 5px 10px #6d513707;touch-action:pan-y;
+}
+.fp-panel[data-fp-kind="drawer"] .room-edit-drawer-head{background:#fcf6ee}
+.fp-panel[data-fp-kind="cover"] .modal-head{background:#fffaf5}
+.fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading{
+ display:block;text-align:center;padding:13px 20px 8px;background:#fff9f0;border-radius:14px 14px 0 0;
+}
+.fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading h2{margin:4px 0;font-size:clamp(24px,4vw,36px)}
+.fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading .fp-tools{justify-content:center}
+.fp-panel[data-fp-layout="managed"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head,.fp-journal-heading)>:first-child{min-width:0;overflow-wrap:anywhere}
+.fp-panel[data-fp-layout="managed"] :is(.side-panel-head,.modal-head) button.icon-button,.fp-panel[data-fp-layout="managed"] .room-edit-drawer-head .room-glass{min-width:44px;min-height:44px}
+.fp-panel .fp-tools{
+ grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-top:3px;min-width:0;
+}
+.fp-panel .fp-control{
+ min-height:36px;min-width:38px;border:1px solid #ddcabc;border-radius:9px;background:#fffdf8;color:#6b5147;padding:5px 8px;
+ font:600 14px/1.2 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;white-space:nowrap;
+}
+.fp-panel .fp-control[hidden]{display:none!important}
+.fp-panel .fp-control:hover{background:#efdfd2}
+.fp-panel .fp-control:focus-visible{outline:2px solid #985f75;outline-offset:1px}
+.fp-panel .fp-control[aria-pressed=true]{background:#e6cfc9;border-color:#bf9795;color:#573b39}
+.fp-panel .fp-control-move{cursor:grab;touch-action:none}
+.fp-panel .fp-control-resize{cursor:nwse-resize;touch-action:none}
+.fp-panel .fp-control-move:active,.fp-panel .fp-control-resize:active{cursor:grabbing}
+.fp-panel .fp-control-expand{font-size:12px}
+.fp-panel[data-fp-mode="mobile"] .fp-control{min-height:44px;min-width:44px;font-size:13px}
+.fp-panel .fp-journal-heading{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.fp-panel .fp-journal-heading strong{font:600 13px system-ui,sans-serif;color:#72594f}
+.fp-panel[data-fp-kind="journal"][data-fp-layout="docked"] .fp-tools{justify-content:flex-start;width:100%}
+.fp-panel[data-fp-layout="managed"] :is(.modal-actions,.theme-onboarding-actions,.dock-actions,.book-placement-panel-tools){flex-wrap:wrap}
+.fp-panel[data-fp-layout="managed"] :is(.modal-actions,.theme-onboarding-actions)>button{max-width:100%;white-space:normal}
+.fp-panel[data-fp-layout="managed"] .modal-actions{
+ position:sticky;bottom:0;z-index:9;background:#fffaf4;padding:10px 3px 8px;margin-top:15px;
+}
+.fp-panel[data-fp-short="true"] .modal-actions{position:static}
+.fp-panel[data-fp-short="true"] :is(.modal-head,.side-panel-head,.room-edit-drawer-head) h2{font-size:21px;margin:4px 0}
+.fp-panel[data-fp-short="true"] :is(.modal-head,.side-panel-head,.room-edit-drawer-head){gap:3px 6px;padding-top:4px;padding-bottom:5px}
+.fp-panel[data-fp-short="true"] :is(.modal-head,.side-panel-head) p{line-height:1.2}
+.fp-panel[data-fp-layout="managed"] :is(form,.side-panel-body,.room-asset-picker,.room-object-controls,.room-drawer-shortcuts,.scene-workbench,.tracker-legend-editor,.atelier-workbench,.photo-import-layout,.object-studio-layout,.object-studio-control-panel){min-width:0;max-width:100%}
+.fp-panel[data-fp-layout="managed"] :is(input,textarea,select,fieldset,img,canvas){max-width:100%;min-width:0}
+.fp-panel[data-fp-layout="managed"] :is(.room-object-controls,.room-selected-editor){width:100%;max-width:100%}
+.fp-panel[data-fp-layout="managed"] .room-drawer-shortcuts button{min-width:0}
+.fp-panel[data-fp-layout="managed"] :is(.room-drawer-shortcuts button,.room-drawer-shortcuts span,.scene-workbench small,.room-kit-option small,.object-manager-row>span){overflow-wrap:anywhere}
+.fp-panel[data-fp-expanded="true"] .fp-tools{justify-content:flex-end}
+@container (max-width:640px){
+ .fp-panel :is(.atelier-workbench,.photo-import-layout,.object-studio-layout){grid-template-columns:minmax(0,1fr)}
+ .fp-panel #notebook-form{display:block}
+ .fp-panel .photo-import-preview{position:static}
+ .fp-panel .form-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .fp-panel .theme-kit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:430px){
+ .fp-panel .tracker-legend-edit-card{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fp-panel .room-drawer-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fp-panel .room-kit-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fp-panel .theme-layout-choices{grid-template-columns:minmax(0,1fr)}
+ .fp-panel .book-placement-search small{white-space:normal;max-width:72px;text-align:right}
+ .fp-panel .object-manager-row{flex-wrap:wrap}
+}
+/* Compact menu/quick controls which must remain in the scene: make them wrap,
+   constrain to the visible viewport and never push interactive items offscreen. */
+.desk-immersive.room-menu-open .sidebar{
+ max-height:calc(100dvh - 16px);min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y
+}
+.desk-immersive .sidebar>*{flex-shrink:0}
+.desk-immersive .selection-toolbar{
+ max-width:calc(100vw - 16px);max-height:min(27dvh,220px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y
+}
+.desk-immersive .selection-toolbar>.fixture-variant-controls{min-width:0;max-width:100%;flex-wrap:wrap}
+.desk-immersive .selection-toolbar>strong{max-width:100%;overflow-wrap:anywhere}
+.room-camera-dock .scene-camera-controls{max-width:calc(100vw - 20px);max-height:calc(100dvh - 90px);overflow:auto;overscroll-behavior:contain}
+@media(max-width:760px){
+ .fp-panel[data-fp-layout="managed"]{padding:12px}
+ .fp-panel[data-fp-kind="onboarding"]{padding:0}
+ .fp-panel[data-fp-kind="drawer"] .room-edit-drawer-head strong{font-size:18px}
+ .fp-panel[data-fp-kind="drawer"] .room-edit-drawer-head small{font-size:11px}
+ .fp-panel .fp-tools{margin-top:0}
+ .fp-panel .modal-head h2,.fp-panel .side-panel-head h2{font-size:22px}
+ .room-camera-dock.camera-expanded .scene-camera-controls{overflow:visible}
+}
+@media(max-width:760px) and (max-height:520px){
+ .room-camera-dock.camera-expanded .scene-camera-navigation{bottom:58px;max-height:calc(100dvh - 130px);overflow:auto}
+ .desk-immersive .selection-toolbar:has(.fixture-variant-controls){top:68px;max-height:calc(100dvh - 140px)}
+}
+@media(prefers-reduced-motion:reduce){.fp-panel,.fp-panel .fp-control{animation:none!important;transition:none!important}}
+/* Preserve the existing grid-selected section order with an inserted heading. */
+.journal-layout.is-editing.fp-inspector-detached{grid-template-columns:minmax(0,1fr)!important}
+.journal-inspector.is-grid-selected .fp-journal-heading{order:-3}
+.journal-inspector.is-grid-selected .journal-inspector-section:nth-child(2){order:1;border-top:1px solid #ded4c9;padding-top:14px;margin-top:14px}
+.journal-inspector.is-grid-selected .journal-inspector-section:last-child{order:-1;border-top:0;padding-top:0;margin-top:0}
+.fp-panel[data-fp-layout="managed"]{scroll-padding-top:calc(var(--fp-head-height,100px) + 8px);scroll-padding-bottom:calc(var(--fp-foot-height,44px) + 12px)}
+.fp-panel[data-fp-short="true"]{scroll-padding-bottom:12px}

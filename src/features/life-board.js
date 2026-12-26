@@ -1,3 +1,6 @@
+import {renderLayeredProp} from '../scene/rose-layered-art.js';
+import {fixtureStyleAttrs,fixtureStyleCSS,normalizeFixtureStyle} from '../scene/fixture-styles.js';
+import {rasterFor,normalizeRoomKit} from '../scene/room-kits.js';
 // Offline magnetic board, checklists and local-date birthdays, intentionally independent of app shell.
 const esc = (v='') => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const text = (v,max=90) => String(v??'').trim().slice(0,max);
@@ -42,6 +45,40 @@ function normalizeList(list,prefix,max,fn) {
   }
   return out;
 }
+// Saved wall-widget geometry is independent of the cards, tasks and birthday records.
+// Coordinates are percentages of the available opening, not the viewport.
+export const WALL_WIDGETS=Object.freeze({photos:'Fotos e inspirações',checklist:'Checklist',birthdays:'Aniversários'});
+const geometry=(x,y,w,h)=>Object.freeze({x,y,w,h});
+export const DEFAULT_WALL_LAYOUT=Object.freeze({
+  photos:geometry(3,3,94,53),checklist:geometry(3,59,45,37),birthdays:geometry(52,59,45,37)
+});
+export const WALL_LAYOUT_PRESETS=Object.freeze({
+  classic:DEFAULT_WALL_LAYOUT,
+  side:Object.freeze({photos:geometry(3,3,57,94),checklist:geometry(63,3,34,45),birthdays:geometry(63,51,34,46)}),
+  reverse:Object.freeze({photos:geometry(40,3,57,94),checklist:geometry(3,3,34,45),birthdays:geometry(3,51,34,46)}),
+  notes:Object.freeze({photos:geometry(3,3,94,34),checklist:geometry(3,40,45,57),birthdays:geometry(52,40,45,57)})
+});
+export function normalizeWallWidget(key,raw){
+  const fallback=DEFAULT_WALL_LAYOUT[key];if(!fallback)return null;
+  const w=clamp(raw?.w,20,96,fallback.w),h=clamp(raw?.h,18,96,fallback.h);
+  return {x:clamp(raw?.x,2,98-w,Math.min(fallback.x,98-w)),y:clamp(raw?.y,2,98-h,Math.min(fallback.y,98-h)),w,h};
+}
+export function wallLayoutOverlaps(layout,key){
+  const a=layout?.[key];if(!a)return false;
+  return Object.keys(WALL_WIDGETS).some(other=>{const b=layout[other];return key!==other&&b&&a.x<b.x+b.w-.1&&a.x+a.w>b.x+.1&&a.y<b.y+b.h-.1&&a.y+a.h>b.y+.1;});
+}
+export function normalizeWallLayout(raw){
+  const layout=Object.fromEntries(Object.keys(WALL_WIDGETS).map(key=>[key,normalizeWallWidget(key,raw?.[key])]));
+  // Never accept a malformed imported layout that hides one shortcut under another.
+  return Object.keys(WALL_WIDGETS).some(key=>wallLayoutOverlaps(layout,key))?Object.fromEntries(Object.entries(DEFAULT_WALL_LAYOUT).map(([key,value])=>[key,{...value}])):layout;
+}
+export function patchWallLayout(raw,key,patch={}){
+  if(!Object.hasOwn(WALL_WIDGETS,key))return null;
+  const layout=normalizeWallLayout(raw);
+  const next={...layout,[key]:normalizeWallWidget(key,{...layout[key],...patch})};
+  return {layout:next,overlap:wallLayoutOverlaps(next,key)};
+}
+export function wallWidgetStyle(box){return '--widget-x:'+box.x+'%;--widget-y:'+box.y+'%;--widget-w:'+box.w+'%;--widget-h:'+box.h+'%;';}
 const position=i=>({x:3+(i%3)*32,y:5+(Math.floor(i/3)%3)*30});
 export function normalizeBoard(raw={}) {
   raw=raw&&typeof raw==='object'?raw:{};
@@ -68,7 +105,7 @@ export function normalizeBoard(raw={}) {
       y:clamp(v.y,0,86,p.y),w,rotate:clamp(v.rotate,-18,18,[-5,3,-2][i%3]),color:hex(v.color,kind==='vision'?'#dce5d4':'#f5dfca')};
   });
   const style=raw.style&&typeof raw.style==='object'?raw.style:{};
-  return {version:1,reminders,birthdays,cards,style:{color:hex(style.color,'#e6deda'),frame:Object.hasOwn(PINS,style.frame)?style.frame:'rose'}};
+  return {version:1,reminders,birthdays,cards,wallLayout:normalizeWallLayout(raw.wallLayout),style:{color:hex(style.color,'#e6deda'),frame:Object.hasOwn(PINS,style.frame)?style.frame:'rose'}};
 }
 export const boardImageChars=section=>(Array.isArray(section?.cards)?section.cards:[]).reduce((sum,c)=>sum+(typeof c?.src==='string'?c.src.length:0),0);
 function dateStamp(y,m,d){return Date.UTC(y,m-1,d)/86400000;}
@@ -101,7 +138,7 @@ export function filterReminders(reminders,filter='all',now=new Date()){
   return tasks.filter(t=>filter==='all'||reminderStatus(t,now)===filter).sort((a,b)=>(+a.done)-(+b.done)||(+b.pinned)-(+a.pinned)||(a.date||'9999').localeCompare(b.date||'9999')||a.title.localeCompare(b.title,'pt-BR'));
 }
 const fmtDate=key=>{const safe=validBoardDate(key);return safe?safe.slice(8,10)+'/'+safe.slice(5,7)+'/'+safe.slice(0,4):'Sem data';};
-const ui={cardId:null,taskId:null,personId:null,filter:'all',birthdayFilter:'all',undo:null};
+const ui={cardId:null,taskId:null,personId:null,filter:'all',birthdayFilter:'all',undo:null,wallWidget:'photos'};
 const button=(action,label,extra='')=>'<button type="button" class="lb-button" data-board-action="'+action+'" '+extra+'>'+label+'</button>';
 const open=(tab,label,cls='lb-button')=>'<button type="button" class="'+cls+'" data-action="open-life" data-life-tab="'+tab+'">'+label+'</button>';
 const input=(name,value='',extra='')=>'<input name="'+name+'" value="'+esc(value)+'" '+extra+'>';
@@ -119,13 +156,43 @@ function boardSurface(section,{editable=false}={}){
 }
 export function renderWallBoard(raw,options={}){
   const section=normalizeBoard(raw),now=options.now||new Date(),counts=reminderSummary(section.reminders,now),birthdays=upcomingBirthdays(section.birthdays,now),today=birthdays.filter(b=>b.today);
-  const pins=section.cards.slice(0,3).map(c=>'<span class="lb-wall-photo" style="--paper:'+c.color+';--rot:'+c.rotate+'deg">'+(c.src?'<img src="'+esc(c.src)+'" alt="" draggable="false">':'<span>'+esc(c.title||CARD_LABEL[c.kind])+'</span>')+'</span>').join('');
+  const editor=options.editor===true,selected=options.selectedWidget||ui.wallWidget;
+  const pins=section.cards.map(c=>'<span class="lb-wall-photo" style="--paper:'+c.color+';--rot:'+c.rotate+'deg;--photo-x:'+c.x+'%;--photo-y:'+Math.min(c.y,68)+'%;--photo-w:'+c.w+'%;">'+(c.src?'<img src="'+esc(c.src)+'" alt="" draggable="false">':'<span>'+esc(c.title||c.body||CARD_LABEL[c.kind])+'</span>')+'</span>').join('');
   const reminderLine=counts.today?counts.today+' para hoje':counts.overdue?counts.overdue+' pendente'+(counts.overdue===1?'':'s'):'Tudo no seu ritmo';
   const birthdayLine=today.length?today.map(b=>b.name.split(/\s+/)[0]).slice(0,2).join(', ')+(today.length>2?' +'+(today.length-2):''):'Sem aniversários hoje';
-  return '<div class="lb-wall-board" style="--wall-frame:'+PALETTES[section.style.frame]+';--wall-board:'+section.style.color+'" role="group" aria-label="Mural magnético">'+
-    '<button type="button" class="lb-wall-main" data-action="open-life" data-life-tab="board" aria-label="Abrir vision board e fotos"><span class="lb-wall-title">Meu mural</span><span class="lb-wall-photos">'+(pins||'<span class="lb-wall-empty" aria-hidden="true">✿ <span>sonhos &amp; memórias</span></span>')+'</span></button>'+
-    '<div class="lb-wall-postits"><button type="button" class="lb-wall-check" data-action="open-life" data-life-tab="reminders" aria-label="Abrir checklist; '+counts.pending+' lembretes pendentes"><i aria-hidden="true"></i><span aria-hidden="true">☑</span><strong>Checklist</strong><small class="lb-postit-full">'+esc(reminderLine)+'</small><small class="lb-postit-compact" aria-hidden="true">'+counts.pending+' pend.</small></button>'+
-    '<button type="button" class="lb-wall-birth'+(today.length?' is-celebrating':'')+'" data-action="open-life" data-life-tab="birthdays" aria-label="'+(today.length?'Aniversariantes hoje: '+esc(today.map(b=>b.name).join(', ')):'Abrir aniversários; nenhum hoje')+'"><i aria-hidden="true"></i><span aria-hidden="true">🎂</span><strong>'+ (today.length?today.length+' hoje':'Aniversários')+'</strong><small class="lb-postit-full">'+esc(birthdayLine)+'</small><small class="lb-postit-compact" aria-hidden="true">'+today.length+' hoje</small></button></div></div>';
+  const widget=(key,cls,route,label,body)=>{
+    const active=editor&&key===selected,geometry=wallWidgetStyle(section.wallLayout[key]);
+    return '<button type="button" class="'+cls+' lb-wall-widget'+(active?' is-wall-widget-selected':'')+'" data-wall-widget="'+key+'" style="'+geometry+'" '+(editor?'aria-pressed="'+active+'" aria-label="Editar tamanho e posição: '+WALL_WIDGETS[key]+'"':'data-action="open-life" data-life-tab="'+route+'" aria-label="'+label+'"')+'>'+body+(active?'<span class="lb-wall-resize" data-wall-resize="'+key+'" aria-hidden="true"></span>':'')+'</button>';
+  };
+  return '<div class="lb-wall-board lb-wall-layout'+(editor?' lb-wall-layout-editing':'')+'" style="--wall-frame:'+PALETTES[section.style.frame]+';--wall-board:'+section.style.color+'" role="group" aria-label="'+(editor?'Prévia editável do mural':'Mural magnético')+'"'+(editor?' data-wall-layout-surface':'')+'>'+
+    widget('photos','lb-wall-main','board','Abrir vision board e fotos','<span class="lb-wall-title">Meu mural</span><span class="lb-wall-photos">'+(pins||'<span class="lb-wall-empty" aria-hidden="true">✿ <span>sonhos &amp; memórias</span></span>')+'</span>')+
+    '<div class="lb-wall-postits">'+widget('checklist','lb-wall-check','reminders','Abrir checklist; '+counts.pending+' lembretes pendentes','<i aria-hidden="true"></i><span aria-hidden="true">☑</span><strong>Checklist</strong><small class="lb-postit-full">'+esc(reminderLine)+'</small><small class="lb-postit-compact" aria-hidden="true">'+counts.pending+' pend.</small>')+
+    widget('birthdays','lb-wall-birth'+(today.length?' is-celebrating':''),'birthdays',today.length?'Aniversariantes hoje: '+esc(today.map(b=>b.name).join(', ')):'Abrir aniversários; nenhum hoje','<i aria-hidden="true"></i><span aria-hidden="true">🎂</span><strong>'+ (today.length?today.length+' hoje':'Aniversários')+'</strong><small class="lb-postit-full">'+esc(birthdayLine)+'</small><small class="lb-postit-compact" aria-hidden="true">'+today.length+' hoje</small>')+'</div></div>';
+}
+// Preview shares the real frame sprite, artwork opening, board renderer and CSS.
+// The real wall remains inert during room decoration; this enlarged edition is interactive.
+export function wallPreviewRatio(frame,worldRatio=2.16){
+  const style=normalizeFixtureStyle('wall',frame);
+  if(style.variant==='personal'&&style.frameArt)return style.frameArt.ratio;
+  return ({pearl:689/330,velvet:704/322,floral:712/305}[style.variant]||clamp(worldRatio,1,4,2.16)*22/32);
+}
+export function renderWallLayoutEditor(raw,{frame,kit='rose',scope='board'}={}){
+  const section=normalizeBoard(raw),selected=Object.hasOwn(WALL_WIDGETS,ui.wallWidget)?ui.wallWidget:'photos',box=section.wallLayout[selected];
+  const original=frame||{variant:'classic'};
+  // When editing in the room, read its actual physical aspect before the DOM is replaced.
+  // The same preset viewport rule is used if the full-sized room isn't mounted.
+  const world=globalThis.document?.querySelector?.('.scene-world');
+  const vw=Number(globalThis.innerWidth),vh=Number(globalThis.innerHeight);
+  const fallback=vw>0&&vh>0?Math.max(vw/vh*(vw<=760?1.5:1.12),vw<=760?1.7:2.16):2.16;
+  const ratio=wallPreviewRatio(original,world?.offsetHeight>0?world.offsetWidth/world.offsetHeight:fallback);
+  const id='wall-preview-'+String(scope).replace(/[^a-z0-9_-]/gi,'').slice(0,35);
+  const artwork=renderLayeredProp('wall',{...original,id},kit),actualKit=normalizeRoomKit(kit),backdrop=rasterFor(actualKit,'base');
+  const preview='<div class="lb-layout-preview scene-theme-layered" data-room-kit="'+actualKit+'"'+(backdrop?' style="background-image:url('+esc(backdrop)+')"':'')+'><div class="lb-layout-fixture layered-fixture prop-wall"'+fixtureStyleAttrs('wall',original)+' style="--preview-frame-ratio:'+ratio+';'+fixtureStyleCSS('wall',original)+'"><span class="prop-art">'+artwork+'</span><div class="layered-fixture-content layered-fixture-content--wall">'+renderWallBoard(section,{editor:true,selectedWidget:selected})+'</div></div></div>';
+  const fields=[['x','Posição X'],['y','Posição Y'],['w','Largura'],['h','Altura']].map(([key,label])=>'<label>'+label+' (%)<input type="number" min="'+(key==='w'?20:key==='h'?18:2)+'" max="'+(['w','h'].includes(key)?96:key==='y'?80:78)+'" step="1" value="'+Math.round(box[key])+'" data-wall-layout-field="'+key+'" name="'+key+'" aria-label="'+label+' em porcentagem"></label>').join('');
+  return '<section class="lb-layout-editor" data-wall-layout-editor aria-label="Editor do mural na parede"><header><strong>Como ficará na parede</strong><small>Mesma moldura, fotos e atalhos do cenário. Arraste cada painel ou puxe o canto para redimensionar.</small></header>'+preview+
+    '<div class="lb-layout-widget-tabs" role="group" aria-label="Escolher função do mural">'+Object.entries(WALL_WIDGETS).map(([key,label])=>'<button type="button" data-wall-layout-select="'+key+'" aria-pressed="'+(key===selected)+'">'+esc(label)+'</button>').join('')+'</div>'+
+    '<form class="lb-layout-form" data-wall-layout-form data-wall-layout-key="'+selected+'"><div class="lb-layout-fields">'+fields+'</div><p class="lb-layout-status" data-wall-layout-status role="status" aria-live="polite">Mantenha os painéis separados para que todos os atalhos possam ser abertos.</p><button type="submit" class="lb-button">Aplicar tamanho e posição</button></form>'+
+    '<div class="lb-layout-presets"><label>Arranjo rápido<select data-wall-layout-preset aria-label="Arranjo do mural"><option value="">Escolher um arranjo</option><option value="classic">Fotos acima</option><option value="side">Fotos à esquerda</option><option value="reverse">Fotos à direita</option><option value="notes">Post-its maiores</option></select></label><button type="button" class="lb-button" data-wall-layout-reset>Restaurar arranjo</button></div><small>A geometria não altera nem remove fotos, lembretes ou aniversários.</small></section>';
 }
 export function renderBoard(raw,view={}){
   const section=normalizeBoard(raw),card=section.cards.find(c=>c.id===ui.cardId);
@@ -147,7 +214,7 @@ export function renderBoard(raw,view={}){
   const appearance='<form class="lb-form lb-appearance" data-board-form="appearance"><h3>Meu quadro</h3><div class="lb-form-grid">'+field('Cor da superfície',input('color',section.style.color,'type="color"'))+field('Moldura',select('frame',PINS,section.style.frame))+'</div><button class="lb-button" type="submit">Aplicar acabamento</button></form>';
   return panel('Meu mural','Memórias, intenções e pequenos compromissos.',undo('cards')+
     '<div class="lb-board-shortcuts">'+open('reminders','☑ Checklist · '+counts.pending)+' '+open('birthdays','🎂 Aniversários · '+today.length+' hoje')+'</div>'+
-    '<div class="lb-board-layout"><div><div class="lb-surface-tools"><small>Arraste os cartões para arrumar o mural.</small>'+button('arrange','Organizar em grade')+'</div>'+boardSurface(section,{editable:true})+
+    renderWallLayoutEditor(section,{frame:view.state?.scene?.objects?.wall,kit:view.state?.scene?.kit||'rose',scope:'board'})+'<div class="lb-board-layout"><div><div class="lb-surface-tools"><small>Arraste os cartões para arrumar o mural.</small>'+button('arrange','Organizar em grade')+'</div>'+boardSurface(section,{editable:true})+
     '<div class="lb-card-index">'+section.cards.map(c=>button('edit-card',esc(c.title||CARD_LABEL[c.kind]),'data-id="'+c.id+'" aria-pressed="'+(card?.id===c.id)+'"')).join('')+'</div></div><aside>'+form+appearance+'</aside></div>');
 }
 function taskForm(task){
@@ -216,7 +283,91 @@ export function attachBoard(app,{getState,updateLife,render,showToast=()=>{}}){
   }
   function ensureLimit(list,max,label){if(list.length>=max)throw Error('Limite de '+label+' atingido.');}
   const edit=(collection,oldId,patch)=>collection.map(item=>item.id===oldId?{...item,...patch}:item);
-  let drag=null,suppressed=0;
+  let drag=null,suppressed=0,wallDrag=null,wallSuppressed=0;
+  const saveWall=(layout,message='Arranjo do mural salvo.')=>save({...get(),wallLayout:layout},message);
+  const focusWidget=(editor,key)=>editor?.querySelector?.('[data-wall-widget="'+key+'"]')?.focus?.();
+  const editorOf=target=>target?.closest?.('[data-wall-layout-editor]');
+  function previewBox(editor,key,box,overlap=false,updateFields=false){
+    if(!editor||!box)return;
+    const widget=editor.querySelector?.('[data-wall-widget="'+key+'"]');
+    if(widget){for(const [name,v] of Object.entries(box))widget.style.setProperty('--widget-'+name,v+'%');widget.classList.toggle('wall-widget-conflict',overlap);}
+    const status=editor.querySelector?.('[data-wall-layout-status]');
+    if(status){status.textContent=overlap?'Espaço ocupado por outro painel. Mova ou diminua um deles.':'A posição e o tamanho cabem no mural.';status.classList.toggle('is-conflict',overlap);}
+    const form=editor.querySelector?.('[data-wall-layout-form]');
+    if(updateFields&&form?.dataset?.wallLayoutKey===key)for(const [name,v] of Object.entries(box)){const input=form.elements?.[name];if(input)input.value=String(Math.round(v));}
+  }
+  function formPatch(form){
+    const key=form?.dataset?.wallLayoutKey;if(!Object.hasOwn(WALL_WIDGETS,key))return null;
+    const fields=Object.fromEntries(['x','y','w','h'].map(name=>[name,form.elements?.[name]?.value]));
+    if(Object.values(fields).some(v=>v===''||v==null||!Number.isFinite(Number(v))))return null;
+    return patchWallLayout(get().wallLayout,key,fields);
+  }
+  app.addEventListener('click',e=>{
+    const target=e.target;
+    const select=target?.closest?.('[data-wall-layout-select]')?.dataset?.wallLayoutSelect;
+    const reset=target?.closest?.('[data-wall-layout-reset]');
+    const widget=target?.closest?.('[data-wall-widget]');
+    const editor=editorOf(target);
+    if(!editor)return;
+    try{
+      if(Object.hasOwn(WALL_WIDGETS,select)){ui.wallWidget=select;e.preventDefault();render();return;}
+      if(reset?.hasAttribute?.('data-wall-layout-reset')){e.preventDefault();saveWall(DEFAULT_WALL_LAYOUT,'Arranjo original restaurado.');return;}
+      if(widget?.dataset?.wallWidget&&Date.now()>=wallSuppressed){ui.wallWidget=widget.dataset.wallWidget;e.preventDefault();render();}
+    }catch(err){showToast(err.message||'Não consegui salvar o arranjo.');}
+  });
+  app.addEventListener('input',e=>{
+    if(!e.target?.dataset?.wallLayoutField)return;
+    const form=e.target.form,editor=editorOf(e.target),result=formPatch(form);
+    if(result)previewBox(editor,form.dataset.wallLayoutKey,result.layout[form.dataset.wallLayoutKey],result.overlap);
+  });
+  app.addEventListener('change',e=>{
+    if(e.target?.hasAttribute?.('data-wall-layout-preset')&&Object.hasOwn(WALL_LAYOUT_PRESETS,e.target.value)){
+      try{saveWall(WALL_LAYOUT_PRESETS[e.target.value]);}catch(err){showToast(err.message);}
+    }
+  });
+  app.addEventListener('submit',e=>{
+    const form=e.target;if(!form?.hasAttribute?.('data-wall-layout-form'))return;
+    e.preventDefault();const result=formPatch(form);if(!result)return;
+    if(result.overlap){showToast('Separe os painéis antes de salvar.');return;}
+    try{saveWall(result.layout);}catch(err){showToast(err.message);}
+  });
+  app.addEventListener('pointerdown',e=>{
+    const widget=e.target?.closest?.('[data-wall-widget]'),key=widget?.dataset?.wallWidget,editor=editorOf(widget);
+    if(!editor||!Object.hasOwn(WALL_WIDGETS,key)||e.button!==0||wallDrag)return;
+    const surface=widget.closest('[data-wall-layout-surface]'),rect=surface?.getBoundingClientRect(),layout=get().wallLayout;
+    if(!rect?.width||!rect?.height)return;
+    wallDrag={id:e.pointerId,key,widget,editor,layout,rect,box:layout[key],startX:e.clientX,startY:e.clientY,moved:false,resize:Boolean(e.target?.closest?.('[data-wall-resize]'))};
+    ui.wallWidget=key;widget.setPointerCapture?.(e.pointerId);
+  });
+  app.addEventListener('pointermove',e=>{
+    const d=wallDrag;if(!d||d.id!==e.pointerId)return;
+    const dx=e.clientX-d.startX,dy=e.clientY-d.startY;
+    if(!d.moved&&Math.hypot(dx,dy)<4)return;d.moved=true;e.preventDefault();
+    const x=dx/d.rect.width*100,y=dy/d.rect.height*100;
+    const patch=d.resize?{w:clamp(Math.round(d.box.w+x),20,98-d.box.x,d.box.w),h:clamp(Math.round(d.box.h+y),18,98-d.box.y,d.box.h)}:{x:Math.round(d.box.x+x),y:Math.round(d.box.y+y)};
+    d.result=patchWallLayout(d.layout,d.key,patch);
+    previewBox(d.editor,d.key,d.result.layout[d.key],d.result.overlap,true);
+  });
+  const finishWall=(e,cancel=false)=>{
+    const d=wallDrag;if(!d||d.id!==e.pointerId)return;wallDrag=null;
+    if(cancel){previewBox(d.editor,d.key,d.box,false,true);return;}
+    wallSuppressed=Date.now()+400;
+    try{
+      if(d.moved&&d.result&&!d.result.overlap){saveWall(d.result.layout);return;}
+      if(d.moved&&d.result?.overlap)showToast('O espaço está ocupado por outro painel. Mantive o arranjo anterior.');
+      render();
+    }catch(err){render();showToast(err.message);}
+  };
+  app.addEventListener('pointerup',finishWall);app.addEventListener('pointercancel',e=>finishWall(e,true));
+  app.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+    const widget=e.target?.closest?.('[data-wall-widget]'),key=widget?.dataset?.wallWidget,editor=editorOf(widget);
+    if(!editor||!Object.hasOwn(WALL_WIDGETS,key))return;
+    e.preventDefault();e.stopPropagation();
+    const layout=get().wallLayout,box=layout[key],dx=e.key==='ArrowLeft'?-2:e.key==='ArrowRight'?2:0,dy=e.key==='ArrowUp'?-2:e.key==='ArrowDown'?2:0;
+    const result=patchWallLayout(layout,key,e.shiftKey?{w:clamp(box.w+dx,20,98-box.x,box.w),h:clamp(box.h+dy,18,98-box.y,box.h)}:{x:box.x+dx,y:box.y+dy});
+    if(!result.overlap){ui.wallWidget=key;try{saveWall(result.layout);focusWidget(app.querySelector?.('[data-wall-layout-editor]'),key);}catch(err){showToast(err.message);}}
+  });
   function onClick(e){
     const b=e.target?.closest?.('[data-board-action]');if(!b)return;
     const action=b.dataset.boardAction,itemId=b.dataset.id,s=get();

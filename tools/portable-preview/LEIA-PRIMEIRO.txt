@@ -13,6 +13,13 @@ COMO ABRIR
    Não é necessário executar como administrador.
 5. Na mesa, clique em "Experimentar cenário" para abrir a Mesa Viva em camadas.
 
+EXPERIENCIA DE PRIMEIRO USO (SEM APAGAR DADOS)
+Use ABRIR-NOVO-ESPACO.bat para abrir a mesma compilacao na origem local
+http://127.0.0.1:43862/. O navegador guarda o espaco 43862 separadamente,
+sem copiar, limpar ou substituir os seus dados da origem 43861.
+Se ja usou 43862, ele conserva seus novos dados; nao os apaga.
+Voce pode voltar ao espaco anterior a qualquer momento.
+
 SEUS DADOS
 A prévia usa uma origem local separada, http://127.0.0.1:43861.
 Não sincroniza automaticamente com Codespaces, APK antigo nem outras versões.
@@ -23,8 +30,8 @@ Backups antigos compatíveis são importados como caderno novo após revisão.
 Um backup desta Mesa Viva pode substituir os dados da mesma versão após
 confirmação. Exporte um backup antes de restaurar outro ou trocar de versão.
 
-O servidor abre apenas no computador local, não publica na internet e serve
-somente os 12 arquivos compilados do aplicativo com verificação de integridade.
+Os dois servidores abrem apenas no computador local, não publica na internet e serve
+somente os arquivos compilados do aplicativo com verificação de integridade.
 Não há instalação automática, criação de conta ou execução de pagamentos.
 A previsão do tempo só consulta a cidade que você escolher; as demais funções
 são locais. Não há avisos nativos quando o app está fechado; a agenda .ics é

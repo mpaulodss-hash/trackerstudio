@@ -129,6 +129,55 @@ export function planNotebookPlacement(state,id,mode,{pile='a',row=null,slot=null
  }
  return normalizeNotebookPlacements(next);
 }
+/** Classify the actual painted room surface, not the screen viewport. A
+ * rotated/resized fixture uses its local coordinates; a filled row never
+ * silently displaces another notebook. */
+export function notebookDropTarget(state,id,position,aspect=1.7){
+ const scene=state.scene||{},objects=scene.objects||{},o=getObject(state,id);
+ if(!isBook(o)||!Number.isFinite(position?.x)||!Number.isFinite(position?.y))return {mode:'invalid'};
+ const shelf=objects.shelf,scale=geometryField(shelf||{},'scale',1),ratio=clamp(aspect,.5,5,1.7);
+ if(scene.theme==='rose-layered'&&shelf&&shelf.visible!==false){
+   const theta=-(shelf.rotation||0)*Math.PI/180, dx=(position.x-shelf.x)*ratio,dy=position.y-shelf.y;
+   const lx=(dx*Math.cos(theta)-dy*Math.sin(theta))/ratio,ly=dx*Math.sin(theta)+dy*Math.cos(theta);
+   if(Math.abs(lx)<=11*scale&&Math.abs(ly)<=29*scale){
+     const row=SHELF_BOUNDS[shelf.variant]||SHELF_BOUNDS.classic;
+     const localY=ly/scale;
+     const targetRow=row.reduce((best,v,index)=>Math.abs((v-.5)*58-5.4-localY)<Math.abs((row[best]-.5)*58-5.4-localY)?index:best,0);
+     const slots=openShelfSlots(objects,o.id,targetRow);
+     if(!slots.length)return {mode:'full',row:targetRow};
+     const slot=slots.reduce((a,b)=>Math.abs((b%SHELF_COLUMNS-3.5)*2.02-lx/scale)<Math.abs((a%SHELF_COLUMNS-3.5)*2.02-lx/scale)?b:a);
+     return {mode:'shelf',slot,row:targetRow,...shelfSlotPosition(shelf,slot,o.scale)};
+   }
+ }
+ if(position.y>=62){
+   // A pile dragged across the desk is still a pile. Individual books may
+   // join another stack by dropping directly over it.
+   if(modeOf(o)!=='pile'){
+      for(const pile of BOOK_PILE_IDS){const base=pileEntries(objects,pile).find(b=>b.visible&&activeBook(state,b.notebookId));if(base&&Math.abs(base.x-position.x)<3.6*base.scale&&Math.abs(base.y-position.y)<4.5*base.scale)return {mode:'pile',pile,x:base.x,y:base.y};}
+   }
+   return {mode:'desk',x:clamp(position.x,3,97,50),y:clamp(position.y,62,96,76)};
+ }
+ return {mode:'invalid'};
+}
+export function planNotebookDrop(state,id,target){
+ const objects=state.scene.objects,o=getObject(state,id);if(!isBook(o))throw Error('Caderno não encontrado.');
+ if(target.mode==='full')throw Error('Esta prateleira está cheia. Escolha outra.');
+ if(target.mode==='invalid')throw Error('Solte o caderno na mesa ou na estante.');
+ if(target.mode==='shelf')return planNotebookPlacement(state,id,'shelf',{slot:target.slot,row:target.row});
+ if(target.mode==='pile')return planNotebookPlacement(state,id,'pile',{pile:target.pile});
+ if(target.mode==='desk'){
+   if(modeOf(o)==='pile')return patchNotebookSceneObject(objects,o.id,targetGeometry(target),state.scene.theme);
+   const next=planNotebookPlacement(state,id,'desk');
+   return normalizeNotebookPlacements({...next,[o.id]:{...next[o.id],...targetGeometry(target)}});
+ }
+ throw Error('Escolha uma posição válida.');
+}
+const targetGeometry=t=>({x:t.x,y:t.y});
+function quickTransferButton(state,o,id){
+ if(state.scene.theme!=='rose-layered')return '';
+ const stored=placementOf(o)?.mode==='shelf';
+ return '<button type="button" class="button button-soft book-transfer-button" data-book-action="'+(stored?'retrieve':'store')+'" data-book-id="'+safeId(id)+'">'+icon('books',16)+' '+(stored?'Retirar para a mesa':'Guardar na estante')+'</button>';
+}
 export function reorderNotebookPile(state,id,delta){
  const o=ensureBookObject(state,id),p=placementOf(o);if(p?.mode!=='pile')return state.scene.objects;
  const members=pileEntries(state.scene.objects,p.pile),index=members.findIndex(b=>b.id===o.id),target=index+(delta<0?-1:1);
@@ -253,14 +302,14 @@ export function renderBookPlacementControls(state,o){
  if(!isBook(o)||!activeBook(state,o.notebookId))return '';
  const book=activeBook(state,o.notebookId),p=placementOf(o),id=safeId(o.id);
  return '<section class="book-placement-controls" aria-label="Posição do caderno"><div class="book-placement-head"><span class="book-placement-swatch" style="--spine-cover:'+hex(book.cover)+'"></span><span><strong>'+esc(book.title)+'</strong><small>'+positionSummary(o)+'</small></span></div><label>Como guardar este caderno?<select data-book-position="'+id+'">'+choiceOptions(state,o)+'</select></label>'+
- (p?.mode==='shelf'?'<label>Prateleira<select data-book-row="'+id+'">'+Array.from({length:SHELF_ROWS},(_,i)=>'<option value="'+i+'"'+(Math.floor(p.slot/SHELF_COLUMNS)===i?' selected':'')+'>'+(i+1)+'ª prateleira</option>').join('')+'</select></label><p>Você pode arrastar o livro entre as posições livres. Ele acompanha a estante.</p>':'')+
- (p?.mode==='pile'?'<div class="book-placement-order"><button class="button button-soft" type="button" data-book-action="lower" data-book-id="'+id+'" aria-label="Mover livro para baixo na pilha" '+(p.order===0?'disabled':'')+'>↓ Abaixo</button><button class="button button-soft" type="button" data-book-action="raise" data-book-id="'+id+'" aria-label="Mover livro para cima na pilha" '+(p.order===pileEntries(state.scene.objects,p.pile).length-1?'disabled':'')+'>↑ Acima</button></div><button class="button button-ghost full-width" type="button" data-book-action="open-pile" data-book-pile="'+p.pile+'">Ver todos da '+pileName(p.pile).toLowerCase()+'</button><p>Arraste a pilha inteira para mudar o lugar dela.</p>':'')+
+ quickTransferButton(state,o,o.id)+(p?.mode==='shelf'?'<label>Prateleira<select data-book-row="'+id+'">'+Array.from({length:SHELF_ROWS},(_,i)=>'<option value="'+i+'"'+(Math.floor(p.slot/SHELF_COLUMNS)===i?' selected':'')+'>'+(i+1)+'ª prateleira</option>').join('')+'</select></label><p>Arraste para uma posição livre ou retire o caderno para a mesa. Ele acompanha a estante.</p>':'')+
+ (p?.mode==='pile'?'<div class="book-placement-order"><button class="button button-soft" type="button" data-book-action="lower" data-book-id="'+id+'" aria-label="Mover livro para baixo na pilha" '+(p.order===0?'disabled':'')+'>↓ Abaixo</button><button class="button button-soft" type="button" data-book-action="raise" data-book-id="'+id+'" aria-label="Mover livro para cima na pilha" '+(p.order===pileEntries(state.scene.objects,p.pile).length-1?'disabled':'')+'>↑ Acima</button></div><button class="button button-ghost full-width" type="button" data-book-action="open-pile" data-book-pile="'+p.pile+'">Ver todos da '+pileName(p.pile).toLowerCase()+'</button><p>Arraste na mesa para mover a pilha inteira. Para guardar na estante, arraste o caderno do topo ou use o botão individual.</p>':'')+
  '<button type="button" class="button button-soft full-width" data-book-action="open-notebook" data-book-id="'+safeId(book.id)+'">'+icon('book',17)+' Abrir caderno</button></section>';
 }
 function renderBookPanelRow(state,book,o,hidden=false){
  const placement=placementOf(o);
  return '<article class="book-placement-list-row" data-book-search-name="'+esc(queryText(book.title))+'"'+(hidden?' hidden':'')+'><button type="button" class="book-placement-open" data-book-action="open-notebook" data-book-id="'+safeId(book.id)+'"><span class="book-placement-mini-spine" style="--spine-cover:'+hex(book.cover)+';--spine-ink:'+visualInk(book.cover)+'">'+esc(book.emoji||'✿')+'</span><span><strong>'+esc(book.title)+'</strong><small>'+positionSummary(o)+'</small></span><span aria-hidden="true">›</span></button><label class="book-panel-position"><span>Posição de '+esc(book.title)+'</span><select data-book-position="'+safeId(o?.id||book.id)+'" aria-label="Posição de '+esc(book.title)+'">'+choiceOptions(state,o)+'</select></label>'+
- (placement?.mode==='pile'?'<div class="book-placement-order"><button type="button" class="button button-soft" data-book-action="lower" data-book-id="'+safeId(o.id)+'" aria-label="Mover '+esc(book.title)+' para baixo" '+(placement.order===0?'disabled':'')+'>↓ Abaixo</button><button type="button" class="button button-soft" data-book-action="raise" data-book-id="'+safeId(o.id)+'" aria-label="Mover '+esc(book.title)+' para cima" '+(placement.order===pileEntries(state.scene.objects,placement.pile).length-1?'disabled':'')+'>↑ Acima</button></div>':'')+'</article>';
+ quickTransferButton(state,o,o?.id||book.id)+(placement?.mode==='pile'?'<div class="book-placement-order"><button type="button" class="button button-soft" data-book-action="lower" data-book-id="'+safeId(o.id)+'" aria-label="Mover '+esc(book.title)+' para baixo" '+(placement.order===0?'disabled':'')+'>↓ Abaixo</button><button type="button" class="button button-soft" data-book-action="raise" data-book-id="'+safeId(o.id)+'" aria-label="Mover '+esc(book.title)+' para cima" '+(placement.order===pileEntries(state.scene.objects,placement.pile).length-1?'disabled':'')+'>↑ Acima</button></div>':'')+'</article>';
 }
 export function renderBookPlacementPanel(state,view){
  if(view.panel!=='notebook-placement')return '';
@@ -289,6 +338,10 @@ export function attachBookPlacement(app,{store,getState,view,render,showToast=()
     if(action==='open-pile'){open(pileId(btn.dataset.bookPile));return;}
     if(action==='close'){close();return;}
     if(action==='open-notebook'){if(activeBook(getState(),btn.dataset.bookId)){view.panel=null;view.bookPlacementGroup=null;view.bookPlacementSearch='';view.decorate=false;view.selectedObjectId=null;openNotebook(btn.dataset.bookId);}return;}
+    if(action==='store'||action==='retrieve'){
+      const state=getState(),id=btn.dataset.bookId,mode=action==='store'?'shelf':'desk';
+      update(planNotebookPlacement(state,id,mode),mode==='shelf'?'Caderno guardado na estante.':'Caderno retirado para a mesa.',id);return;
+    }
     if(action==='raise'||action==='lower'){update(reorderNotebookPile(getState(),btn.dataset.bookId,action==='raise'?1:-1),'Ordem guardada.');return;}
   }catch(error){showToast(error.message||'Não foi possível organizar este caderno.');}
  };

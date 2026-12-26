@@ -1,6 +1,8 @@
 import {escapeHtml as esc} from '../ui/icons.js';
 import {normalizeAssets,prepareAssetImage,ASSET_MAX_CHARS} from '../features/life-assets.js';
-import {renderCatalogPicker} from './rose-layered-art.js';
+import {renderCatalogPicker,safeDecorArt} from './rose-layered-art.js';
+import {catalogPictureFrame,catalogPictureMarkup} from './catalog-picture.js';
+import {normalizeDecorColor,renderDecorAppearanceControls,decorAppearanceVisual} from './decor-appearance.js';
 import {shelfContactPlacement} from './placement-suggestions.js';
 import {themeDecorItem} from './theme-decor.js';
 import {extraDecorItem} from './extra-decor.js';
@@ -53,16 +55,17 @@ export function roomObjectVisual(object){
   const im=normalizeRoomImage(object?.image),anchor=normalizeRoomAnchor(object?.anchor);
   const surface=anchor?.surface||(object?.y>=62?'desk':object?.x<24&&object?.y<61&&object?.art?'shelf':'wall');
   const ratio=pictureFrameRatio(im);
-  return {classes:'room-surface-'+surface+(im?' room-personal-image':''),style:im?'--room-image-ratio:'+ratio+';--room-image-width-factor:'+Math.min(1,ratio)+';':''};
+  return {classes:'room-surface-'+surface+(im?(im.frame==='catalog'?' room-catalog-picture':' room-personal-image'):''),style:im?'--room-image-ratio:'+ratio+';--room-image-width-factor:'+Math.min(1,ratio)+';':''};
 }
 export function normalizeRoomImage(raw){
   if(!raw||typeof raw.src!=='string'||raw.src.length>ASSET_MAX_CHARS||!SAFE.test(raw.src))return null;
   const artwork=normalizePictureArtwork(raw.frameArtwork);
-  const requested=Object.hasOwn(ROOM_FRAMES,raw.frame)?raw.frame:raw.kind==='sticker'?'none':'wood';
+  const catalog=catalogPictureFrame(raw.catalogFrameArt);
+  const requested=raw.frame==='catalog'&&catalog?'catalog':Object.hasOwn(ROOM_FRAMES,raw.frame)?raw.frame:raw.kind==='sticker'?'none':'wood';
   const frame=requested==='art'&&!artwork?'custom':requested;
   return {src:raw.src,ratio:clamp(raw.ratio,.02,50,1),kind:raw.kind==='sticker'?'sticker':'image',frame,
     ...(raw.frameDesign||frame==='custom'?{frameDesign:normalizePictureDesign(raw.frameDesign)}:{}),
-    ...(artwork?{frameArtwork:artwork}:{})};
+    ...(artwork?{frameArtwork:artwork}:{}),...(catalog?{catalogFrameArt:raw.catalogFrameArt,catalogFit:raw.catalogFit==='contain'?'contain':'cover'}:{})};
 }
 export function roomPictureChars(image){return (typeof image?.src==='string'?image.src.length:0)+frameArtworkChars(image?.frameArtwork);}
 export function roomImageChars(scene){
@@ -107,8 +110,13 @@ export function roomObjectPatch(object,patch={},scene){
   const {min:scaleMin,max:scaleMax}=roomObjectScaleBounds(object);
   for(const [key,min,max,f] of [['x',0,100,50],['y',0,100,50],['rotation',-360,360,0],['scale',scaleMin,scaleMax,1]])if(Object.hasOwn(patch,key))next[key]=clamp(patch[key],min,max,object[key]??f);
   if(Object.hasOwn(patch,'label'))next.label=String(patch.label||'Objeto').trim().slice(0,40)||'Objeto';
+  if(Object.hasOwn(patch,'art')&&!next.image&&safeDecorArt(patch.art))next.art=safeDecorArt(patch.art);
+  if(next.art&&(!next.image||next.image.frame==='catalog')&&Object.hasOwn(patch,'colorEnabled')){const color=patch.colorEnabled?normalizeDecorColor(patch.color):null;if(color)next.color=color;else delete next.color;}
+  else if(next.art&&Object.hasOwn(patch,'color')){const color=normalizeDecorColor(patch.color);if(color)next.color=color;else delete next.color;}
+
   if(scene&&Object.hasOwn(patch,'surface')&&patch.surface!==(object.anchor?.surface||'free'))next=attachRoomObject(scene,next,patch.surface);else if(scene)next=moveRoomObject(scene,next,{x:next.x,y:next.y});
-  if(Object.hasOwn(patch,'image')&&next.image){
+  if(Object.hasOwn(patch,'image')&&(next.image||catalogPictureFrame(next.art))){
+    if(patch.image===null&&catalogPictureFrame(next.art)){delete next.image;return next;}
     const normalized=normalizeRoomImage(patch.image);
     if(!normalized||roomPictureChars(normalized)!==roomPictureChars(patch.image))throw Error('A moldura ou a imagem não é válida.');
     next.image=normalized;
@@ -131,9 +139,9 @@ export function renderRoomAssetPicker(section, scene,{section:initial='catalog'}
     '<details name="room-create-section" data-room-picker-section="frame"'+(active==='frame'?' open':'')+'><summary>Criar moldura personalizada</summary><div data-room-frame-builder><label>Nome do quadro<input data-room-frame-name maxlength="40" placeholder="Minha moldura"></label>'+renderPictureEditor(null,ROOM_FRAMES,{items,creating:true})+'<button type="button" class="button button-primary full-width" data-room-asset-action="create-frame" disabled>Colocar quadro no ambiente</button><p class="room-picture-help">Escolha a foto, personalize as bordas e confira a prévia. Você pode modificar o quadro depois.</p></div></details>'+
     '<small>'+Math.round(roomImageChars(scene)/ROOM_IMAGE_BUDGET*100)+'% do espaço destinado às imagens decorativas usado. Cópias entram no backup. O limite total também depende do espaço disponível no aparelho.</small></section>';
 }
-export function renderRoomAssetControls(object,assets){
+export function renderRoomAssetControls(object,assets,{studio=false}={}){
   if(!object||object.type!=='custom')return '';
-  const im=normalizeRoomImage(object.image),items=normalizeAssets(assets).items;
+  const im=normalizeRoomImage(object.image),items=normalizeAssets(assets).items,catalog=catalogPictureFrame(object.art),hasPicture=!!(im||catalog),frames=catalog?{catalog:'Moldura da peça',...ROOM_FRAMES}:ROOM_FRAMES;
   const {min,max}=roomObjectScaleBounds(object);
   const fields=[['x','Posição horizontal',0,100,1],['y','Posição vertical',0,100,1],['scale','Tamanho (×)',min,max,.05],['rotation','Rotação',-360,360,1]];
   const surface=normalizeRoomAnchor(object.anchor)?.surface||'free';
@@ -141,10 +149,11 @@ export function renderRoomAssetControls(object,assets){
     '<div class="room-quick-actions"><button type="button" data-room-asset-action="quick" data-room-quick="shrink" aria-label="Diminuir objeto">−</button><span>'+Number(object.scale||1).toFixed(2)+'×</span><button type="button" data-room-asset-action="quick" data-room-quick="grow" aria-label="Aumentar objeto">＋</button><button type="button" data-room-asset-action="quick" data-room-quick="rotate">↻ Girar</button></div>'+
     '<small>Fixar em:</small><div class="room-surface-chips">'+Object.entries({free:'Livre',desk:'Mesa',wall:'Parede',shelf:'Estante',mural:'Mural',window:'Janela'}).map(([key,label])=>'<button type="button" data-room-asset-action="quick-surface" data-room-surface="'+key+'" aria-pressed="'+(key===surface)+'">'+label+'</button>').join('')+'</div>'+
     ((surface==='shelf'||(!object.anchor&&object.x<24&&object.y<61&&object.art))?'<button type="button" class="button button-soft full-width" data-room-asset-action="shelf-contact">Apoiar na prateleira mais próxima</button>':'')+
-    (im?'<button type="button" class="button button-soft full-width" data-room-asset-action="open-picture">Personalizar moldura</button>':'')+'</div>';
-  return '<div class="room-selected-editor">'+quick+'<details class="room-object-controls" data-room-object-controls data-room-object-id="'+esc(object.id)+'"><summary>Ajustes precisos</summary><label>Nome<input maxlength="40" data-room-object-field="label" value="'+esc(object.label)+'"></label><div class="room-object-grid">'+fields.map(([key,label,min,max,step])=>'<label>'+label+'<input type="number" data-room-object-field="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+clamp(object[key],min,max,key==='scale'?1:0)+'"></label>').join('')+'</div>'+
+    (hasPicture?'<button type="button" class="button button-soft full-width" data-room-asset-action="open-picture">'+(im?'Personalizar moldura':'Colocar foto na moldura')+'</button>':'')+'</div>';
+  const pictures=hasPicture?renderPictureEditor(im,frames,{items,catalogFrameArt:catalog?object.art:undefined,previewVisual:decorAppearanceVisual(object)}):'';
+  return '<div class="room-selected-editor'+(studio?' object-studio-custom':'')+'">'+(studio?'':quick)+'<details class="room-object-controls" '+(studio?'open ':'')+'data-room-object-controls data-room-object-id="'+esc(object.id)+'"><summary>Ajustes precisos</summary>'+(studio&&pictures?'<div class="object-studio-picture-tools">'+pictures+'</div>':'')+'<label>Nome<input maxlength="40" data-room-object-field="label" value="'+esc(object.label)+'"></label><div class="room-object-grid">'+fields.map(([key,label,min,max,step])=>'<label>'+label+'<input type="number" data-room-object-field="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+clamp(object[key],min,max,key==='scale'?1:0)+'"></label>').join('')+'</div>'+
     '<label>Fixação<select data-room-object-field="surface">'+Object.entries(ROOM_SURFACES).map(([key,label])=>'<option value="'+key+'"'+(surface===key?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label><small>Ao fixar à estante, ao mural ou à janela, o adorno acompanha seus movimentos.</small>'+
-    (im?renderPictureEditor(im,ROOM_FRAMES,{items}):'')+
+    renderDecorAppearanceControls(object)+(studio?'':pictures)+
     '<button class="button button-primary button-small" type="button" data-room-asset-action="apply">Aplicar</button><button class="button button-ghost button-small" type="button" data-room-asset-action="ask-remove">Retirar adorno</button><div data-room-remove-confirm hidden><p>Retirar apenas este adorno da mesa? Os itens da biblioteca e dos cadernos não mudam.</p><button class="button button-small" type="button" data-room-asset-action="remove">Confirmar retirada</button><button class="button button-ghost button-small" type="button" data-room-asset-action="cancel-remove">Cancelar</button></div></details></div>';
 }
 export function roomDropPlacement(point,rect,fixture){
@@ -161,8 +170,8 @@ export function attachRoomAssets(app,{getState,updateScene,view,render,showToast
     let draft=drafts.get(editor);
     if(!draft){
       const id=editor.closest('[data-room-object-controls]')?.dataset.roomObjectId;
-      const im=id?normalizeRoomImage(getState().scene.customObjects.find(o=>o.id===id)?.image):null;
-      draft={photo:im,art:im?.frameArtwork||null,busy:{photo:false,art:false},serial:{photo:0,art:0}};
+      const object=id?getState().scene.customObjects.find(o=>o.id===id):null,im=normalizeRoomImage(object?.image),catalogFrameArt=catalogPictureFrame(object?.art)?object.art:null;
+      draft={photo:im,art:im?.frameArtwork||null,catalogFrameArt,busy:{photo:false,art:false},serial:{photo:0,art:0}};
       drafts.set(editor,draft);
     }
     return draft;
@@ -172,6 +181,7 @@ export function attachRoomAssets(app,{getState,updateScene,view,render,showToast
     if(!draft.photo){if(strict)throw Error('Escolha a foto ou desenho do quadro.');return null;}
     if(fields.frame==='art'&&!draft.art){if(strict)throw Error('Escolha primeiro uma imagem transparente para sua moldura.');return null;}
     const image={...draft.photo,frame:fields.frame};
+    if(draft.catalogFrameArt){image.catalogFrameArt=draft.catalogFrameArt;image.catalogFit=fields.catalogFit;}
     delete image.frameArtwork;
     if(fields.frame==='custom'||draft.photo.frameDesign)image.frameDesign=fields.frameDesign;
     if(draft.art)image.frameArtwork={...draft.art,aperture:fields.aperture,fit:fields.fit};
@@ -188,15 +198,16 @@ export function attachRoomAssets(app,{getState,updateScene,view,render,showToast
     }
     const image=compose(editor,draft,{strict:false});
     preview.innerHTML=image?'<div class="room-picture-preview-shape" style="--preview-ratio:'+pictureFrameRatio(image)+';--preview-width:'+Math.min(1,pictureFrameRatio(image))+'">'+renderPictureFrame(image)+'</div>':
-      '<span class="room-picture-placeholder"><b>＋</b>'+(!draft.photo?'Escolha uma foto para ver sua moldura aqui.':'Envie a arte transparente para completar sua moldura.')+'</span>';
+      (!draft.photo&&draft.catalogFrameArt?'<div class="room-picture-preview-shape" style="--preview-ratio:'+catalogPictureFrame(draft.catalogFrameArt).ratio+';--preview-width:'+Math.min(1,catalogPictureFrame(draft.catalogFrameArt).ratio)+'">'+catalogPictureMarkup(null,draft.catalogFrameArt)+'</div>':'<span class="room-picture-placeholder"><b>＋</b>'+(!draft.photo?'Escolha uma foto para ver sua moldura aqui.':'Envie a arte transparente para completar sua moldura.')+'</span>');
     const indicator=editor.querySelector('[data-room-picture-art-indicator]'),forget=editor.querySelector('[data-room-asset-action="forget-art"]');
     if(indicator)indicator.textContent=draft.art?'Arte própria carregada':'Nenhuma arte carregada';
     if(forget)forget.hidden=!draft.art;
+    const forgetPhoto=editor.querySelector('[data-room-asset-action="forget-photo"]');if(forgetPhoto)forgetPhoto.hidden=!draft.photo;
     const create=editor.closest('[data-room-frame-builder]')?.querySelector('[data-room-asset-action="create-frame"]');
     const apply=editor.closest('[data-room-object-controls]')?.querySelector('[data-room-asset-action="apply"]');
     const busy=draft.busy.photo||draft.busy.art;
     if(create)create.disabled=busy||!image;
-    if(apply)apply.disabled=busy||!image;
+    if(apply)apply.disabled=busy||(!image&&!(draft.catalogFrameArt&&!draft.photo));
     return image;
   }
   function cameraPatch(scene,object,preset){
@@ -236,6 +247,11 @@ export function attachRoomAssets(app,{getState,updateScene,view,render,showToast
         const image=compose(editor),name=builder.querySelector('[data-room-frame-name]').value;
         place({...image,name:name||'Meu quadro'},{frame:image.frame});return;
       }
+      if(action==='forget-photo'){
+        const editor=button.closest('[data-room-picture-editor]'),draft=draftFor(editor);draft.photo=null;draft.art=null;
+        editor.querySelector('[data-room-picture-field="frame"]').value='catalog';
+        repaint(editor);editor.querySelector('[data-room-picture-status]').textContent='Foto retirada da prévia. Clique em Aplicar para guardar.';return;
+      }
       if(action==='forget-art'){
         const editor=button.closest('[data-room-picture-editor]'),draft=draftFor(editor);draft.art=null;
         const selector=editor.querySelector('[data-room-picture-field="frame"]');
@@ -269,9 +285,9 @@ export function attachRoomAssets(app,{getState,updateScene,view,render,showToast
       if(action==='ask-remove'||action==='cancel-remove'){controls.querySelector('[data-room-remove-confirm]').hidden=action!=='ask-remove';return;}
       if(action==='remove'){updateScene({customObjects:list.filter(o=>o.id!==id)});view.selectedObjectId=null;render();showToast('Adorno retirado; biblioteca e cadernos mantidos.');return;}
       if(action==='apply'){
-        const patch=Object.fromEntries(Array.from(controls.querySelectorAll('[data-room-object-field]')).map(input=>[input.dataset.roomObjectField,input.value]));
+        const patch=Object.fromEntries(Array.from(controls.querySelectorAll('[data-room-object-field]')).map(input=>[input.dataset.roomObjectField,input.type==='checkbox'?input.checked:input.value]));
         const editor=controls.querySelector('[data-room-picture-editor]');
-        if(editor)patch.image=compose(editor);
+        if(editor){const draft=draftFor(editor);if(draft.photo)patch.image=compose(editor);else if(draft.catalogFrameArt&&object.image)patch.image=null;}
         patchObject(id,patch);showToast('Ajustes guardados.');
       }
     }catch(e){showToast(e.message||'Não foi possível decorar.');}
@@ -283,7 +299,9 @@ export function attachRoomAssets(app,{getState,updateScene,view,render,showToast
     for(const control of picker.querySelectorAll('[data-room-asset-action="open-section"]'))control.setAttribute('aria-pressed',String(control.dataset.roomSection===detail.dataset.roomPickerSection));
   },true);
   app.addEventListener('input',event=>{
-    const input=event.target;if(!input.matches?.('input[data-room-picture-field]'))return;
+    const input=event.target;
+    if(input.matches?.('[data-room-object-field="color"]')){const toggle=input.closest('[data-room-object-controls]')?.querySelector('[data-room-object-field="colorEnabled"]');if(toggle)toggle.checked=true;return;}
+    if(!input.matches?.('input[data-room-picture-field]'))return;
     const editor=input.closest('[data-room-picture-editor]');if(editor)repaint(editor);
   });
   async function loadPicture(editor,role,source,input){

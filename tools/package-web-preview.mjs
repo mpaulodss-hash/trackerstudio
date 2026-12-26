@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 
 const HOME=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const TEMPLATE=resolve(HOME,'tools/portable-preview');
-const launches=['ABRIR-TRACKER.bat','iniciar.mjs','iniciar.py','LEIA-PRIMEIRO.txt'];
+const launches=['ABRIR-TRACKER.bat','ABRIR-NOVO-ESPACO.bat','iniciar.mjs','iniciar.py','LEIA-PRIMEIRO.txt'];
 function walk(root,dir=root){
   return readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name)).flatMap(item=>{
     const p=resolve(dir,item.name);
@@ -39,9 +39,9 @@ export function packageWebPreview({root=HOME,commit='local'}={}){
       if(name==='LEIA-PRIMEIRO.txt')writeFileSync(resolve(out,name),readFileSync(resolve(TEMPLATE,name),'utf8').replace('{{COMMIT}}',normalized));
       else copyFileSync(resolve(TEMPLATE,name),resolve(out,name));
     }
-    writeFileSync(resolve(out,'manifest.json'),JSON.stringify({commit:normalized,port:43861,files:hashes},null,2)+'\n');
+    writeFileSync(resolve(out,'manifest.json'),JSON.stringify({commit:normalized,port:43861,freshPreviewPort:43862,files:hashes},null,2)+'\n');
   }catch(error){rmSync(out,{recursive:true,force:true});throw error;}
-  return {directory:out,commit:normalized,files:Object.keys(hashes).length,origin:'http://127.0.0.1:43861/'};
+  return {directory:out,commit:normalized,files:Object.keys(hashes).length,origin:'http://127.0.0.1:43861/',freshOrigin:'http://127.0.0.1:43862/'};
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{

@@ -24,7 +24,7 @@ export function weatherImageChars(raw){
   return ['day','night'].reduce((n,k)=>n+(typeof raw?.customView?.[k]?.src==='string'?raw.customView[k].src.length:0),0);
 }
 export async function prepareWindowImage(file){
-  if(!file||typeof file==='string'||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('Escolha uma foto PNG, JPG ou WebP.');
+  if(!file||typeof file==='string'||!/^image\/(png|jpeg|webp|gif)$/.test(file.type))throw Error('Escolha PNG, JPG, WebP ou GIF (foto estática).');
   const image=await makeCoverImage(file,{cutout:false,trimAlpha:false,maxDimension:1400,maxChars:WINDOW_IMAGE_MAX});
   const result=windowImage(image);if(!result)throw Error('Não consegui compactar esta imagem. Tente outra foto.');
   return result;
@@ -183,14 +183,18 @@ const WORLD={
 };
 const stars='<g class="ambient-stars" fill="#fff1d1" opacity=".84"><circle cx="16" cy="22" r="1"/><circle cx="57" cy="16" r="1.4"/><circle cx="98" cy="24" r="1"/><circle cx="139" cy="12" r="1.1"/><circle cx="183" cy="21" r="1.7"/><circle cx="234" cy="18" r="1"/><path d="M106 42v10m-5-5h10M220 42v8m-4-4h8" stroke="#fff1d1" stroke-width="1.4" stroke-linecap="round"/></g>';
 function outdoorMotion(theme,dark,cloudy,wet,snow){
-  // These quiet decorative movements represent the artwork, not live cameras or observations.
+  // Clip these decorative details to the actual scenery; not a live observation.
   const parts=[];
-  if(!dark&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-clouds" fill="#fff8eb" opacity="'+(cloudy?'.26':'.18')+'"><path d="M-42 35 q12-6 24-5 q6-10 18-5 q7-14 21-5 q15-3 23 9 q15-1 24 7Z"/><path d="M160 25q11-8 24-6q10-9 21-1q17-5 31 9Z"/></g>');
-  if(['beach','forest'].includes(theme)&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-ripples" fill="none" stroke="#ecf5f4" stroke-width=".65" opacity=".18"><path d="M83 121q10-2 22 0m2 8q16-1 34 0m-45 7q12-1 22 0m22-17q11-1 24 0"/></g>');
-  if(!dark&&!wet&&!snow&&!cloudy&&['field','forest','garden','beach'].includes(theme))parts.push('<g class="outdoor-drift outdoor-birds" fill="none" stroke="#534d48" stroke-width=".8" stroke-linecap="round" opacity=".52"><path d="M45 31q3-4 6 1q4-4 7-1 M63 38q3-3 5 1q3-3 6-1"/></g>');
-  if(theme==='garden'&&!dark&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-petals" fill="#f3bfcc" opacity=".72"><ellipse cx="23" cy="112" rx="1.8" ry=".9" transform="rotate(32 23 112)"/><ellipse cx="46" cy="131" rx="1.5" ry=".8" transform="rotate(-32 46 131)"/><ellipse cx="224" cy="115" rx="1.7" ry=".9"/><ellipse cx="198" cy="142" rx="1.6" ry=".8"/></g>');
-  if(theme==='winter'&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-flurries" fill="#fff8f0" opacity=".65"><circle cx="17" cy="42" r=".95"/><circle cx="55" cy="70" r=".7"/><circle cx="90" cy="28" r=".65"/><circle cx="127" cy="88" r=".95"/><circle cx="165" cy="46" r=".8"/><circle cx="214" cy="68" r="1.05"/><circle cx="231" cy="31" r=".75"/><circle cx="34" cy="114" r=".75"/><circle cx="178" cy="127" r=".75"/></g>');
-  if(dark&&!wet&&!snow&&['forest','garden','magic'].includes(theme))parts.push('<g class="outdoor-drift outdoor-fireflies" fill="#f8db91" opacity=".48"><circle cx="34" cy="133" r=".85"/><circle cx="66" cy="113" r="1"/><circle cx="174" cy="123" r=".7"/><circle cx="216" cy="143" r="1"/></g>');
+  if(!dark&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-clouds" fill="#fff8eb" opacity="'+(cloudy?'.37':'.28')+'"><ellipse cx="5" cy="32" rx="27" ry="5"/><ellipse cx="21" cy="29" rx="18" ry="6"/><ellipse cx="174" cy="26" rx="23" ry="4.5"/><ellipse cx="192" cy="24" rx="15" ry="5"/></g>');
+  if(['beach','forest','magic','winter'].includes(theme)&&!wet&&!snow){
+    const shimmer={beach:'M83 83q10-2 22 0m2 8q16-1 34 0m-45 7q12-1 22 0m22-17q11-1 24 0 M28 74q12-1 20 0 M190 82q12-1 25 0',forest:'M103 90q13-1 27 0 M117 96q12-1 24 0 M92 105q12-1 24 0 M100 145q6-1 12 0 M72 154q7-1 15 0',magic:'M177 123q7-1 15 0 M170 138q9-1 17 0 M158 150q7-1 14 0',winter:'M95 112q9-1 20 0 M110 123q9-1 20 0 M147 142q10-1 20 0'}[theme];
+    parts.push('<g class="outdoor-drift outdoor-ripples" fill="none" stroke="#ecf5f4" stroke-width="1.05" stroke-linecap="round" opacity=".39"><path d="'+shimmer+'"/></g>');
+  }
+  if(!dark&&!wet&&!snow&&!cloudy&&['city','field','forest','garden','beach','magic'].includes(theme))parts.push('<g class="outdoor-drift outdoor-birds" fill="none" stroke="#534d48" stroke-width="1.2" stroke-linecap="round" opacity=".69"><path d="M45 31q3-4 6 1q4-4 7-1 M63 38q3-3 5 1q3-3 6-1 M74 29q3-3 5 1q3-3 6-1"/></g>');
+  if(['garden','field','forest','magic'].includes(theme)&&!dark&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-petals'+(theme==='garden'?'':' outdoor-leaves')+'" fill="'+(theme==='garden'?'#f3bfcc':theme==='magic'?'#e8c9a5':'#b8c394')+'" opacity=".8"><ellipse cx="25" cy="89" rx="2.4" ry="1.35" transform="rotate(32 25 89)"/><ellipse cx="46" cy="131" rx="2.1" ry="1.1" transform="rotate(-32 46 131)"/><ellipse cx="224" cy="115" rx="2" ry="1.1"/><ellipse cx="198" cy="142" rx="2.3" ry="1.1"/></g>');
+  if(theme==='winter'&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-flurries" fill="#fff8f0" opacity=".78"><circle cx="17" cy="42" r="1.5"/><circle cx="55" cy="70" r="1.2"/><circle cx="90" cy="28" r="1.05"/><circle cx="127" cy="88" r="1.45"/><circle cx="165" cy="46" r="1.2"/><circle cx="214" cy="68" r="1.55"/><circle cx="231" cy="31" r="1.25"/><circle cx="34" cy="114" r="1.25"/><circle cx="178" cy="127" r="1.25"/></g>');
+  if((dark||theme==='magic')&&!wet&&!snow&&['forest','garden','magic'].includes(theme))parts.push('<g class="outdoor-drift outdoor-fireflies" fill="#f8db91" opacity=".76"><circle cx="34" cy="133" r="1.5"/><circle cx="66" cy="113" r="1.7"/><circle cx="174" cy="123" r="1.4"/><circle cx="216" cy="143" r="1.75"/><circle cx="133" cy="105" r="1.1"/></g>');
+  if(theme==='city'&&dark&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-citylight" fill="#f5d6a2" opacity=".38"><circle cx="28" cy="125" r="1.8"/><circle cx="96" cy="106" r="1.3"/><circle cx="160" cy="116" r="1.5"/><circle cx="223" cy="100" r="1.4"/></g>');
   return parts.join('');
 }
 function svgLandscape(theme,phase,c,{customView=null,motion=true}={}){
@@ -217,7 +221,10 @@ function svgLandscape(theme,phase,c,{customView=null,motion=true}={}){
   const photos=(customView&&customView.fit==='contain'?'<rect width="250" height="165" fill="#d5c6b3" opacity=".95"/>':'')+image(daySrc,'weather-pictorial-day')+(dark&&nightSrc?image(nightSrc,'weather-pictorial-night'):'');
   const haze=cloudy?'<rect class="weather-pictorial-haze" width="250" height="165" fill="'+(dark?'#a3abbc':'#e7eaec')+'" opacity="'+([45,48].includes(c)?'.4':wet?'.25':'.16')+'"/>':'';
   const starOverlay=dark&&!cloudy&&ambient&&motion?'<g class="weather-pictorial-stars" opacity=".55">'+stars+'</g>':'';
-  return '<svg viewBox="0 0 250 165" preserveAspectRatio="xMidYMid slice" aria-hidden="true" class="weather-landscape weather-pictorial'+(!ambient?' weather-pictorial-static':'')+'" data-ambient-landscape="'+theme+'" data-ambient-weather="'+(wet?([95,96,99].includes(c)?'storm':'rain'):snow?'snow':[45,48].includes(c)?'fog':cloudy?'cloud':c===null||c===undefined?'unknown':'clear')+'">'+sky+(WORLD[theme]||WORLD.field)+photos+(ambient&&motion?haze+starOverlay+overlay+outdoorMotion(theme,dark,cloudy,wet,snow):'')+'</svg>';
+  // A portrait physical window must crop around the subject (the magic castle
+  // is at the right edge, and the forest cabin is at the left), not the center.
+  const outerAlign=customView?WINDOW_ALIGN[customView.align]+' '+(customView.fit==='contain'?'meet':'slice'):({magic:'xMaxYMid',forest:'xMinYMid',garden:'xMaxYMid'}[theme]||'xMidYMid')+' slice';
+  return '<svg viewBox="0 0 250 165" preserveAspectRatio="'+outerAlign+'" aria-hidden="true" class="weather-landscape weather-pictorial'+(!ambient?' weather-pictorial-static':'')+'" data-ambient-landscape="'+theme+'" data-ambient-weather="'+(wet?([95,96,99].includes(c)?'storm':'rain'):snow?'snow':[45,48].includes(c)?'fog':cloudy?'cloud':c===null||c===undefined?'unknown':'clear')+'">'+sky+(WORLD[theme]||WORLD.field)+photos+(ambient&&motion?haze+starOverlay+overlay+outdoorMotion(theme,dark,cloudy,wet,snow):'')+'</svg>';
 }
 const attr='<a class="weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Previsão: Open-Meteo</a>';
 const tempText=v=>v===null||v===undefined?'—':Math.round(v)+'°C';
@@ -227,8 +234,8 @@ function windowInner(at,{compact=false,link=true}={}){
   const label=reading?(reading.source==='current'?'Agora (modelo)':'Previsão '+reading.time.slice(11,16)):'';
   const badge=reading?'<span class="weather-window-reading"><strong>'+tempText(reading.temperature)+'</strong><small>'+esc(condition[0])+' · '+label+'</small></span>':'<span class="weather-window-reading"><small>'+(!s.location?'Escolher cidade':stale?'Previsão não atualizada':'Sem previsão atual')+'</small></span>';
   const city=esc(s.location?.source==='approximate'?'Perto de você':s.location?.name||'Sua janela');
-  const frame='<span class="weather-window-frame phase-'+phase+'">'+svgLandscape(s.landscape,phase,reading?.code,{customView:s.customView})+'<i class="weather-window-muntin"></i></span><span class="weather-window-caption"><span><strong>'+city+'</strong><small data-weather-clock>'+clock.time+'</small></span>'+badge+'</span>';
-  return (link?'<button type="button" class="weather-window-button" data-action="open-life" data-life-tab="weather" aria-label="Abrir previsão e personalizar janela">'+frame+'</button>':'<div class="weather-window-button weather-window-preview">'+frame+'</div>')+(reading?'<small>'+attr+'</small>':'');
+  const frame='<span class="weather-window-frame phase-'+phase+'">'+svgLandscape(s.landscape,phase,reading?.code,{customView:s.customView})+'<i class="weather-window-muntin"></i></span>'+ (compact?'':'<span class="weather-window-caption"><span><strong>'+city+'</strong><small data-weather-clock>'+clock.time+'</small></span>'+badge+'</span>');
+  return (link?'<button type="button" class="weather-window-button" data-action="open-life" data-life-tab="weather" aria-label="Abrir previsão e personalizar janela">'+frame+'</button>':'<div class="weather-window-button weather-window-preview">'+frame+'</div>')+(reading&&!compact?'<small>'+attr+'</small>':'');
 }
 export function renderWindowWeather(section,options={}){
   const now=options.now instanceof Date?options.now:new Date(),at=weatherAt(section,now);
@@ -251,9 +258,9 @@ function cacheLabel(at){
 }
 function customViewControls(s){
   const v=s.customView,thumb=v?'<span class="weather-scene-thumb phase-day">'+svgLandscape('custom','day',null,{customView:v,motion:false})+'</span>':'';
-  const upload=(which,title,description)=>'<label class="weather-photo-upload"><span class="weather-photo-upload-icon" aria-hidden="true">＋</span><span><strong>'+title+'</strong><small>'+description+'</small></span><input type="file" accept="image/png,image/jpeg,image/webp" data-weather-upload="'+which+'" aria-label="'+title+'"></label>';
+  const upload=(which,title,description)=>'<label class="weather-photo-upload"><span class="weather-photo-upload-icon" aria-hidden="true">＋</span><span><strong>'+title+'</strong><small>'+description+'</small></span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-weather-upload="'+which+'" aria-label="'+title+'"></label>';
   const option=(key,label,current)=>'<option value="'+key+'"'+(key===current?' selected':'')+'>'+label+'</option>';
-  return '<div class="weather-custom"><div class="weather-custom-head"><div><span class="weather-kicker">MEU CANTINHO</span><h4>Crie sua própria vista</h4><p>Escolha uma foto do aparelho. Ela fica salva só aqui e nunca é enviada à previsão.</p></div>'+(v?'<div class="weather-custom-preview">'+thumb+'</div>':'')+'</div><div class="weather-custom-files">'+upload('day',v?'Trocar foto principal':'Enviar minha paisagem','PNG, JPG ou WebP · compactada neste aparelho')+(v?upload('night',v.night?'Trocar foto noturna':'Adicionar foto noturna','Opcional · muda automaticamente ao anoitecer'):'')+'</div>'+
+  return '<div class="weather-custom"><div class="weather-custom-head"><div><span class="weather-kicker">MEU CANTINHO</span><h4>Crie sua própria vista</h4><p>Escolha uma foto do aparelho. Ela fica salva só aqui e nunca é enviada à previsão. GIFs são importados como foto, sem reproduzir o arquivo animado; a janela tem movimento próprio.</p></div>'+(v?'<div class="weather-custom-preview">'+thumb+'</div>':'')+'</div><div class="weather-custom-files">'+upload('day',v?'Trocar foto principal':'Enviar minha paisagem','PNG, JPG, WebP ou GIF como foto · compactada aqui')+(v?upload('night',v.night?'Trocar foto noturna':'Adicionar foto noturna','Opcional · muda automaticamente ao anoitecer'):'')+'</div>'+
     (v?'<div class="weather-custom-edit"><div class="weather-custom-selects"><label>Enquadramento<select data-weather-custom="fit">'+option('cover','Preencher janela',v.fit)+option('contain','Mostrar foto inteira',v.fit)+'</select></label><label>Alinhar foto<select data-weather-custom="align">'+option('center','Centro',v.align)+option('top','Topo',v.align)+option('bottom','Base',v.align)+option('left','Esquerda',v.align)+option('right','Direita',v.align)+'</select></label></div><label class="weather-opt"><input type="checkbox" data-weather-custom="ambient" '+(v.ambient?'checked':'')+'> Acompanhar luz e clima (efeitos decorativos)</label><div class="weather-action-row">'+(v.night?'<button type="button" data-weather-action="remove-night">Remover foto noturna</button>':'')+'<button type="button" data-weather-action="remove-custom">Remover minha vista</button></div></div>':'')+
     '<p class="weather-custom-status" data-weather-custom-status role="status" aria-live="polite"></p></div>';
 }
@@ -320,6 +327,7 @@ export function attachWeather(app,{getState,updateLife,render,showToast}){
   function customStatus(message){const el=panel()?.querySelector('[data-weather-custom-status]');if(el)el.textContent=message;}
   const customSay=message=>{customStatus(message);showToast?.(message);};
   const save=(next,quiet=false)=>{const value=updateLife('weather',normalizeWeather(next),{quiet});if(value===false)throw Error('Não foi possível salvar a janela.');};
+  const compactRenderKeys=new WeakMap();
   function paintWindows(){
     const s=weather(),now=new Date(),at=weatherAt(s,now);
     paintRoomTime(app,at.phase,now);
@@ -327,7 +335,11 @@ export function attachWeather(app,{getState,updateLife,render,showToast}){
     for(const el of app.querySelectorAll?.('[data-weather-window]')||[]){
       // Only change the inner content; parent scene's position and selection remain intact.
       if(el.contains?.(document.activeElement))continue;
-      el.innerHTML=windowInner(at,{compact:el.dataset.weatherCompact==='1',link:el.dataset.weatherLink!=='0'});
+      const compact=el.dataset.weatherCompact==='1';
+      const key=compact?JSON.stringify([at.phase,at.reading?.code,s.landscape,s.landscape==='custom'?s.customView:null]):null;
+      if(compact&&compactRenderKeys.get(el)===key)continue;
+      el.innerHTML=windowInner(at,{compact,link:el.dataset.weatherLink!=='0'});
+      if(compact)compactRenderKeys.set(el,key);
     }
     const forecast=panel()?.querySelector('[data-weather-forecast]');
     if(panel()&&!panel().contains(document.activeElement)){
@@ -404,7 +416,7 @@ export function attachWeather(app,{getState,updateLife,render,showToast}){
         const s=weather(),current=s.customView;
         if(upload==='night'&&!current)return;
         const customView={...current,[upload]:img};
-        save({...s,landscape:'custom',customView});paintWindows();customSay('Sua vista foi salva!');
+        save({...s,landscape:'custom',customView});paintWindows();customSay(file.type==='image/gif'?'GIF salvo como foto; os efeitos da janela continuam animados.':'Sua vista foi salva!');
       }catch(err){if(id===uploadId){customSay(err.message||'Não foi possível salvar a foto.');if(input.isConnected)input.value='';}}
       return;
     }

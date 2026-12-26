@@ -12,8 +12,8 @@
 .ambient-window-glow{background:radial-gradient(ellipse 34% 42% at var(--ambient-x,56%) var(--ambient-y,30%),var(--ambient-sun) 0%,transparent 100%);opacity:var(--ambient-strength)}
 .ambient-desk-reflection{background:radial-gradient(ellipse 29% 20% at var(--ambient-x,56%) 76%,var(--ambient-desk) 0%,transparent 100%);opacity:var(--ambient-desk-strength)}
 /* Modulation is slow and low contrast. No flashes, fast brightness changes, or whole-room animation. */
-.ambient-room-light[data-ambient-weather="clear"]:not([data-ambient-phase="night"]) .ambient-window-glow{animation:ambient-soft-light 21s ease-in-out infinite alternate}
-.ambient-room-light[data-ambient-weather="clear"]:not([data-ambient-phase="night"]) .ambient-desk-reflection{animation:ambient-desk-light 21s ease-in-out infinite alternate}
+.ambient-room-light:is([data-ambient-weather="clear"],[data-ambient-weather="unknown"]):not([data-ambient-phase="night"]) .ambient-window-glow{animation:ambient-soft-light 21s ease-in-out infinite alternate}
+.ambient-room-light:is([data-ambient-weather="clear"],[data-ambient-weather="unknown"]):not([data-ambient-phase="night"]) .ambient-desk-reflection{animation:ambient-desk-light 21s ease-in-out infinite alternate}
 @keyframes ambient-soft-light{0%,100%{opacity:var(--ambient-strength)}50%{opacity:calc(var(--ambient-strength)*.82)}}
 @keyframes ambient-desk-light{0%,100%{opacity:var(--ambient-desk-strength)}50%{opacity:calc(var(--ambient-desk-strength)*.8)}}
 /* Art groups: transforms are applied only to an inner visual group, never an editable fixture/object. */
@@ -38,3 +38,12 @@
 .app-reduced-motion :is(.ambient-clouds,.ambient-stars,.ambient-rain,.ambient-snow,.ambient-wave,.weather-particles,.ambient-foliage,.ambient-flame,.ambient-room-light i),
 [data-ambient-off="1"] :is(.ambient-clouds,.ambient-stars,.ambient-rain,.ambient-snow,.ambient-wave,.weather-particles,.ambient-foliage,.ambient-flame,.ambient-room-light i,.ambient-window-glow,.ambient-desk-reflection){animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){:is(.ambient-clouds,.ambient-stars,.ambient-rain,.ambient-snow,.ambient-wave,.weather-particles,.ambient-foliage,.ambient-flame,.ambient-room-light i){animation:none!important;transition:none!important}}
+
+/* Daylight is projected gently over the nearby objects and desk; this is a
+   composited gradient, not an extra rendering loop or an opaque room filter. */
+.ambient-window-glow{background:radial-gradient(ellipse 29% 35% at var(--ambient-x,56%) var(--ambient-y,30%),var(--ambient-sun) 0%,transparent 100%)}
+.ambient-desk-reflection{background:radial-gradient(ellipse 34% 26% at var(--ambient-x,56%) 72%,var(--ambient-desk) 0%,transparent 100%)}
+.ambient-room-light{--ambient-strength:.24;--ambient-desk-strength:.17}
+.ambient-room-light[data-ambient-phase="dawn"]{--ambient-desk-strength:.13}
+.ambient-room-light[data-ambient-phase="dusk"]{--ambient-desk-strength:.10}
+.ambient-room-light[data-ambient-phase="night"]{--ambient-desk-strength:.045}

@@ -26,6 +26,11 @@ jobs:
         env:
           TRACKER_VISUAL_REVIEW: "1"
         run: npm test
+      - name: Validate all living window views
+        env:
+          TRACKER_WINDOW_BROWSER_TEST: "1"
+          TRACKER_VISUAL_REVIEW: "1"
+        run: node --test tests/window-experience-browser.test.mjs
       - name: Upload synthetic visual review
         if: always()
         uses: actions/upload-artifact@v4

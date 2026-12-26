@@ -119,3 +119,29 @@
 .fixture-frame-preview div{display:flex;flex-direction:column;gap:4px}
 .fixture-frame-preview button{min-height:36px;white-space:normal}
 @media(max-width:620px){.fixture-detail-controls{padding:10px}.fixture-detail-grid label{font-size:11px}.fixture-frame-preview button{min-height:40px}}
+
+/* Real floral porcelain and celestial brass dials reuse the live wall-clock hands. */
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="analog-floral"]{width:10.5%;height:auto;aspect-ratio:591/603}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="analog-celestial"]{width:10.6%;height:auto;aspect-ratio:593/601}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="analog-celestial"] .room-pictorial-clock-hands [data-room-clock-hour]{stroke:#e7bd73}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="analog-celestial"] .room-pictorial-clock-hands [data-room-clock-minute]{stroke:#f9e4b4}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="analog-celestial"] .room-pictorial-clock-hands circle{fill:#e7bd73}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="analog-floral"] .room-pictorial-clock-hands [data-room-clock-hour]{stroke:#6d6356}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="analog-floral"] .room-pictorial-clock-hands [data-room-clock-minute]{stroke:#a86f75}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="analog-floral"] .room-pictorial-clock-hands circle{fill:#aa8882}
+/* Retro mint LCD and a vintage mechanical flip style. The displays are HTML, not painted time. */
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="digital-mint"]{width:12.5%;height:auto;aspect-ratio:612/417}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="digital-flip"]{width:13.4%;height:auto;aspect-ratio:607/492}
+.scene-theme-layered .layered-fixture.prop-clock:is([data-fixture-variant="digital-mint"],[data-fixture-variant="digital-flip"]) .room-pictorial-image{object-fit:fill}
+.scene-theme-layered .layered-fixture.prop-clock:is([data-fixture-variant="digital-mint"],[data-fixture-variant="digital-flip"]) .fixture-tint{mask-size:100% 100%;-webkit-mask-size:100% 100%}
+.prop-clock[data-fixture-variant="digital-mint"] .fixture-designer-reading{inset:29% 18% 28%;color:#4e6453;text-shadow:none}
+.prop-clock[data-fixture-variant="digital-mint"] .fixture-designer-time{font-size:clamp(10px,42cqh,36px)}
+.prop-clock[data-fixture-variant="digital-mint"] .fixture-designer-fallback{background:linear-gradient(145deg,#f1efdc,#abbda2 58%,#83967b)}
+.prop-clock[data-fixture-variant="digital-mint"] .fixture-designer-fallback i{inset:25% 18% 30%;background:#eee3cd}
+.fixture-flip-reading{position:absolute;inset:43% 12% 28%;display:grid;grid-template-columns:1fr 1fr;gap:4%;align-items:center;pointer-events:none;container-type:size;color:#f4e6cc;z-index:3}
+.fixture-flip-half{display:grid;place-items:center;position:relative;height:100%;font:700 clamp(10px,75cqh,52px)/1 ui-monospace,'Courier New',monospace;font-variant-numeric:tabular-nums;letter-spacing:.03em;text-shadow:0 1px 2px #1f1715}
+.fixture-flip-half::after{content:"";position:absolute;left:3%;right:3%;top:51%;height:1px;background:#282526c7;box-shadow:0 1px #ffffff18}
+.fixture-flip-time-audit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+.fixture-flip-date{position:absolute;bottom:15%;left:10%;right:10%;text-align:center;color:#f1d2a7;font:500 clamp(6px,.7vw,11px)/1 system-ui,sans-serif;letter-spacing:.05em;pointer-events:none;text-shadow:0 0 2px #503a2e}
+.prop-clock[data-fixture-variant="digital-flip"] .fixture-designer-fallback{background:linear-gradient(120deg,#9f7b60,#67432f);inset:15% 0 5%}
+.prop-clock[data-fixture-variant="digital-flip"] .fixture-designer-fallback i{inset:35% 11% 30%;background:#302a2b}

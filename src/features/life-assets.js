@@ -75,16 +75,16 @@ export async function prepareAssetImage(fileOrSrc,options={}){
 }
 
 const TYPE_LABEL={image:'Imagem',sticker:'Adesivo'};
-const modeName=mode=>mode==='cover'?'capa':mode==='journal'?'folha':'editor';
+const modeName=mode=>mode==='cover'?'capa':mode==='journal'?'folha':mode==='album'?'álbum':'editor';
 function assetThumb(item,extra=''){
   // item is normalized, so only a safe embedded image URI can reach src.
   return '<div class="life-asset-thumb '+(item.kind==='sticker'?'life-asset-checkerboard ':'')+extra+'"><img src="'+esc(item.src)+'" loading="lazy" alt="'+esc(item.name)+'" draggable="false"></div>';
 }
 /** Shared picker: the host editor owns the click action and adding its layer. */
 export function renderAssetPicker(section,callbackMode='journal'){
-  const mode=['cover','journal'].includes(callbackMode)?callbackMode:'journal',items=normalizeAssets(section).items;
+  const mode=['cover','journal','album'].includes(callbackMode)?callbackMode:'journal',items=normalizeAssets(section).items;
   return '<details class="life-asset-picker" data-asset-picker="'+mode+'"><summary>'+icon('image',15)+' Biblioteca pessoal <span>'+items.length+'</span></summary>'+
-    '<div class="life-asset-picker-content"><p>Escolha um elemento para copiar para esta '+modeName(mode)+'. Você poderá mover, girar e redimensionar a cópia.</p>'+
+    '<div class="life-asset-picker-content"><p>'+(mode==='album'?'Escolha uma foto da biblioteca para vincular à moldura, sem duplicar o arquivo. Adesivos ficam como elementos independentes.':'Escolha um elemento para copiar para esta '+modeName(mode)+'. Você poderá mover, girar e redimensionar a cópia.')+'</p>'+
     (items.length?'<div class="life-asset-picker-grid">'+items.map(item=>'<button type="button" class="life-asset-pick-button" data-asset-pick="'+esc(item.id)+'" data-asset-picker-mode="'+mode+'" title="'+esc(item.name)+'">'+assetThumb(item)+'<span>'+esc(item.name)+'</span></button>').join('')+'</div>':
       '<p class="life-assets-empty-mini">Sua biblioteca está vazia. Use o menu Elementos para guardar as imagens que quiser reutilizar.</p>')+'</div></details>';
 }
@@ -104,7 +104,7 @@ function assetCard(item,visible,confirming){
     '<button type="button" class="life-asset-thumbnail-button" data-asset-action="edit" data-asset-id="'+esc(item.id)+'" aria-label="Abrir '+esc(item.name)+'">'+assetThumb(item)+'</button>'+
     '<div class="life-asset-card-body"><small class="life-asset-type">'+TYPE_LABEL[item.kind]+'</small><h3>'+esc(item.name)+'</h3>'+
     '<div class="life-asset-tags">'+item.tags.map(tag=>'<span>'+esc(tag)+'</span>').join('')+'</div>'+
-    (confirming?'<div class="life-asset-delete-confirm"><p>Excluir da biblioteca? As cópias já usadas nos cadernos ficam lá.</p><button type="button" class="button button-danger button-small" data-asset-action="confirm-delete" data-asset-id="'+esc(item.id)+'">Excluir</button><button type="button" class="button button-ghost button-small" data-asset-action="cancel-delete">Voltar</button></div>':
+    (confirming?'<div class="life-asset-delete-confirm"><p>Excluir da biblioteca? As cópias dos cadernos permanecem; fotos vinculadas a álbuns precisam ser retiradas das molduras primeiro.</p><button type="button" class="button button-danger button-small" data-asset-action="confirm-delete" data-asset-id="'+esc(item.id)+'">Excluir</button><button type="button" class="button button-ghost button-small" data-asset-action="cancel-delete">Voltar</button></div>':
       '<div class="life-asset-card-actions"><button type="button" class="button button-ghost button-small" data-asset-action="edit" data-asset-id="'+esc(item.id)+'">Editar</button>'+
       (item.kind==='image'?'<button type="button" class="button button-ghost button-small" data-asset-action="derive" data-asset-id="'+esc(item.id)+'">Criar adesivo</button>':'')+
       '<button type="button" class="button button-ghost button-small" data-asset-action="ask-delete" data-asset-id="'+esc(item.id)+'" aria-label="Excluir '+esc(item.name)+'">'+icon('trash',15)+'</button></div>')+'</div></article>';

@@ -20,6 +20,8 @@ async function captureReview(page,name){
  await page.waitForTimeout(650);
  const rasterLayout=await page.evaluate(()=>[...document.querySelectorAll('.scene-world .room-pictorial-image')].map(img=>({id:img.closest('[data-room-raster]')?.dataset.roomRaster,ready:img.closest('[data-room-raster]')?.dataset.rasterReady,opacity:getComputedStyle(img).opacity,w:img.getBoundingClientRect().width,h:img.getBoundingClientRect().height})));
  for(const bitmap of rasterLayout)assert.ok(bitmap.ready==='true'&&bitmap.opacity==='1'&&bitmap.w>0&&bitmap.h>0,JSON.stringify(bitmap));
+ const panels=await page.evaluate(()=>[...document.querySelectorAll('.fp-panel[data-fp-layout="managed"]')].filter(el=>el.getBoundingClientRect().width>0&&getComputedStyle(el).visibility!=='hidden').map(el=>{const r=el.getBoundingClientRect();return {kind:el.dataset.fpKind,x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:innerWidth,height:innerHeight};}));
+ for(const panel of panels)assert.ok(panel.x>=-2&&panel.y>=-2&&panel.right<=panel.width+2&&panel.bottom<=panel.height+2,name+' clipped menu '+JSON.stringify(panel));
  await page.screenshot({path:path.join(folder,name+'.png'),animations:'disabled',fullPage:false});
 }
 
@@ -35,6 +37,11 @@ async function openTab(page,tab){
 async function assertMuralFits(page){
  const fits=await page.evaluate(()=>{const fixture=document.querySelector('.layered-fixture-content--wall'),board=fixture?.querySelector('.lb-wall-board');if(!board)return false;const f=fixture.getBoundingClientRect(),b=board.getBoundingClientRect();return b.bottom<=f.bottom+1&&b.right<=f.right+1&&[...board.querySelectorAll('.lb-wall-postits>button')].every(n=>n.getBoundingClientRect().bottom<=b.bottom+1);});
  assert.ok(fits,'magnetic board and both notes fit inside their frame');
+}
+async function assertPanelBounds(panel,label){
+ await panel.waitFor();
+ const box=await panel.evaluate(el=>{const r=el.getBoundingClientRect(),v=visualViewport;return {x:r.left,y:r.top,right:r.right,bottom:r.bottom,w:r.width,h:r.height,viewportW:v?.width||innerWidth,viewportH:v?.height||innerHeight};});
+ assert.ok(box.x>=-2&&box.y>=-2&&box.right<=box.viewportW+2&&box.bottom<=box.viewportH+2, label+' must fit '+JSON.stringify(box));
 }
 async function testImage(page){
  return Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=420;c.height=600;const x=c.getContext('2d');x.fillStyle='#fff8ed';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#79574d';x.lineWidth=2;for(let i=0;i<=13;i++){x.beginPath();x.moveTo(25+i*26,85);x.lineTo(25+i*26,85+32*14);x.stroke();}for(let i=0;i<=32;i++){x.beginPath();x.moveTo(25,85+i*14);x.lineTo(25+13*26,85+i*14);x.stroke();}return c.toDataURL('image/png').split(',')[1];}),'base64');
@@ -101,6 +108,19 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   }
   await captureReview(page,'03a-digital-rose-desktop');
   for(let i=0;i<3;i++)await page.locator('.fixture-cycle-label[data-fixture-id="clock"]').click();
+  assert.equal((await getState(page)).scene.objects.clock.variant,'classic');
+  for(const variant of ['digital','calendar','analog-floral','analog-celestial','digital-flip','digital-mint']){
+    await page.locator('.fixture-cycle-label[data-fixture-id="clock"]').click();
+    assert.equal((await getState(page)).scene.objects.clock.variant,variant);
+    if(variant.startsWith('analog-')||variant.startsWith('digital-')){
+      const clockNode=page.locator('[data-scene-object="clock"]');
+      await clockNode.locator('[data-raster-ready="true"]').waitFor();
+      if(variant.startsWith('analog-'))assert.ok(await clockNode.locator('[data-room-clock-hour]').count());
+      else assert.ok(await clockNode.locator('[data-room-digital-time]').count());
+      await captureReview(page,'16-clock-'+variant);
+    }
+  }
+  for(let i=0;i<6;i++)await page.locator('.fixture-cycle-arrow[data-fixture-cycle="-1"][data-fixture-id="clock"]').click();
   assert.equal((await getState(page)).scene.objects.clock.variant,'classic');
   await page.locator('[data-camera="shelf"]').click();
   await page.locator('[data-scene-object="shelf"]').click({position:{x:28,y:28}});
@@ -203,6 +223,19 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
 
   // Create a real local photo card from synthetic pixels; verify it is saved.
   await openTab(page,'board');const png=await testImage(page);const mural=page.locator('[data-board-form="card"]');await mural.locator('[name="title"]').fill('Imagem de teste');await mural.locator('[name="picture"]').setInputFiles({name:'sintetica.png',mimeType:'image/png',buffer:png});await mural.locator('button[type="submit"]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.board.cards.length===1);
+  const boardEditor=page.locator('[data-wall-layout-editor]').first();await boardEditor.waitFor();
+  const boardSnapshot=(await getState(page)).life.board;
+  await boardEditor.locator('[data-wall-layout-preset]').selectOption('side');
+  assert.equal((await getState(page)).life.board.wallLayout.photos.w,57);
+  await captureReview(page,'14-editor-mural-previa');
+  await page.locator('.life-heading [data-route="desk"]').click();await page.locator('[data-camera="board"]').click();
+  assert.equal(await page.locator('.scene-world [data-wall-widget="photos"]').evaluate(e=>e.style.getPropertyValue('--widget-w')),'57%');
+  await assertMuralFits(page);await captureReview(page,'14b-mural-na-parede');
+  await page.locator('.scene-world .lb-wall-check').click();await openTab(page,'board');
+  await page.locator('[data-wall-layout-reset]').first().click();
+  assert.deepEqual((await getState(page)).life.board.wallLayout,boardSnapshot.wallLayout);
+  assert.deepEqual((await getState(page)).life.board.cards,boardSnapshot.cards);
+
   assert.ok((await getState(page)).life.board.cards[0].src.startsWith('data:image/'));
   // Same synthetic photo becomes a reusable graphic. No personal files are touched.
   await openTab(page,'assets');await page.locator('[data-asset-action="new"]').click();
@@ -455,6 +488,19 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const fixturesFit=await laptop.evaluate(()=>{const stage=document.querySelector('.scene-stage').getBoundingClientRect();return ['shelf','window'].every(id=>{const b=document.querySelector('[data-scene-object="'+id+'"]').getBoundingClientRect();return b.left>=stage.left-2&&b.right<=stage.right+2;});});
   assert.ok(fixturesFit,'panoramic view shows the shelf and the window');
   await captureReview(laptop,'12b-laptop-vista-geral');
+  // Drag the scenery, not a control button, to change viewing angle.
+  const blank=await laptop.evaluate(()=>{const stage=document.querySelector('.scene-stage').getBoundingClientRect();for(const y of [.48,.52,.55,.3])for(const x of [.40,.50,.60,.32]){const px=stage.left+stage.width*x,py=stage.top+stage.height*y,n=document.elementFromPoint(px,py);if(n?.closest('[data-scene-world]')&&!n.closest('[data-scene-object],button,input,[data-action]'))return {x:px,y:py};}return null;});
+  assert.ok(blank,'a clear area of scenery can be grabbed');
+  await laptop.mouse.move(blank.x,blank.y);await laptop.mouse.down();await laptop.mouse.move(blank.x+90,blank.y+12,{steps:10});await laptop.mouse.up();
+  assert.ok(Math.abs((await getState(laptop)).scene.camera.tilt)>=2,'direct drag changes angle');
+  assert.deepEqual((await getState(laptop)).scene.objects,laptopBefore.objects);
+  await laptop.locator('[data-camera="overview"]').click();
+  await laptop.locator('[data-action="room-camera-toggle"]').click();
+  const grip=await laptop.locator('[data-camera-orbit-grip]').boundingBox();
+  await laptop.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);await laptop.mouse.down();await laptop.mouse.move(grip.x+grip.width/2+70,grip.y+grip.height/2,{steps:8});await laptop.mouse.up();
+  assert.ok((await getState(laptop)).scene.camera.tilt>=4,'angle grip directly adjusts tilt');
+  await laptop.locator('[data-action="room-camera-toggle"]').click();await laptop.locator('[data-camera="overview"]').click();
+
   await laptop.locator('[data-camera="desk"]').click();await laptop.locator('[data-action="room-camera-toggle"]').click();
   await laptop.locator('[data-camera="tilt-right"]').click();assert.equal((await getState(laptop)).scene.camera.tilt,2);
   await captureReview(laptop,'12c-laptop-inclinacao');
@@ -466,6 +512,18 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await laptop.locator('[data-camera="overview"]').click();
   await laptop.locator('[data-action="toggle-decorate"]').click();
   await laptop.locator('[data-action="add-room-object"]').click();
+  const catalogPanel=laptop.locator('.modal-card[data-fp-layout="managed"]').last();await assertPanelBounds(catalogPanel,'laptop catalog');
+  await catalogPanel.locator('[data-fp-action="expand"]').click();await laptop.waitForFunction(()=>document.querySelector('.modal-card[data-fp-expanded="true"]'));
+  await assertPanelBounds(catalogPanel,'expanded catalog');await captureReview(laptop,'15-catalogo-tela-cheia');
+  await catalogPanel.locator('[data-fp-action="expand"]').click();await assertPanelBounds(catalogPanel,'restored catalog');
+  const moveHandle=await catalogPanel.locator('[data-fp-action="move"]').boundingBox(),moveBefore=await catalogPanel.boundingBox();
+  await laptop.mouse.move(moveHandle.x+moveHandle.width/2,moveHandle.y+moveHandle.height/2);await laptop.mouse.down();await laptop.mouse.move(moveHandle.x+moveHandle.width/2-80,moveHandle.y+moveHandle.height/2+22,{steps:8});await laptop.mouse.up();
+  const movedPanel=await catalogPanel.boundingBox();assert.ok(Math.abs(movedPanel.x-moveBefore.x)>5||Math.abs(movedPanel.y-moveBefore.y)>5,'catalog can be moved');
+  await assertPanelBounds(catalogPanel,'moved catalog');
+  const resizeHandle=await catalogPanel.locator('[data-fp-action="resize"]').boundingBox();
+  await laptop.mouse.move(resizeHandle.x+resizeHandle.width/2,resizeHandle.y+resizeHandle.height/2);await laptop.mouse.down();await laptop.mouse.move(resizeHandle.x+resizeHandle.width/2-80,resizeHandle.y+resizeHandle.height/2-40,{steps:8});await laptop.mouse.up();
+  await assertPanelBounds(catalogPanel,'resized catalog');const resizedPanel=await catalogPanel.boundingBox();assert.ok(Math.abs(resizedPanel.width-movedPanel.width)>5||Math.abs(resizedPanel.height-movedPanel.height)>5,'catalog can be resized');await captureReview(laptop,'15b-menu-movido');
+  await catalogPanel.locator('[data-fp-action="reset"]').click();
   await laptop.locator('[data-decor-search]').fill('passadeira');
   await laptop.locator('[data-decor-item][data-art="atelier-linen-mat"]').click();
   const mat=(await getState(laptop)).scene.customObjects.find(o=>o.art==='atelier-linen-mat');
@@ -479,6 +537,99 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await laptop.locator('[data-action="toggle-decorate"]').click();
   await laptop.locator('[data-camera="overview"]').click();
   await captureReview(laptop,'12e-laptop-tecidos');
+  // Physical notebook transfers in normal mode: a drag to the cabinet and back.
+  const originalBooks=(await getState(laptop)).notebooks;
+  let deskBook=laptop.locator('.rose-scene-book[data-scene-object="diary"]');
+  await deskBook.waitFor();
+  const bookBounds=await deskBook.boundingBox(),shelfBox=await laptop.locator('.layered-fixture[data-scene-object="shelf"]').boundingBox();
+  await laptop.mouse.move(bookBounds.x+bookBounds.width/2,bookBounds.y+bookBounds.height/2);await laptop.mouse.down();
+  await laptop.mouse.move(shelfBox.x+shelfBox.width*.48,shelfBox.y+shelfBox.height*.24,{steps:16});
+  await laptop.locator('.book-drop-preview[data-drop-mode="shelf"]').waitFor();await laptop.mouse.up();
+  const placed=laptop.locator('.shelf-notebook-spine[data-scene-object="diary"]');await placed.waitFor();assert.equal((await getState(laptop)).scene.objects.diary.placement.mode,'shelf');
+  await captureReview(laptop,'13-laptop-caderno-estante');
+  const spine=await placed.boundingBox(),worldBox=await laptop.locator('[data-scene-world]').boundingBox();
+  await laptop.mouse.move(spine.x+spine.width/2,spine.y+spine.height/2);await laptop.mouse.down();
+  await laptop.mouse.move(worldBox.x+worldBox.width*.35,worldBox.y+worldBox.height*.80,{steps:16});
+  await laptop.locator('.book-drop-preview[data-drop-mode="desk"]').waitFor();await laptop.mouse.up();
+  await deskBook.waitFor();assert.equal((await getState(laptop)).scene.objects.diary.placement?.mode||'desk','desk');assert.deepEqual((await getState(laptop)).notebooks,originalBooks);
+
+
+  // Catalog frames receive actual local photos, then the selection handles rotate and resize.
+  await laptop.waitForTimeout(750);
+  await laptop.locator('[data-action="toggle-decorate"]').click();
+  await laptop.locator('[data-action="add-room-object"]').click();await laptop.locator('[data-decor-search]').fill('porta-retrato');
+  const stockFrameItem=laptop.locator('[data-decor-item][data-art="photo-frame"]');
+  if(!await stockFrameItem.isVisible())await laptop.locator('[data-decor-search]').fill('');
+  await stockFrameItem.click();
+  const stockFrame=()=>getState(laptop).then(s=>s.scene.customObjects.findLast(o=>o.art==='photo-frame'));
+  const addedFrame=await stockFrame();assert.ok(addedFrame);
+  await laptop.locator('.room-edit-drawer [data-action="open-object-editor"]').click();
+  const objectStudio=laptop.locator('[data-object-studio-editor]');await assertPanelBounds(objectStudio,'isolated object studio');
+  await objectStudio.locator('[data-room-picture-file="photo"]').setInputFiles({name:'foto-sintetica-para-moldura.png',mimeType:'image/png',buffer:await testImage(laptop)});
+  await objectStudio.locator('[data-room-picture-preview] .room-catalog-picture-opening img').waitFor();
+  await objectStudio.locator('[data-room-asset-action="apply"]').click();
+  const framed=await stockFrame();assert.equal(framed.image.frame,'catalog');assert.equal(framed.image.catalogFrameArt,'photo-frame');
+  await captureReview(laptop,'19-editor-isolado-moldura');
+  await objectStudio.locator('button[data-action="close-modal"]').first().click();
+  const frameScene=laptop.locator('[data-scene-object="'+addedFrame.id+'"]');await frameScene.locator('.room-catalog-picture-opening img').waitFor();
+  const rotateGrip=laptop.locator('[data-scene-transform-handle="rotate"]');await rotateGrip.waitFor();
+  if(await laptop.locator('.room-edit-drawer').isVisible())await laptop.locator('.room-editor-toggle').click();
+  const frameBox=await frameScene.boundingBox(),rHandle=await rotateGrip.boundingBox(),cx=frameBox.x+frameBox.width/2,cy=frameBox.y+frameBox.height/2,rx=rHandle.x+rHandle.width/2,ry=rHandle.y+rHandle.height/2,theta=Math.PI/4;
+  const rotatedX=cx+(rx-cx)*Math.cos(theta)-(ry-cy)*Math.sin(theta),rotatedY=cy+(rx-cx)*Math.sin(theta)+(ry-cy)*Math.cos(theta);
+  await laptop.mouse.move(rx,ry);await laptop.mouse.down();await laptop.mouse.move(rotatedX,rotatedY,{steps:12});await laptop.mouse.up();
+  assert.ok(Math.abs((await stockFrame()).rotation-framed.rotation)>=20,'direct rotation handle changes angle');
+  const beforeScale=(await stockFrame()).scale;const resizeGrip=laptop.locator('[data-scene-transform-handle="resize"]'),frameResizeHandle=await resizeGrip.boundingBox(),nowBox=await frameScene.boundingBox();
+  const sx=frameResizeHandle.x+frameResizeHandle.width/2,sy=frameResizeHandle.y+frameResizeHandle.height/2,px=nowBox.x+nowBox.width/2,py=nowBox.y+nowBox.height/2;
+  await laptop.mouse.move(sx,sy);await laptop.mouse.down();await laptop.mouse.move(px+(sx-px)*1.2,py+(sy-py)*1.2,{steps:8});await laptop.mouse.up();
+  assert.ok((await stockFrame()).scale>beforeScale,'direct resize handle changes scale');
+  await captureReview(laptop,'19b-transformacao-arrastando');
+  await laptop.locator('[data-action="toggle-decorate"]').click();
+  // Diary with an intentionally chosen number of leaves and separate written / reference dates.
+  await laptop.waitForTimeout(750);
+  await laptop.locator('.room-new-book').click();
+  const newDiary=laptop.locator('#notebook-form');await newDiary.locator('[name="title"]').fill('Diário sintético de seis folhas');
+  await newDiary.locator('[name="bookKind"]').selectOption('diary');await newDiary.locator('[name="initialCount"]').fill('6');await newDiary.locator('[name="initialReferenceDate"]').fill('2026-12-01');
+  await newDiary.locator('button[type="submit"]').click();
+  const diary=()=>getState(laptop).then(s=>s.notebooks.find(b=>b.title==='Diário sintético de seis folhas'));
+  const initialDiary=await diary();assert.equal(initialDiary.pages.length,6);assert.equal(initialDiary.pages[5].referenceDate,'2026-12-06');
+  await openMenu(laptop);await laptop.locator('.side-nav [data-route="notebooks"]').click();await laptop.locator('.library-book-card[data-id="'+initialDiary.id+'"]').click();
+  await laptop.locator('.notebook-index').waitFor();
+  await laptop.locator('.page-list-item[data-page-id="'+initialDiary.pages[0].id+'"]').click();
+  await laptop.locator('details.page-meta-card > summary').click();
+  const meta=laptop.locator('#page-metadata-form');await meta.locator('[name="pageTitle"]').fill('Primeira memória');await meta.locator('[name="pageTopic"]').fill('Viagem de teste');
+  await meta.locator('[name="writtenDate"]').fill('2026-12-10');await meta.locator('[name="referenceDate"]').fill('2026-12-03');await meta.locator('button[type="submit"]').click();
+  await laptop.locator('[data-diary-text]').fill('Primeira anotação sintética.');await laptop.locator('[data-action="turn-page"][data-delta="1"]').click();
+  await laptop.waitForFunction(()=>document.querySelector('.book-page-counter')?.textContent.includes('Folha 2 de 6'));
+  await laptop.locator('[data-diary-text]').fill('Segunda anotação sintética.');
+  await laptop.locator('#page-jump-form [name="number"]').fill('1');await laptop.locator('#page-jump-form button[type="submit"]').click();
+  assert.equal(await laptop.locator('[data-diary-text]').inputValue(),'Primeira anotação sintética.');
+  const dated=await diary();assert.equal(dated.pages[0].writtenDate,'2026-12-10');assert.equal(dated.pages[0].referenceDate,'2026-12-03');assert.equal(dated.pages[1].entries.body,'Segunda anotação sintética.');
+  await captureReview(laptop,'17-diario-datas');
+  await laptop.locator('.back-link[data-action="open-notebook"]').click();
+  await laptop.locator('[data-page-search]').fill('viagem');assert.equal(await laptop.locator('.page-list-item').count(),1);assert.match(await laptop.locator('.page-list-item').innerText(),/Primeira memória/);
+  await captureReview(laptop,'17b-sumario-diario');
+  await laptop.locator('[data-page-search]').fill('');
+  await laptop.locator('[data-action="create-page"]').first().click();
+  const batch=laptop.locator('#page-form');await batch.locator('[name="title"]').fill('Folhas extras');await batch.locator('[name="pageCount"]').fill('3');await batch.locator('button[type="submit"]').click();
+  assert.equal((await diary()).pages.length,9);
+  // Personal photo album, including a preserved photo when changing template.
+  await openMenu(laptop);await laptop.locator('.side-nav [data-route="notebooks"]').click();
+  await laptop.locator('.page-heading [data-action="create-notebook"]').click();const newAlbum=laptop.locator('#notebook-form');
+  await newAlbum.locator('[name="title"]').fill('Álbum sintético');await newAlbum.locator('[name="bookKind"]').selectOption('album');await newAlbum.locator('[name="initialCount"]').fill('4');await newAlbum.locator('button[type="submit"]').click();
+  const album=()=>getState(laptop).then(s=>s.notebooks.find(b=>b.title==='Álbum sintético'));
+  const assetsBeforeAlbum=(await getState(laptop)).life.assets.items.length;
+  const aBook=await album();assert.equal(aBook.pages.length,4);
+  await laptop.locator('.library-book-card[data-id="'+aBook.id+'"]').click();await laptop.locator('.page-list-item[data-page-id="'+aBook.pages[0].id+'"]').click();
+  await laptop.locator('[data-action="journal-toggle"]').click();await laptop.locator('[data-journal-field="layer"]').selectOption('album-slot-1');
+  await laptop.locator('#journal-image-file').setInputFiles({name:'album-sintetico.png',mimeType:'image/png',buffer:await testImage(laptop)});
+  await laptop.waitForFunction(id=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).notebooks.find(b=>b.id===id).pages[0].journal.objects.some(o=>o.kind==='photo-frame'&&o.assetId),aBook.id);
+  await laptop.locator('[data-journal-field="caption"]').fill('Recordação sintética');await laptop.locator('[data-journal-field="caption"]').press('Tab');
+  await laptop.locator('[data-journal-field="albumTemplate"]').selectOption('collage');
+  const savedAlbum=await album();assert.ok(savedAlbum.pages[0].journal.objects.some(o=>o.assetId&&o.caption==='Recordação sintética'));
+  assert.equal((await getState(laptop)).life.assets.items.length,assetsBeforeAlbum+1);
+  await captureReview(laptop,'18-album-personalizavel');
+  await laptop.locator('[data-action="journal-toggle"]').click();await captureReview(laptop,'18b-album-folha');
+  await laptop.reload();assert.equal((await album()).pages.length,4);assert.equal((await diary()).pages.length,9);
   await laptop.close();
   // Emulate a phone-sized viewport without writing any real user records.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
@@ -490,6 +641,12 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   // The overlapping pile opens a full-width, touch-friendly chooser on mobile.
   await mobile.locator('[data-camera="desk"]').tap();
   await mobile.locator('[data-action="toggle-decorate"]').tap();
+  const mobileDrawer=mobile.locator('.room-edit-drawer');await assertPanelBounds(mobileDrawer,'mobile edit drawer');
+  await mobileDrawer.locator('[data-action="add-room-object"]').tap();
+  const mobileCatalog=mobile.locator('.modal-card[data-fp-layout="managed"]').last();
+  await assertPanelBounds(mobileCatalog,'mobile catalog');
+  await mobileCatalog.locator('[data-fp-action="expand"]').tap();await assertPanelBounds(mobileCatalog,'mobile expanded catalog');await captureReview(mobile,'15c-catalogo-mobile');
+  await mobileCatalog.locator('[data-action="close-modal"]').first().tap();
   await mobile.locator('.room-edit-drawer [data-book-action="open-organizer"]').tap();
   const mobileBooks=mobile.locator('.book-placement-panel');
   await mobileBooks.locator('[data-book-position="diary"]').selectOption('pile-b');
@@ -505,6 +662,17 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await openMenu(mobile);await mobile.locator('.side-nav [data-life-tab="overview"]').click();await mobile.locator('.life-tabs [data-life-tab="finance"]').click();await mobile.locator('.life-finance').waitFor();
   assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+5),'mobile horizontal overflow');
   await captureReview(mobile,'08-financas-mobile');
+  await mobile.setViewportSize({width:320,height:568});
+  await mobile.locator('.mobile-nav [data-route="desk"]').tap();await mobile.locator('[data-camera="overview"]').tap();
+  await mobile.locator('[data-action="toggle-decorate"]').tap();
+  await assertPanelBounds(mobile.locator('.room-edit-drawer'),'small mobile drawer');
+  await mobile.locator('.room-edit-drawer [data-action="add-room-object"]').tap();
+  const smallCatalog=mobile.locator('.modal-card[data-fp-layout="managed"]').last();
+  await assertPanelBounds(smallCatalog,'320x568 catalog');
+  await smallCatalog.locator('[data-decor-search]').fill('lavanda');
+  const result=smallCatalog.locator('[data-decor-item][data-art="flower-lavender"]');await result.scrollIntoViewIfNeeded();assert.ok(await result.isVisible());
+  await captureReview(mobile,'15d-catalogo-celular-pequeno');
+
   await mobile.close();await context.close();
  }finally{if(browser)await browser.close();child.kill();}
 });

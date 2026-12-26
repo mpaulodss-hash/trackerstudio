@@ -18,13 +18,13 @@ echo Esta previa precisa de Node.js ou Python 3.8+ ja instalado.
 echo Nenhum programa foi instalado. Voce tambem pode usar a branch no Codespaces.
 goto end
 :node
-node iniciar.mjs
+node iniciar.mjs %*
 goto end
 :py
-py -3 iniciar.py
+py -3 iniciar.py %*
 goto end
 :python
-python iniciar.py
+python iniciar.py %*
 :end
 popd
 pause

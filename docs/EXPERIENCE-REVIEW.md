@@ -1,0 +1,14 @@
+# Revisão de uso real e primeiro acesso
+
+Objetivo: ambiente pessoal de conforto e autorrealização, não uma coleção de configurações difíceis de encontrar. As revisões são feitas com dados sintéticos (sem incluir as fotos particulares do mural).
+
+- Enquadramento de notebook real: viewport 1366 × 633; também 1440 × 1000, celular 390 × 844 e viewport baixo. Controles discretos, menus alcançáveis, botões com alvo de toque.
+- Arrastar a superfície do cenário ajusta a panorâmica e uma inclinação suave de até 6°. A alça de inclinação permite ajuste direto preciso e por teclado; os botões continuam como opção acessível. Não é um novo motor 3D e não movimenta os objetos durante um giro da câmera.
+- Cadernos continuam com conteúdo independente ao mover da mesa à estante. Os adornos têm edição livre e organização visual.
+- "Novo espaço" da prévia Windows usa porta local 43862, separada de 43861. O espaço anterior fica intocado. Não apagar o armazenamento do navegador nem copiar dados pessoais a outros serviços. O primeiro acesso mostra a seleção de tema; é possível voltar à origem anterior a qualquer momento.
+
+## Próximos experimentos recomendados
+
+- Rituais de chegada e encerramento: um pequeno espaço para registrar o que importa hoje, sem pontuação punitiva ou cobrança de sequência.
+- Memórias do mês: colagem opcional com fotos e entradas escolhidas pelo usuário, não leitura automática nem compartilhamento de conteúdo privado.
+- Temporizador de concentração discreto, como um relógio de mesa interativo que possa ser desligado; sem lembretes invasivos.

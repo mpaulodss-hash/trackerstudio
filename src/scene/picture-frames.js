@@ -1,5 +1,6 @@
 import {escapeHtml as esc} from '../ui/icons.js';
 import {ASSET_MAX_CHARS} from '../features/life-assets.js';
+import {catalogPictureFrame,catalogPictureMarkup} from './catalog-picture.js';
 
 const SAFE=/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const number=(v,min,max,fallback)=>v!=null&&v!==''&&Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):Math.max(min,Math.min(max,fallback));
@@ -24,6 +25,7 @@ export function normalizePictureArtwork(raw){
 }
 export const frameArtworkChars=raw=>typeof raw?.src==='string'?raw.src.length:0;
 export function pictureFrameRatio(image){
+  if(image?.frame==='catalog'){const meta=catalogPictureFrame(image.catalogFrameArt);if(meta)return meta.ratio;}
   const source=image?.frame==='art'?normalizePictureArtwork(image.frameArtwork):null;return source?.ratio||number(image?.ratio,.02,50,1);
 }
 export function pictureFrameStyle(image){
@@ -64,6 +66,7 @@ export async function analyzePictureArtwork(image){
 export function renderPictureFrame(image){
   if(!image||typeof image.src!=='string'||!SAFE.test(image.src))return '';
   const design=normalizePictureDesign(image.frameDesign),artwork=normalizePictureArtwork(image.frameArtwork);
+  if(image.frame==='catalog'&&catalogPictureFrame(image.catalogFrameArt))return catalogPictureMarkup(image);
   const frame=['none','sticker','wood','paper','custom','art'].includes(image.frame)?image.frame==='art'&&!artwork?'custom':image.frame:'none';
   const imageMarkup='<img class="room-frame-photo" src="'+esc(image.src)+'" alt="" draggable="false">';
   const content=frame==='art'?'<span class="room-frame-opening">'+imageMarkup+'</span><img class="room-frame-overlay" data-room-frame-overlay src="'+esc(artwork.src)+'" alt="" draggable="false">':imageMarkup;
@@ -71,15 +74,16 @@ export function renderPictureFrame(image){
 }
 const options=(entries,value)=>Object.entries(entries).map(([key,label])=>'<option value="'+key+'"'+(key===value?' selected':'')+'>'+esc(label)+'</option>').join('');
 const range=(key,label,min,max,value,unit='%')=>'<label class="room-picture-range"><span>'+label+' <output data-room-picture-value="'+key+'">'+value+unit+'</output></span><input type="range" min="'+min+'" max="'+max+'" step="1" data-room-picture-field="'+key+'" value="'+value+'" aria-label="'+label+'"></label>';
-export function renderPictureEditor(image,frames,{items=[],creating=false}={}){
+export function renderPictureEditor(image,frames,{items=[],creating=false,catalogFrameArt,previewVisual={}}={}){
   const d=normalizePictureDesign(image?.frameDesign),art=normalizePictureArtwork(image?.frameArtwork),a=art?.aperture||DEFAULT_PICTURE_APERTURE;
-  const frame=image?.frame||'custom',photoLibrary=items.length?'<label>Ou escolha da sua biblioteca<select data-room-picture-library="photo"><option value="">Selecione uma imagem</option>'+items.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+'</option>').join('')+'</select></label>':'';
+  const catalog=catalogPictureFrame(catalogFrameArt||image?.catalogFrameArt),frame=image?.frame||(catalog?'catalog':'custom'),photoLibrary=items.length?'<label>Ou escolha da sua biblioteca<select data-room-picture-library="photo"><option value="">Selecione uma imagem</option>'+items.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+'</option>').join('')+'</select></label>':'';
   const frameItems=items.filter(item=>item.kind==='sticker'),artLibrary=frameItems.length?'<label>Ou escolha um adesivo da biblioteca<select data-room-picture-library="art"><option value="">Selecione uma arte</option>'+frameItems.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.name)+'</option>').join('')+'</select></label>':'';
   return '<div data-room-picture-editor class="room-picture-editor">'+
     '<div class="room-picture-head"><strong>'+ (creating?'Monte seu quadro':'Personalize a moldura')+'</strong><small>Os ajustes e imagens ficam neste aparelho.</small></div>'+
-    '<div class="room-picture-preview" data-room-picture-preview role="img" aria-label="Prévia da moldura">'+(image?'<div class="room-picture-preview-shape" style="--preview-ratio:'+pictureFrameRatio(image)+';--preview-width:'+Math.min(1,pictureFrameRatio(image))+'">'+renderPictureFrame(image)+'</div>':'<span class="room-picture-placeholder"><b>＋</b> Escolha uma foto para ver sua moldura aqui.</span>')+'</div>'+
+    '<div class="room-picture-preview '+esc(previewVisual.classes||'')+'" style="'+esc(previewVisual.style||'')+'" data-room-picture-preview role="img" aria-label="Prévia da moldura">'+(image?'<div class="room-picture-preview-shape" style="--preview-ratio:'+pictureFrameRatio(image)+';--preview-width:'+Math.min(1,pictureFrameRatio(image))+'">'+renderPictureFrame(image)+'</div>':(catalog?'<div class="room-picture-preview-shape" style="--preview-ratio:'+catalog.ratio+';--preview-width:'+Math.min(1,catalog.ratio)+'">'+catalogPictureMarkup(null,catalogFrameArt)+'</div>':'<span class="room-picture-placeholder"><b>＋</b> Escolha uma foto para ver sua moldura aqui.</span>'))+'</div>'+
     '<label>Foto ou desenho'+(image?' (trocar é opcional)':'')+'<input type="file" data-room-picture-file="photo" accept="image/png,image/jpeg,image/webp"></label>'+photoLibrary+
     '<label>Tipo de moldura<select data-room-picture-field="frame" data-room-object-field="frame">'+options(frames,frame)+'</select></label>'+
+    (catalog?'<div data-room-picture-mode="catalog"'+(frame==='catalog'?'':' hidden')+'><label>Encaixe da foto<select data-room-picture-field="catalogFit">'+options(PICTURE_FITS,image?.catalogFit||'cover')+'</select></label><small>A foto mantém as proporções e acompanha esta moldura.</small></div><button type="button" class="button button-ghost button-small" data-room-asset-action="forget-photo"'+(image?'':' hidden')+'>Retirar foto desta moldura</button>':'')+
     '<div data-room-picture-mode="custom"'+(frame==='custom'?'':' hidden')+'><div class="room-picture-settings"><label>Acabamento<select data-room-picture-field="finish">'+options(PICTURE_FINISHES,d.finish)+'</select></label><label>Cor da moldura<input type="color" data-room-picture-field="color" value="'+d.color+'"></label></div>'+
     range('thickness','Espessura',1,24,d.thickness)+range('radius','Arredondamento',0,48,d.radius)+'</div>'+
     '<div data-room-picture-mode="art"'+(frame==='art'?'':' hidden')+'><p>Envie a arte da moldura em PNG ou WebP com o centro transparente. Sua foto fica por baixo. Não precisa ter a mesma proporção da foto.</p>'+
@@ -92,5 +96,5 @@ export function renderPictureEditor(image,frames,{items=[],creating=false}={}){
 }
 export function readPictureFields(editor){
   const fields=Object.fromEntries([...editor.querySelectorAll('[data-room-picture-field]')].map(input=>[input.dataset.roomPictureField,input.value]));
-  return {frame:fields.frame,frameDesign:normalizePictureDesign(fields),aperture:normalizePictureAperture(fields),fit:Object.hasOwn(PICTURE_FITS,fields.fit)?fields.fit:'cover'};
+  return {frame:fields.frame,frameDesign:normalizePictureDesign(fields),aperture:normalizePictureAperture(fields),fit:Object.hasOwn(PICTURE_FITS,fields.fit)?fields.fit:'cover',catalogFit:Object.hasOwn(PICTURE_FITS,fields.catalogFit)?fields.catalogFit:'cover'};
 }

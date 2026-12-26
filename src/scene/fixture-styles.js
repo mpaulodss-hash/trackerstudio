@@ -6,7 +6,7 @@ export const FIXTURE_STYLES=Object.freeze({
   shelf:Object.freeze([{id:'classic',label:'Madeira clássica'},{id:'arch',label:'Arco de nogueira',asset:'room-fixture-shelf-arch.webp'},{id:'cottage',label:'Estante provençal',asset:'room-fixture-shelf-cottage.webp'}]),
   window:Object.freeze([{id:'classic',label:'Moldura de madeira'},{id:'arch',label:'Janela em arco',asset:'room-fixture-window-arch.webp'},{id:'bronze',label:'Janela bronze',asset:'room-fixture-window-bronze.webp'},{id:'panes',label:'Janela de 4 painéis'}]),
   wall:Object.freeze([{id:'classic',label:'Mural em madeira'},{id:'brass',label:'Moldura dourada',asset:'room-fixture-wall-brass.webp'},{id:'blush',label:'Moldura rosada',asset:'room-fixture-wall-blush.webp'},{id:'pearl',label:'Pérola rococó',asset:'room-fixture-wall-pearl.webp'},{id:'velvet',label:'Veludo lilás',asset:'room-fixture-wall-velvet.webp'},{id:'floral',label:'Rosinhas em relevo',asset:'room-fixture-wall-floral.webp'},{id:'custom',label:'Minha moldura'},{id:'personal',label:'Moldura autoral'}]),
-  clock:Object.freeze([{id:'classic',label:'Relógio analógico'},{id:'digital',label:'Relógio digital'},{id:'calendar',label:'Calendário de folhas'},{id:'digital-rose',label:'Digital Rosé',asset:'room-fixture-clock-rose.webp'},{id:'digital-heart',label:'Digital Coração',asset:'room-fixture-clock-heart.webp'},{id:'digital-bow',label:'Digital Laço de pérola',asset:'room-fixture-clock-bow.webp'}])
+  clock:Object.freeze([{id:'classic',label:'Relógio analógico'},{id:'digital',label:'Relógio digital'},{id:'calendar',label:'Calendário de folhas'},{id:'analog-floral',label:'Porcelana florida',asset:'room-fixture-clock-floral.webp'},{id:'analog-celestial',label:'Relógio celestial',asset:'room-fixture-clock-celestial.webp'},{id:'digital-flip',label:'Flip vintage de nogueira',asset:'room-fixture-clock-flip.webp'},{id:'digital-mint',label:'Digital Retrô Menta',asset:'room-fixture-clock-mint.webp'},{id:'digital-rose',label:'Digital Rosé',asset:'room-fixture-clock-rose.webp'},{id:'digital-heart',label:'Digital Coração',asset:'room-fixture-clock-heart.webp'},{id:'digital-bow',label:'Digital Laço de pérola',asset:'room-fixture-clock-bow.webp'}])
 });
 const labels=Object.freeze({shelf:'Estante',window:'Janela',wall:'Moldura do mural',clock:'Calendário'});
 export const MURAL_FRAME_MATERIALS=Object.freeze({wood:'Madeira acetinada',metal:'Metal escovado',velvet:'Veludo',ceramic:'Porcelana',lacquer:'Laca brilhante',paper:'Papel texturizado'});
@@ -213,12 +213,12 @@ export function attachFixtureStyles(app,{store,getState,view,render,showToast}){
 
 const pad=n=>String(n).padStart(2,'0');
 export function fixtureTime(now=new Date()){
-  return {time:pad(now.getHours())+':'+pad(now.getMinutes()),day:pad(now.getDate()),month:new Intl.DateTimeFormat('pt-BR',{month:'short'}).format(now).replace('.',''),date:new Intl.DateTimeFormat('pt-BR',{weekday:'short',day:'numeric',month:'short'}).format(now).replace(/\./g,'')};
+  return {time:pad(now.getHours())+':'+pad(now.getMinutes()),hours:pad(now.getHours()),minutes:pad(now.getMinutes()),day:pad(now.getDate()),month:new Intl.DateTimeFormat('pt-BR',{month:'short'}).format(now).replace('.',''),date:new Intl.DateTimeFormat('pt-BR',{weekday:'short',day:'numeric',month:'short'}).format(now).replace(/\./g,'')};
 }
 export function paintFixtureTime(stage,now=new Date()){
   const t=fixtureTime(now);
   for(const [name,value] of Object.entries(t)){
-    for(const node of stage.querySelectorAll?.('[data-room-digital-'+name+']')||[])if('textContent' in node)node.textContent=value;
+    for(const node of stage.querySelectorAll?.('[data-room-digital-'+name+']')||[])if(node&&'textContent' in node)node.textContent=value;
   }
 }
 export function renderClockVariant(object,now=new Date()){
@@ -226,9 +226,13 @@ export function renderClockVariant(object,now=new Date()){
   const style=color?' style="--fixture-case:'+color+'"':'';
   if(variant==='digital')return '<span class="fixture-clock-digital"'+style+' aria-hidden="true"><span class="fixture-digital-screen"><span class="fixture-digital-reading" data-room-digital-time>'+t.time+'</span><small data-room-digital-date>'+escapeHtml(t.date)+'</small></span></span>';
   if(variant==='calendar')return '<span class="fixture-calendar-sheet"'+style+' aria-hidden="true"><span class="fixture-calendar-rings"></span><span class="fixture-calendar-month" data-room-digital-month>'+escapeHtml(t.month)+'</span><span class="fixture-calendar-day" data-room-digital-day>'+t.day+'</span><small class="fixture-calendar-date" data-room-digital-date>'+escapeHtml(t.date)+'</small></span>';
-  if(['digital-rose','digital-heart','digital-bow'].includes(variant)){
+  if(['digital-rose','digital-heart','digital-bow','digital-mint'].includes(variant)){
     const art=tintFixtureArt(renderAlternateFixture('clock',object,'<span class="fixture-designer-fallback"><i></i></span>'),'clock',object);
     return art+'<span class="fixture-designer-reading" aria-hidden="true"><span class="fixture-designer-time" data-room-digital-time>'+t.time+'</span><small data-room-digital-date>'+escapeHtml(t.date)+'</small></span>';
+  }
+  if(variant==='digital-flip'){
+    const art=tintFixtureArt(renderAlternateFixture('clock',object,'<span class="fixture-designer-fallback"><i></i></span>'),'clock',object);
+    return art+'<span class="fixture-flip-reading" aria-hidden="true"><span class="fixture-flip-half" data-room-digital-hours>'+t.hours+'</span><span class="fixture-flip-half" data-room-digital-minutes>'+t.minutes+'</span></span><span class="fixture-flip-time-audit" data-room-digital-time aria-hidden="true">'+t.time+'</span><small class="fixture-flip-date" data-room-digital-date aria-hidden="true">'+escapeHtml(t.date)+'</small>';
   }
   return '';
 }

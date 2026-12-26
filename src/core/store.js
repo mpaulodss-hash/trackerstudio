@@ -1,16 +1,19 @@
 import { createTrackerDefinition, normalizeTrackerDefinition, normalizeTrackerEntries, normalizeTrackerEntry, isValidDateKey } from '../features/tracker-engine.js';
 
-import { normalizeJournalLayout, normalizePageSymbol, layoutImageChars, JOURNAL_IMAGE_BUDGET } from '../features/journal-editor.js';
+import { normalizeJournalLayout, normalizePageSymbol, layoutImageChars, JOURNAL_IMAGE_BUDGET, defaultAlbumLayout, cloneAlbumModel, albumReferenceIds } from '../features/journal-editor.js';
 
 import { coverImageChars } from '../ui/cover-layers.js';
 import { COVER_MATERIALS, normalizeCoverDesign } from '../ui/notebook-art.js';
+import {putAsset} from '../features/life-assets.js';
 import {LIFE_NORMALIZERS,normalizeLife,lifeImageChars} from './life-state.js';
 import {normalizeSceneCamera,normalizeStoredSceneCamera} from '../scene/scene-camera.js';
 import {safeDecorArt,safePlantArt,DEFAULT_LAYERED_DECOR} from '../scene/rose-layered-art.js';
 import {normalizeRoomKit} from '../scene/room-kits.js';
 import {normalizeFixtureStyle} from '../scene/fixture-styles.js';
+import {normalizeDecorColor} from '../scene/decor-appearance.js';
 import {normalizeRoomImages,roomImageChars,roomObjectScaleBounds,ROOM_OBJECT_LIMIT,normalizeRoomPlacement} from '../scene/custom-room-assets.js';
 import {normalizeNotebookKit,createJournalKitDefaults} from '../ui/notebook-kit-presets.js';
+import {normalizeBookKind,normalizePageMeta,normalizePageDate,pageBatchCount,pageBatchSpecs,BOOK_KINDS} from '../features/notebook-pages.js';
 import {normalizeBookPlacement,normalizeNotebookPlacements,patchNotebookSceneObject} from '../scene/book-placement.js';
 
 export const LEGACY_STORAGE_KEY = 'tracker-studio:prototype:v1';
@@ -85,9 +88,10 @@ export function createDefaultState(now = new Date()) {
 function cleanNotebook(book) {
   if (!book || typeof book !== 'object') return null;
   const id = String(book.id || makeId('book')).slice(0, 80);
-  const pages = Array.isArray(book.pages) ? book.pages.filter(Boolean).slice(0, 500).map(page => ({
+  const pages = Array.isArray(book.pages) ? book.pages.filter(page=>page&&typeof page==='object').map(page => ({
     id: String(page.id || makeId('page')).slice(0, 80),
     title: String(page.title || 'Página sem título').slice(0, 90),
+    ...normalizePageMeta(page),
     ...(page.symbol ? { symbol: normalizePageSymbol(page.symbol) } : {}),
     type: ['tracker', 'diary', 'finance', 'reading', 'goals', 'gallery', 'notes'].includes(page.type) ? page.type : 'notes',
     subtitle: String(page.subtitle || '').slice(0, 150),
@@ -97,10 +101,10 @@ function cleanNotebook(book) {
       journal: normalizeJournalLayout(page.journal),
       tracker: normalizeTrackerDefinition(page.tracker || {}, new Date()),
       trackerEntries: normalizeTrackerEntries(page.trackerEntries || page.entries?.days || {}, normalizeTrackerDefinition(page.tracker || {}, new Date()))
-    } : {})
+    } : page.type==='gallery'?{journal:normalizeJournalLayout(page.journal,'album')}: {})
   })) : [];
   return {
-    id, archived:book.archived===true, title: String(book.title || 'Novo caderno').slice(0, 60), subtitle: String(book.subtitle || '').slice(0, 100),
+    id, kind:normalizeBookKind(book), archived:book.archived===true, title: String(book.title || 'Novo caderno').slice(0, 60), subtitle: String(book.subtitle || '').slice(0, 100),
     emoji: String(book.emoji || '▤').slice(0, 4), category: String(book.category || 'Pessoal').slice(0, 40),
     cover: /^#[0-9a-f]{6}$/i.test(book.cover || '') ? book.cover : '#c9b6a7',
     coverStyle: Object.hasOwn(COVER_MATERIALS,book.coverStyle) ? book.coverStyle : 'plain',
@@ -113,9 +117,17 @@ function cleanNotebook(book) {
 export function clonePageModel(page,{title=page.title}={}) {
   const copy={id:makeId('page'),title:String(title||'Nova folha').slice(0,90),subtitle:page.subtitle||'',type:page.type,symbol:page.symbol||'',updatedAt:new Date().toISOString(),entries:{}};
   if(page.type==='tracker'){copy.tracker=normalizeTrackerDefinition(page.tracker||{});copy.journal=normalizeJournalLayout(page.journal);copy.trackerEntries={};}
+  if(page.type==='gallery')copy.journal=cloneAlbumModel(page.journal);
+  if(page.topic)copy.topic=page.topic;
   return copy;
 }
 
+function newPageRecord(input,kit) {
+  const symbol=normalizePageSymbol(input.symbol),type=['tracker','diary','finance','reading','goals','gallery','notes'].includes(input.type)?input.type:'notes';
+  return {id:input.id||makeId('page'),title:String(input.title||'Nova página').trim().slice(0,90)||'Nova página',type,
+    ...(symbol?{symbol}:{}),...normalizePageMeta(input),subtitle:String(input.subtitle||'').slice(0,150),updatedAt:new Date().toISOString(),entries:{},
+    ...(type==='tracker'?{tracker:createTrackerDefinition(),trackerEntries:{},journal:createJournalKitDefaults(kit)}:type==='gallery'?{journal:defaultAlbumLayout(kit)}:{})};
+}
 export function normalizeState(raw, now = new Date()) {
   const fallback = createDefaultState(now);
   if (!raw || typeof raw !== 'object') return fallback;
@@ -131,7 +143,7 @@ export function normalizeState(raw, now = new Date()) {
       id: key, type: base.type, ...(base.notebookId ? { notebookId: base.notebookId } : {}),
       x: clamp(input.x, 0, 100, base.x), y: migrateUntouched?base.y:clamp(input.y, 0, 100, base.y),
       scale: clamp(input.scale, 0.65, 1.5, 1), rotation: clamp(input.rotation, -360, 360, base.rotation),
-      visible: input.visible !== false, ...(base.notebookId&&normalizeBookPlacement(input.placement,input)?{placement:normalizeBookPlacement(input.placement,input)}:{}), ...(key==='plant'?{art:safePlantArt(input.art)}:{}),...normalizeFixtureStyle(key,input)
+      visible: input.visible !== false, ...(base.notebookId&&normalizeBookPlacement(input.placement,input)?{placement:normalizeBookPlacement(input.placement,input)}:{}), ...(key==='plant'?{art:safePlantArt(input.art),...(normalizeDecorColor(input.color)?{color:normalizeDecorColor(input.color)}:{})}:{}),...normalizeFixtureStyle(key,input)
     };
   }
   // User-created notebook objects are stored separately from the fixed room hotspots.
@@ -162,7 +174,7 @@ export function normalizeState(raw, now = new Date()) {
       objects: allowedObjects,
       customObjects: normalizeRoomImages([...incomingCustom,...initialDecor].slice(0, ROOM_OBJECT_LIMIT).map(item => normalizeRoomPlacement({
         id: String(item.id || makeId('object')).slice(0, 80), type: 'custom',
-        label: String(item.label || 'Objeto').slice(0, 40), emoji: String(item.emoji || '✿').slice(0, 8), ...(safeDecorArt(item.art)?{art:safeDecorArt(item.art)}:{}),...(item.scope==='layered'?{scope:'layered'}:{}),...(item.image?{image:item.image}:{}),...(item.anchor?{anchor:item.anchor}:{}),
+        label: String(item.label || 'Objeto').slice(0, 40), emoji: String(item.emoji || '✿').slice(0, 8), ...(safeDecorArt(item.art)?{art:safeDecorArt(item.art)}:{}),...(safeDecorArt(item.art)&&normalizeDecorColor(item.color)?{color:normalizeDecorColor(item.color)}:{}),...(item.scope==='layered'?{scope:'layered'}:{}),...(item.image?{image:item.image}:{}),...(item.anchor?{anchor:item.anchor}:{}),
         x: clamp(item.x, 0, 100, 50), y: clamp(item.y, 0, 100, 50),
         scale: clamp(item.scale, roomObjectScaleBounds(item).min, roomObjectScaleBounds(item).max, 1), rotation: clamp(item.rotation, -360, 360, 0),
         visible: item.visible !== false
@@ -213,8 +225,11 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     const other=roomImageChars(state.scene)+lifeImageChars(state.life)+state.notebooks.reduce((n,b)=>n+(b.id===excludedId?0:coverImageChars(b.coverDesign))+b.pages.reduce((sum,p)=>sum+layoutImageChars(p.journal),0),0);
     if(coverImageChars(normalized)+other>JOURNAL_IMAGE_BUDGET)throw new Error('Limite de imagens locais atingido. Remova uma imagem ou exporte o backup.');
   };
+  const allAlbumReferences=notebooks=>(Array.isArray(notebooks)?notebooks:[]).flatMap(b=>(Array.isArray(b?.pages)?b.pages:[]).filter(p=>p?.type==='gallery').flatMap(p=>albumReferenceIds(p.journal)));
   const allNotebookImages=(notebooks=state.notebooks)=>notebooks.reduce((n,b)=>n+coverImageChars(b.coverDesign)+b.pages.reduce((sum,p)=>sum+layoutImageChars(p.journal),0),0);
   const checkImageBudget=(notebooks,life,scene=state.scene)=>{
+    const assetIds=new Set((life?.assets?.items||[]).map(item=>item.id));
+    for(const b of notebooks)for(const p of b.pages)if(p.type==='gallery'&&albumReferenceIds(p.journal).some(id=>!assetIds.has(id)))throw new Error('Uma foto está vinculada a um álbum e precisa permanecer na biblioteca. Retire a foto das molduras antes de excluir o arquivo.');
     if(roomImageChars(scene)+allNotebookImages(notebooks)+lifeImageChars(life)>JOURNAL_IMAGE_BUDGET)throw new Error('Limite de imagens locais atingido. Remova uma imagem ou exporte um backup.');
   };
   return {
@@ -229,7 +244,6 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     createImportedTracker(notebookId,{title,layout,tracker}={}) {
       const book=state.notebooks.find(b=>b.id===notebookId);
       if(!book)throw new Error('Caderno não encontrado.');
-      if(book.pages.length>=500)throw new Error('Este caderno atingiu o limite de páginas.');
       const journal=normalizeJournalLayout(layout);
       if(layoutImageChars(journal)!==layoutImageChars(layout))throw new Error('Não foi possível guardar a foto de referência.');
       const page={id:makeId('page'),title:String(title||'Tracker importado').slice(0,90),subtitle:'Importado de uma foto · registre seus dias manualmente',type:'tracker',updatedAt:new Date().toISOString(),entries:{},tracker:normalizeTrackerDefinition(tracker||createTrackerDefinition()),trackerEntries:{},journal};
@@ -239,7 +253,11 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     addNotebook(input,placement=null) {
       checkCoverImages(input.coverDesign);
       if(state.notebooks.length>=100)throw new Error('Limite de cadernos atingido.');
-      const book=cleanNotebook({...input,id:input.id||makeId('book'),pages:input.pages||[],createdAt:new Date().toISOString()});
+      const kind=normalizeBookKind(input),kit=normalizeNotebookKit(input.styleKit,null)||(state.scene.theme==='classic'?'illustrated':state.scene.kit);
+      const count=input.initialCount==null?0:pageBatchCount(input.initialCount,{allowZero:true});
+      const initialTitle=kind==='diary'?'Meu dia':kind==='album'?'Minhas memórias':'Minha folha';
+      const pages=Array.isArray(input.pages)?input.pages:pageBatchSpecs({type:BOOK_KINDS[kind].pageType,title:initialTitle,referenceDate:input.initialReferenceDate||''},count).map(spec=>newPageRecord(spec,kit));
+      const book=cleanNotebook({...input,kind,id:input.id||makeId('book'),pages,createdAt:new Date().toISOString()});
       const notebooks=[...state.notebooks,book];checkImageBudget(notebooks,state.life);
       const scene=placement?{...state.scene,objects:{...state.scene.objects,['object-'+book.id]:{...placement,id:'object-'+book.id,type:'notebook',notebookId:book.id}}}:state.scene;
       commit({...state,notebooks,scene},true);return book;
@@ -260,7 +278,6 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     duplicatePageModel(notebookId,pageId) {
       const book=state.notebooks.find(b=>b.id===notebookId),source=book?.pages.find(p=>p.id===pageId);
       if(!source)throw new Error('Página não encontrada.');
-      if(book.pages.length>=500)throw new Error('Limite de páginas atingido.');
       const page=clonePageModel(source,{title:(source.title+' · cópia').slice(0,90)});const notebooks=state.notebooks.map(b=>b.id!==notebookId?b:{...b,pages:b.pages.flatMap(p=>p.id===pageId?[p,page]:[p])});
       checkImageBudget(notebooks,state.life);commit({...state,notebooks},true);return page;
     },
@@ -292,21 +309,39 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     deleteNotebook(id) {
       commit({ ...state, notebooks: state.notebooks.filter(book => book.id !== id), scene: { ...state.scene, objects: Object.fromEntries(Object.entries(state.scene.objects).filter(([, object]) => object.notebookId !== id)) } },true);
     },
-    addPage(notebookId, input) {
-      const current=state.notebooks.find(b=>b.id===notebookId);if(!current)throw new Error('Caderno não encontrado.');if(current.pages.length>=500)throw new Error('Limite de páginas atingido.');
-      const page = { id: input.id || makeId('page'), title: String(input.title || 'Nova página'), type: input.type || 'notes', ...(normalizePageSymbol(input.symbol) ? {symbol:normalizePageSymbol(input.symbol)} : {}), subtitle: input.subtitle || '', updatedAt: new Date().toISOString(), entries: {}, ...(input.type === 'tracker' ? { tracker: createTrackerDefinition(), trackerEntries: {}, journal: createJournalKitDefaults(normalizeNotebookKit(input.styleKit,null)||current.styleKit||(state.scene.theme==='classic'?'illustrated':state.scene.kit)) } : {}) };
-      const notebooks = state.notebooks.map(book => book.id === notebookId ? { ...book, pages: [...book.pages, page] } : book);
-      commit({ ...state, notebooks },true);
-      return page;
+    addPage(notebookId,input){return this.addPages(notebookId,input,1)[0];},
+    addPages(notebookId,input={},count=1){
+      const current=state.notebooks.find(b=>b.id===notebookId);if(!current)throw new Error('Caderno não encontrado.');
+      const kit=normalizeNotebookKit(input.styleKit,null)||current.styleKit||(state.scene.theme==='classic'?'illustrated':state.scene.kit);
+      const specs=pageBatchSpecs({...input,type:input.type||BOOK_KINDS[normalizeBookKind(current)].pageType},pageBatchCount(count),{start:current.pages.length});
+      const pages=specs.map(spec=>newPageRecord(spec,kit));
+      const notebooks=state.notebooks.map(book=>book.id===notebookId?{...book,pages:[...book.pages,...pages]}:book);
+      checkImageBudget(notebooks,state.life);commit({...state,notebooks},true);return pages;
+    },
+    updatePageMetadata(notebookId,pageId,patch={}){
+      const existing=state.notebooks.find(book=>book.id===notebookId)?.pages.find(page=>page.id===pageId);
+      if(!existing)throw Error('Página não encontrada.');
+      for(const field of ['writtenDate','referenceDate'])if(patch[field]&&!normalizePageDate(patch[field]))throw Error('Data inválida. Escolha uma data entre 1900 e 2100.');
+      const candidate={...existing,...normalizePageMeta({...existing,...patch})};
+      for(const field of ['topic','writtenDate','referenceDate'])if(Object.hasOwn(patch,field)&&!normalizePageMeta({[field]:patch[field]})[field])delete candidate[field];
+      if(Object.hasOwn(patch,'title'))candidate.title=String(patch.title||'Minha página').trim().slice(0,90)||'Minha página';
+      candidate.updatedAt=new Date().toISOString();
+      return commit({...state,notebooks:state.notebooks.map(book=>book.id===notebookId?{...book,pages:book.pages.map(page=>page.id===pageId?candidate:page)}:book)},true);
+    },
+    setPageBody(notebookId,pageId,body){
+      const existing=state.notebooks.find(book=>book.id===notebookId)?.pages.find(page=>page.id===pageId);
+      if(!existing||!['diary','notes','gallery'].includes(existing.type))throw Error('Página não encontrada.');
+      return commit({...state,notebooks:state.notebooks.map(book=>book.id===notebookId?{...book,pages:book.pages.map(page=>page.id===pageId?{...page,entries:{...page.entries,body:String(body??'')},updatedAt:new Date().toISOString()}:page)}:book)},true);
     },
     updateTrackerLayout(notebookId, pageId, layout, patch = {}) {
       const existing = state.notebooks.find(book => book.id === notebookId)?.pages.find(page => page.id === pageId);
-      if (!existing || existing.type !== 'tracker') throw new Error('Página não encontrada.');
+      if (!existing || !['tracker','gallery'].includes(existing.type)) throw new Error('Página não encontrada.');
       const rawImages = layoutImageChars(layout);
-      const otherImages = roomImageChars(state.scene)+lifeImageChars(state.life)+state.notebooks.reduce((n,book) => n + coverImageChars(book.coverDesign) + book.pages.reduce((sum,page) => sum + (book.id === notebookId && page.id === pageId ? 0 : layoutImageChars(page.journal)),0),0);
+      const life=existing.type==='gallery'&&patch.albumAsset?{...state.life,assets:putAsset(state.life.assets,patch.albumAsset)}:state.life;
+      const otherImages = roomImageChars(state.scene)+lifeImageChars(life)+state.notebooks.reduce((n,book) => n + coverImageChars(book.coverDesign) + book.pages.reduce((sum,page) => sum + (book.id === notebookId && page.id === pageId ? 0 : layoutImageChars(page.journal)),0),0);
       if (rawImages + otherImages > JOURNAL_IMAGE_BUDGET) throw new Error('Limite de imagens locais atingido. Remova uma imagem antes de importar outra.');
-      const journal = normalizeJournalLayout(layout);
-      if (layoutImageChars(journal) !== rawImages) throw new Error('Uma imagem não pôde ser salva. Escolha outro arquivo.');
+      const journal = normalizeJournalLayout(layout,existing.type==='gallery'?'album':'tracker');
+      if (layoutImageChars(journal) !== rawImages||JSON.stringify(albumReferenceIds(journal))!==JSON.stringify(albumReferenceIds(layout))) throw new Error('Uma imagem não pôde ser salva. Escolha outro arquivo.');
       const notebooks = state.notebooks.map(book => book.id !== notebookId ? book : {
         ...book, pages: book.pages.map(page => page.id === pageId ? {
           ...page, journal,
@@ -315,7 +350,7 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
           updatedAt: new Date().toISOString()
         } : page)
       });
-      return commit({ ...state, notebooks }, true);
+      checkImageBudget(notebooks,life);return commit({ ...state, notebooks,life }, true);
     },
     updateTrackerDefinition(notebookId, pageId, definition) {
       const notebooks = state.notebooks.map(book => book.id !== notebookId ? book : {
@@ -374,7 +409,7 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     importJSON(text) {
       const parsed = JSON.parse(text);
       if (!parsed || !Array.isArray(parsed.notebooks) || !parsed.scene || typeof parsed.scene!=='object' || Array.isArray(parsed.scene)) throw new Error('Arquivo de backup inválido.');
-      const normalized=normalizeState(parsed);if(Array.isArray(parsed.scene.customObjects)&&parsed.scene.customObjects.length>ROOM_OBJECT_LIMIT)throw Error('O backup contém mais objetos do que o limite.');if(roomImageChars(parsed.scene)!==roomImageChars(normalized.scene)||lifeImageChars(parsed.life)!==lifeImageChars(normalized.life)||allNotebookImages(parsed.notebooks.filter(b=>b&&typeof b==='object').map(b=>({...b,pages:Array.isArray(b.pages)?b.pages.filter(p=>p&&typeof p==='object'):[]})))!==allNotebookImages(normalized.notebooks))throw Error('O backup contém imagens inválidas ou acima do limite. Nenhuma alteração foi salva.');checkImageBudget(normalized.notebooks,normalized.life,normalized.scene);return commit(normalized,true);
+      const normalized=normalizeState(parsed);if(Array.isArray(parsed.scene.customObjects)&&parsed.scene.customObjects.length>ROOM_OBJECT_LIMIT)throw Error('O backup contém mais objetos do que o limite.');if(JSON.stringify(allAlbumReferences(parsed.notebooks))!==JSON.stringify(allAlbumReferences(normalized.notebooks))||roomImageChars(parsed.scene)!==roomImageChars(normalized.scene)||lifeImageChars(parsed.life)!==lifeImageChars(normalized.life)||allNotebookImages(parsed.notebooks.filter(b=>b&&typeof b==='object').map(b=>({...b,pages:Array.isArray(b.pages)?b.pages.filter(p=>p&&typeof p==='object'):[]})))!==allNotebookImages(normalized.notebooks))throw Error('O backup contém imagens inválidas ou acima do limite. Nenhuma alteração foi salva.');checkImageBudget(normalized.notebooks,normalized.life,normalized.scene);return commit(normalized,true);
     },
     reset() { return commit(createDefaultState()); }
   };

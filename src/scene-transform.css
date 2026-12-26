@@ -1,0 +1,32 @@
+/* The box lives in screen space, outside the tilted world; handles remain
+ * easy to grab at any camera zoom. It never obscures the piece with a menu. */
+.scene-transform-bounds{
+  position:absolute;pointer-events:none;z-index:19;box-sizing:border-box;
+  outline:1.5px solid #f9eee2;outline-offset:3px;border:1px solid #a87986;
+  filter:drop-shadow(0 0 1px #5b354c80);border-radius:4px;
+  transform-origin:center;touch-action:none
+}
+.scene-transform-bounds .scene-transform-handle{
+  position:absolute;pointer-events:auto;touch-action:none;display:grid;place-items:center;
+  width:38px;height:38px;border:1.5px solid #a77b89;border-radius:50%;background:#fff8f1;
+  box-shadow:0 3px 8px #56344740;color:#8d526a;cursor:grab;font:700 17px system-ui,sans-serif;
+  padding:0;user-select:none;-webkit-user-select:none
+}
+.scene-transform-bounds .scene-transform-handle:hover,.scene-transform-bounds .scene-transform-handle:focus-visible{
+  outline:2px solid #f8e0da;outline-offset:2px;background:#f6dedd;color:#72455b
+}
+.scene-transform-bounds .scene-transform-handle:active,.scene-transform-bounds.is-transforming .scene-transform-handle{cursor:grabbing}
+.scene-transform-bounds .scene-transform-rotate{left:50%;top:-35px;transform:translate(-50%,-50%)}
+.scene-transform-bounds .scene-transform-resize{right:0;bottom:0;transform:translate(50%,50%);cursor:nwse-resize;font-size:20px;border-radius:10px}
+.scene-transform-stem{position:absolute;left:50%;top:-28px;height:28px;border-left:1.5px solid #f4dad8;filter:drop-shadow(1px 0 #a87986);pointer-events:none}
+.scene-transform-bounds.is-transforming{outline:2px solid #f9e5d9;border-color:#91627a}
+@media(pointer:coarse),(max-width:760px){
+ .scene-transform-bounds .scene-transform-handle{width:46px;height:46px}
+ .scene-transform-bounds .scene-transform-rotate{top:-42px}
+ .scene-transform-stem{top:-36px;height:36px}
+}
+/* Old outlines can stay for shelf-bound notebooks, where direct rotation would
+ * break the row placement. For transformable items the oriented box is enough. */
+.scene-stage:has(.scene-transform-bounds) .scene-object.is-selected{outline-color:transparent!important;outline-offset:0}
+.scene-stage:has(.scene-transform-bounds) .scene-object.is-selected:focus-visible{outline-color:transparent!important;}
+.room-focus-mode .scene-transform-bounds{display:none!important}

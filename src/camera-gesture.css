@@ -1,0 +1,9 @@
+/* Drag the scene itself or use this precise, accessible angle grip. */
+.scene-camera-drag-grip{display:flex;align-items:center;gap:6px;justify-content:center;border:1px solid #d3b8a6;background:linear-gradient(120deg,#f6ebde,#fffaf3);color:#594535;border-radius:10px;padding:6px 10px;min-height:44px;cursor:ew-resize;touch-action:none;user-select:none;white-space:nowrap;font-size:12px;box-shadow:inset 0 1px #fff8}
+.room-camera-dock .scene-camera-drag-grip small{display:inline!important;font-size:11px;font-weight:650}
+.scene-camera-drag-grip span{font-size:19px;line-height:1}
+.scene-camera-drag-grip:focus-visible{outline:2px solid #956f63;outline-offset:2px}
+.scene-camera-drag-grip.is-orbit-dragging{background:#e8cab7;cursor:grabbing}
+.scene-world.is-camera-dragging{cursor:grabbing!important}
+.scene-stage[data-view-overview=true] .scene-world{cursor:grab}
+@media(max-width:760px){.scene-camera-drag-grip{min-height:44px;padding:5px 8px}.room-camera-dock.camera-expanded .scene-camera-navigation{max-height:54dvh;overflow:auto;overscroll-behavior:contain}}

@@ -43,3 +43,16 @@ test('rotated camera drags, object placement, and local file drop use the painte
  assert.ok(Math.abs(drop.x-60)<1e-8);assert.ok(Math.abs(drop.y-50)<1e-8);
  const camera=cameraFromDrag({x:50,y:50,zoom:1.5,tilt:deg},dx,dy,rect);assert.ok(Math.abs(camera.x-40)<1e-8);assert.equal(camera.tilt,deg);
 });
+
+test('drag on the scenery turns and pans, angle-grip adjusts without moving the scene',async()=>{
+ const {cameraFromGesture}=await import('../src/scene/scene-camera.js');
+ const camera={x:50,y:50,zoom:1.5},rect={width:1800,height:900,angle:0};
+ const moved=cameraFromGesture(camera,90,20,rect,true,1.5);
+ assert.equal(moved.tilt,-3);assert.ok(moved.x<camera.x);assert.ok(moved.y<camera.y);
+ const grip=cameraFromGesture(camera,200,0,rect,true,1.5,'angle');
+ assert.equal(grip.tilt,6);assert.equal(grip.x,camera.x);assert.equal(grip.y,camera.y);
+ const overview={x:50,y:50,zoom:1,overview:true};
+ assert.deepEqual(cameraFromGesture(overview,0,0,rect,true,1.5),overview);
+ assert.equal(cameraFromGesture(overview,-40,0,rect,true,1.5).overview,undefined);
+ assert.match(renderCameraControls(camera),/role="slider"[^>]*aria-label="Arraste para girar a câmera"/);
+});

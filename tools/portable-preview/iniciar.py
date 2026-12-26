@@ -11,7 +11,7 @@ import webbrowser
 HERE = Path(__file__).resolve().parent
 DIST = (HERE / "dist").resolve()
 HOST = "127.0.0.1"
-PORT = 43861
+PORT = 43862 if "--novo-espaco" in sys.argv else 43861
 URL = f"http://{HOST}:{PORT}/"
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json",
@@ -66,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
 try:
     server = ThreadingHTTPServer((HOST, PORT), Handler)
 except OSError as e:
-    print("Nao consegui abrir a previa. Feche uma previa anterior, se houver. A porta fixa e 43861.")
+    print(f"Nao consegui abrir a previa. Feche apenas a previa deste espaco. Porta {PORT}.")
     print(e)
     sys.exit(1)
 print(f"Tracker Studio - previa local: {URL}\nMantenha esta janela aberta. Pressione Ctrl+C para encerrar.", flush=True)
