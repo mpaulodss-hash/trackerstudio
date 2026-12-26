@@ -16,7 +16,10 @@ async function captureReview(page,name){
  if(!visualReview)return;
  const folder=path.join(cwd,'test-results','visual-review');
  await fs.mkdir(folder,{recursive:true});
- await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0);});
+ await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0);await Promise.all([...document.querySelectorAll('.scene-world .room-pictorial-image')].map(img=>img.decode().catch(()=>{})));});
+ await page.waitForTimeout(650);
+ const rasterLayout=await page.evaluate(()=>[...document.querySelectorAll('.scene-world .room-pictorial-image')].map(img=>({id:img.closest('[data-room-raster]')?.dataset.roomRaster,ready:img.closest('[data-room-raster]')?.dataset.rasterReady,opacity:getComputedStyle(img).opacity,w:img.getBoundingClientRect().width,h:img.getBoundingClientRect().height})));
+ for(const bitmap of rasterLayout)assert.ok(bitmap.ready==='true'&&bitmap.opacity==='1'&&bitmap.w>0&&bitmap.h>0,JSON.stringify(bitmap));
  await page.screenshot({path:path.join(folder,name+'.png'),animations:'disabled',fullPage:false});
 }
 

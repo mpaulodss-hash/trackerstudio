@@ -70,3 +70,7 @@
 .scene-stage[data-room-phase="dawn"] .layered-room-shell:has(.room-pictorial-art[data-raster-ready="true"]){filter:var(--tone-filter) brightness(.94)}
 .notebook-kit-picker{padding:12px 14px;background:#f7ede5;border:1px solid #e6d3c4;border-radius:12px}
 .notebook-kit-picker button{align-self:flex-start}
+
+/* A ready raster occupies the entire layer regardless of intrinsic inline sizing. */
+.scene-theme-layered .layered-room-shell>.room-pictorial-art,.scene-theme-layered .layered-fixture .prop-art>.room-pictorial-art{position:absolute;inset:0;width:100%;height:100%}
+.room-pictorial-art[data-raster-ready="true"]>.room-pictorial-fallback{position:absolute;inset:0}

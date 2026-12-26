@@ -20,7 +20,7 @@ export function rasterFor(kit,id,manifest=ROOM_RASTER_MANIFEST){
 export function renderRoomRaster(kit,id,fallback,manifest=ROOM_RASTER_MANIFEST){
   const src=rasterFor(kit,id,manifest);
   if(!src)return fallback;
-  return '<span class="room-pictorial-art" data-room-raster="'+id+'" aria-hidden="true"><span class="room-pictorial-fallback">'+fallback+'</span><img class="room-pictorial-image" src="'+src+'" alt="" draggable="false" decoding="async"></span>';
+  return '<span class="room-pictorial-art" data-room-raster="'+id+'" aria-hidden="true"><span class="room-pictorial-fallback">'+fallback+'</span><img class="room-pictorial-image" src="'+src+'" alt="" draggable="false" decoding="sync"></span>';
 }
 // The loaded artwork replaces only visual pixels. Fallback remains usable if decoding fails.
 export function attachRoomRaster(app){
@@ -28,7 +28,13 @@ export function attachRoomRaster(app){
   const mark=img=>{
     if(!img?.matches?.('.room-pictorial-image'))return;
     const wrapper=img.closest('[data-room-raster]');
-    if(wrapper)wrapper.dataset.rasterReady=String(img.complete&&img.naturalWidth>0);
+    if(!wrapper)return;
+    if(!img.complete||!img.naturalWidth){wrapper.dataset.rasterReady='false';return;}
+    // Keep fallback until the decoded pixels are available for rendering, including cached images.
+    if(wrapper.dataset.rasterReady==='true'||wrapper.dataset.rasterDecoding==='true')return;
+    wrapper.dataset.rasterDecoding='true';
+    const ready=()=>{if(!wrapper.isConnected)return;wrapper.dataset.rasterReady='true';delete wrapper.dataset.rasterDecoding;};
+    if(typeof img.decode==='function')img.decode().then(ready,()=>{delete wrapper.dataset.rasterDecoding;wrapper.dataset.rasterReady='false';});else ready();
   };
   const scan=()=>{for(const img of app.querySelectorAll?.('.room-pictorial-image')||[])mark(img);};
   const handler=e=>mark(e.target);
