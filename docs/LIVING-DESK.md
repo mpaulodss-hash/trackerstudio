@@ -81,3 +81,10 @@ O CI pode guardar capturas da mesa original e da Mesa Viva, estante, finanças, 
 A sala em camadas mantém seus objetos editáveis e recebe veios de madeira determinísticos, textura sutil, sombras de contato, fundo da estante com volume e iluminação suave. A luz externa diminui no anoitecer e uma tonalidade quente discreta substitui os raios de sol noturnos. A fase segue a janela (hora da cidade escolhida ou do aparelho); o relógio de parede mostra a hora do próprio aparelho e atualiza os ponteiros sem remontar a cena. A opção Papelaria Rosé original continua inalterada. A animação respeita a preferência de reduzir movimento.
 
 O botão Ver folha inteira passa a adaptar a folha à altura realmente livre da janela, mantendo a geometria e registros intactos. A edição e o modo de marcar dias conservam seus tamanhos maiores. As capturas visuais de CI usam horários diurno e noturno fixos e dados fictícios para avaliar a estética.
+
+
+### Prévia local baixável e verificação meteorológica real
+
+`npm run prepare:web-preview` compila e cria a pasta `web-preview` com os arquivos de produção, instruções e lançadores locais para Windows (Node ou Python já existente). Nenhum pacote é instalado automaticamente. O servidor usa somente `127.0.0.1:43861` e os arquivos do build com hashes verificados; nunca serve o código-fonte ou dados externos à pasta, nem aceita gravações. A prévia é separada do Codespaces e do APK antigo; preserve seus dados exportando um backup e continuando no mesmo endereço/perfil. O CI guarda um artefato `tracker-studio-web-preview` pronto para extração. Não é instalador nem APK.
+
+Em 26/12/2026 foi feita uma consulta pública pontual à API Open-Meteo para Brasília (cidade de teste, sem GPS ou dados do usuário). A normalização real retornou 72 horas, três dias, horários solares e leitura atual válida. A CI continua usando fixtures para garantir que os testes não dependam da rede. A integração de navegador com respostas sintéticas já foi validada; o teste pontual confirma o endpoint e formato dos dados, não a disponibilidade futura ou o acesso em um dispositivo Android.

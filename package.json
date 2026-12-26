@@ -14,7 +14,8 @@
     "preview:static": "node tools/static-preview.mjs",
     "test:browser": "node --test tests/living-browser.test.mjs",
     "check:android": "npm run build && node tools/prepare-android.mjs --check",
-    "prepare:android": "npm run build && node tools/prepare-android.mjs"
+    "prepare:android": "npm run build && node tools/prepare-android.mjs",
+    "prepare:web-preview": "npm run build && node tools/package-web-preview.mjs"
   },
   "devDependencies": {
     "vite": "8.4.6",

@@ -1,0 +1,38 @@
+TRACKER STUDIO | MESA VIVA
+Previa experimental para testar no Windows
+Build: {{COMMIT}}
+
+COMO ABRIR
+1. Extraia o ZIP inteiro para uma pasta.
+2. Clique duas vezes em ABRIR-TRACKER.bat.
+   Se Node.js ou Python 3.8+ estiver instalado, o servidor local abre o navegador.
+   Se não houver nenhum, não será instalado nada automaticamente. Use o Codespaces
+   ou peça ajuda para preparar o ambiente.
+3. Se o navegador não abrir sozinho, acesse http://127.0.0.1:43861/
+4. Mantenha a janela do terminal aberta enquanto usa a prévia. Ctrl+C encerra.
+   Não é necessário executar como administrador.
+5. Na mesa, clique em "Experimentar cenário" para abrir a Mesa Viva em camadas.
+
+SEUS DADOS
+A prévia usa uma origem local separada, http://127.0.0.1:43861.
+Não sincroniza automaticamente com Codespaces, APK antigo nem outras versões.
+Use sempre o mesmo endereço e perfil do navegador. Não troque de porta ou de
+navegador se quiser continuar com os dados já registrados.
+Para trazer seus dados, exporte o backup na versão anterior e importe aqui.
+Backups antigos compatíveis são importados como caderno novo após revisão.
+Um backup desta Mesa Viva pode substituir os dados da mesma versão após
+confirmação. Exporte um backup antes de restaurar outro ou trocar de versão.
+
+O servidor abre apenas no computador local, não publica na internet e serve
+somente os 12 arquivos compilados do aplicativo com verificação de integridade.
+Não há instalação automática, criação de conta ou execução de pagamentos.
+A previsão do tempo só consulta a cidade que você escolher; as demais funções
+são locais. Não há avisos nativos quando o app está fechado; a agenda .ics é
+opcional e depende do aplicativo de calendário escolhido.
+
+Este pacote não é um APK, nem um instalador desktop. É uma prévia web local.
+A interface foi validada no Chrome desktop e em viewport móvel por CI; o
+lançador foi testado em ambiente Linux com Node e Python, não ainda no Windows.
+Código: https://github.com/mpaulodss-hash/trackerstudio/tree/feature/living-desk
+Testes: https://github.com/mpaulodss-hash/trackerstudio/actions
+Versão anterior preservada: snapshot/rose-atelier-v1.
