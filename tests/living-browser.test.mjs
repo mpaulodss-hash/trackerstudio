@@ -50,12 +50,12 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
  const {chromium}=await import('playwright');
  const build=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{cwd,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
  const child=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4187','--strictPort'],{cwd,stdio:'ignore'});
- let browser;
+ let browser,activeReviewPage;
  try{
   await waitServer(child);
   browser=await chromium.launch({...(process.env.TRACKER_CHROMIUM_PATH?{executablePath:process.env.TRACKER_CHROMIUM_PATH}:{channel:'chrome'}),headless:true});
   const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
-  const page=await context.newPage(),errors=[];
+  const page=await context.newPage(),errors=[];activeReviewPage=page;
   if(visualReview)await page.clock.setFixedTime(new Date('2026-12-26T15:00:00Z'));
   page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(8000);
   page.on('dialog',d=>d.accept());
@@ -444,6 +444,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await context.setOffline(true);await page.reload();await page.locator('[data-scene-world]').waitFor();assert.equal((await getState(page)).life.board.reminders[0].done,true);await page.waitForFunction(()=>document.querySelector('.layered-room-shell [data-raster-ready="true"]'));await context.setOffline(false);
   // First-visit theme selection and later re-selection leave notebooks and personal records untouched.
   const themed=await browser.newPage({viewport:{width:1280,height:800},locale:'pt-BR',timezoneId:'America/Sao_Paulo'});
+  activeReviewPage=themed;
   await themed.goto(origin);await themed.locator('label.theme-kit-card').filter({has:themed.locator('input[value="christmas"]')}).click();
   await themed.locator('[data-theme-onboarding-apply]').click();
   await themed.locator('[data-room-kit="christmas"]').waitFor();
@@ -476,6 +477,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await themed.close();
   // Realistic 1366×633 laptop browser area, independent from any personal profile.
   const laptop=await browser.newPage({viewport:{width:1366,height:633},locale:'pt-BR',timezoneId:'America/Sao_Paulo'});
+  activeReviewPage=laptop;
   if(visualReview)await laptop.clock.setFixedTime(new Date('2026-12-26T15:00:00Z'));
   await laptop.goto(origin);await laptop.locator('label.theme-kit-card').filter({has:laptop.locator('input[value="rose"]')}).click();await laptop.locator('[data-theme-onboarding-apply]').click();
   await laptop.locator('[data-scene-world]').waitFor();
@@ -633,6 +635,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await laptop.close();
   // Emulate a phone-sized viewport without writing any real user records.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
+  activeReviewPage=mobile;
   if(visualReview)await mobile.clock.setFixedTime(new Date('2026-12-26T01:30:00Z'));
   await mobile.goto(origin);await mobile.locator('[data-theme-onboarding-dismiss]').last().click();await mobile.locator('[data-action="enable-layered"]').click();await mobile.locator('.scene-camera-controls').waitFor();
   await assertMuralFits(mobile);await mobile.waitForFunction(()=>document.querySelector('.layered-room-shell [data-raster-ready="true"]'));await captureReview(mobile,'07-mesa-viva-mobile');
@@ -674,5 +677,5 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await captureReview(mobile,'15d-catalogo-celular-pequeno');
 
   await mobile.close();await context.close();
- }finally{if(browser)await browser.close();child.kill();}
+ }catch(error){if(activeReviewPage&&!activeReviewPage.isClosed()){try{await fs.mkdir(path.join(cwd,'test-results','visual-review'),{recursive:true});await activeReviewPage.screenshot({path:path.join(cwd,'test-results','visual-review','99-falha-de-integracao.png'),animations:'disabled'});console.log('UI diagnostic',await activeReviewPage.evaluate(()=>({route:document.querySelector('#app main')?.className,stage:document.querySelector('.scene-stage')?.className,drawer:document.querySelector('.room-edit-drawer')?.dataset?.roomSelected,modal:document.querySelector('.modal-card h2')?.textContent,selected:document.querySelector('.scene-object.is-selected')?.dataset?.sceneObject})));}catch{}}throw error;}finally{if(browser)await browser.close();child.kill();}
 });

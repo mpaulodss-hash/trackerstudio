@@ -27,6 +27,7 @@ jobs:
           TRACKER_VISUAL_REVIEW: "1"
         run: npm test
       - name: Validate all living window views
+        if: always()
         env:
           TRACKER_WINDOW_BROWSER_TEST: "1"
           TRACKER_VISUAL_REVIEW: "1"

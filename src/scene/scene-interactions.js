@@ -52,7 +52,7 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     const rect=coordinateSpace===stage?stage.getBoundingClientRect():scenePointerSpace(coordinateSpace);
     const x = parseFloat(element.style.left) || 0;
     const y = parseFloat(element.style.top) || 0;
-    const repeatFixture=view.selectedObjectId===element.dataset.sceneObject&&hasFixtureStyles(element.dataset.sceneObject)&&getState().scene.theme==='rose-layered';
+    const repeatFixture=view.roomEditor!==false&&view.selectedObjectId===element.dataset.sceneObject&&hasFixtureStyles(element.dataset.sceneObject)&&getState().scene.theme==='rose-layered';
     if(!directBook){
       view.selectedObjectId = element.dataset.sceneObject;
       view.roomEditTab='selected';
@@ -96,11 +96,16 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     view.isDragging = false;
     if (!active.moved) {
       if(active.directBook)return; // preserve normal click and pile chooser
-      if(active.repeatFixture){try{changeFixtureVariant(store,getState,active.id);render();}catch(error){showToast(error.message);}}
-      else if(['custom','notebook','hotspot'].includes(active.element.dataset.objectKind))render();
+      // A tap on any object in decoration mode opens its drawer, including a
+      // previously selected fixture when the user had collapsed the drawer.
+      view.roomEditor=true;
+      view.roomEditTab='selected';
+      if(active.repeatFixture){try{changeFixtureVariant(store,getState,active.id);}catch(error){showToast(error.message);}}
+      render();
       return;
     }
     suppressClickUntil=Date.now()+700;clearBookPreview(active);
+    if(!active.directBook)view.roomEditor=true;
     if(active.bookTransfer){
       try{
         store.updateScene({objects:planNotebookDrop(getState(),active.id,active.dropTarget||{mode:'invalid'})});
