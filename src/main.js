@@ -6,9 +6,9 @@ import { icon, escapeHtml } from './ui/icons.js';
 import { renderScene, HOTSPOT_META } from './scene/scene-view.js';
 import { NOTEBOOK_PAGE_TYPES as typeMeta } from './features/notebook-types.js';
 import { attachScenePointerInteractions } from './scene/scene-interactions.js';
-import { buildDateKey, daysInMonth, countTrackerDays, createTrackerDefinition, MAX_TRACKER_LEGENDS } from './features/tracker-engine.js';
+import { buildDateKey, daysInMonth, countTrackerDays, createTrackerDefinition, MAX_TRACKER_LEGENDS, LEGEND_DISPLAYS } from './features/tracker-engine.js';
 
-import { renderJournalPage, createJournalEditor, renderPageSymbol, symbolOptions } from './features/journal-editor.js';
+import { renderJournalPage, createJournalEditor, renderPageSymbol, symbolOptions, renderLegendMark, renderTintedSymbols } from './features/journal-editor.js';
 
 const store = createStore();
 const app = document.querySelector('#app');
@@ -138,7 +138,7 @@ function renderModal() {
     const activeSelected = entry.legendIds.filter(id => definition.legends.some(item => item.id === id));
     const dateLabel = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${modal.date}T12:00:00Z`));
     return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card tracker-modal" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">REGISTRO DIÁRIO</span><h2>${dateLabel}</h2><p>${escapeHtml(page?.title || 'Tracker')}</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close',17)}</button></div><form id="tracker-entry-form" data-book-id="${escapeHtml(modal.bookId)}" data-page-id="${escapeHtml(modal.pageId)}" data-date="${modal.date}">
-      <div class="tracker-choice-list">${definition.legends.map(item => `<label class="tracker-choice"><input type="${definition.allowMultiple ? 'checkbox' : 'radio'}" name="legendIds" value="${escapeHtml(item.id)}" ${(definition.allowMultiple ? activeSelected.includes(item.id) : activeSelected[0] === item.id) ? 'checked' : ''}><i style="--choice-color:${item.color}"></i><span>${escapeHtml(item.emoji)} ${escapeHtml(item.label)}</span></label>`).join('')}</div>
+      <div class="tracker-choice-list">${definition.legends.map(item => `<label class="tracker-choice"><input type="${definition.allowMultiple ? 'checkbox' : 'radio'}" name="legendIds" value="${escapeHtml(item.id)}" ${(definition.allowMultiple ? activeSelected.includes(item.id) : activeSelected[0] === item.id) ? 'checked' : ''}>${renderLegendMark(item)}<span>${escapeHtml(item.label)}<small class="legend-choice-kind">${LEGEND_DISPLAYS[item.display||'color']}</small></span></label>`).join('')}</div>
       ${historical.length ? `<p class="tracker-hint">Legendas arquivadas preservadas: ${historical.map(id => escapeHtml((definition.archivedLegends || []).find(item => item.id === id)?.label || 'Legenda arquivada')).join(', ')}.</p>` : ''}
       ${!definition.allowMultiple && activeSelected.length > 1 ? '<p class="tracker-hint">Este dia tem várias opções anteriores. Elas serão preservadas se você não alterar a seleção.</p>' : ''}
       ${definition.numericField.enabled ? `<label class="form-field"><span>${escapeHtml(definition.numericField.label)} ${definition.numericField.unit ? `(${escapeHtml(definition.numericField.unit)})` : ''}</span><input name="value" type="number" step="any" value="${entry.value ?? ''}" placeholder="Digite um valor"></label>` : ''}
@@ -152,11 +152,11 @@ function renderModal() {
     const definition = page?.tracker || createTrackerDefinition();
     return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card tracker-modal" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PERSONALIZAR PÁGINA</span><h2>Configurar tracker</h2><p>Defina as opções que poderão ser registradas em cada dia.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close',17)}</button></div><form id="tracker-settings-form" data-book-id="${escapeHtml(modal.bookId)}" data-page-id="${escapeHtml(modal.pageId)}">
       <label class="form-field"><span>Ano exibido</span><input name="year" type="number" min="1900" max="2100" value="${definition.year}" required></label>
-      <label class="tracker-choice"><input type="checkbox" name="allowMultiple" value="yes" ${definition.allowMultiple ? 'checked' : ''}><span>Permitir mais de uma legenda no mesmo dia</span></label>
-      <h3 class="subsection-title">Legendas</h3>
-      <div class="tracker-legend-editor">${Array.from({ length: MAX_TRACKER_LEGENDS }, (_, index) => {
+      <label class="tracker-choice"><input type="checkbox" name="allowMultiple" value="yes" ${definition.allowMultiple ? 'checked' : ''}><span>Permitir combinar várias marcações (cores e símbolos) no mesmo dia</span></label>
+      <h3 class="subsection-title">Legendas</h3><p class="tracker-hint">Escolha se cada legenda pinta o quadrado, aparece como símbolo sobre a cor ou faz os dois. Ex.: azul para sono e uma lua roxa para sonhos.</p>
+      <div class="tracker-legend-editor">${Array.from({ length: MAX_TRACKER_LEGENDS, LEGEND_DISPLAYS }, (_, index) => {
         const item = definition.legends[index] || { id: makeId('legend'), label: '', emoji: '', color: ['#8f9e8e','#d8c6ae','#d4a5a0','#a4afc1','#c9a7ae'][index % 5] };
-        return `<div class="tracker-legend-edit-row"><input type="hidden" name="legendId${index}" value="${escapeHtml(item.id)}"><input name="legendLabel${index}" maxlength="40" placeholder="Opção ${index + 1}" value="${escapeHtml(item.label)}"><input name="legendEmoji${index}" maxlength="8" aria-label="Emoji da opção ${index + 1}" placeholder="✓" value="${escapeHtml(item.emoji)}"><input name="legendColor${index}" type="color" aria-label="Cor da opção ${index + 1}" value="${item.color}"></div>`;
+        return `<div class="tracker-legend-edit-card"><input type="hidden" name="legendId${index}" value="${escapeHtml(item.id)}"><label><span>Nome</span><input name="legendLabel${index}" maxlength="40" placeholder="Opção ${index + 1}" value="${escapeHtml(item.label)}"></label><label><span>Tipo de marcação</span><select name="legendDisplay${index}">${Object.entries(LEGEND_DISPLAYS).map(([value,label])=>`<option value="${value}" ${(item.display||'color')===value?'selected':''}>${label}</option>`).join('')}</select></label><label><span>Cor do quadrado</span><input name="legendColor${index}" type="color" value="${item.color}"></label><label><span>Emoji ou símbolo</span><input name="legendEmoji${index}" maxlength="24" aria-label="Emoji da opção ${index + 1}" placeholder="☾" value="${escapeHtml(item.emoji)}"></label><label><span>Cor do símbolo</span><input name="legendSymbolColor${index}" type="color" value="${item.symbolColor||'#403b38'}"></label><label class="legend-native-choice"><input name="legendNative${index}" type="checkbox" value="yes" ${item.tintSymbol===false?'checked':''}><span>Manter cores naturais do emoji</span></label></div>`;
       }).join('')}</div>
       <label class="tracker-choice"><input type="checkbox" name="numericEnabled" value="yes" ${definition.numericField.enabled ? 'checked' : ''}><span>Adicionar campo numérico por dia</span></label>
       <div class="form-grid"><label class="form-field"><span>Nome do valor</span><input name="numericLabel" maxlength="40" value="${escapeHtml(definition.numericField.label)}"></label><label class="form-field"><span>Unidade</span><input name="numericUnit" maxlength="16" value="${escapeHtml(definition.numericField.unit)}" placeholder="kg, h, km..."></label></div>
@@ -187,6 +187,7 @@ function render() {
     <nav class="mobile-nav"><button data-action="navigate" data-route="desk" class="${view.route==='desk'?'active':''}">${icon('home',19)}<span>Mesa</span></button><button data-action="navigate" data-route="notebooks" class="${['notebooks','notebook','page'].includes(view.route)?'active':''}">${icon('books',19)}<span>Cadernos</span></button><button data-action="open-panel" data-panel="shelf">${icon('library',19)}<span>Livros</span></button><button data-action="open-settings">${icon('settings',19)}<span>Ajustes</span></button></nav>
     ${renderPanel()}${renderModal()}<div id="toast-root" class="toast-root" aria-live="polite"></div>
   </div>`;
+  renderTintedSymbols(app);
   const newScroll=app.querySelector?.('.journal-paper-scroll');
   if(savedScroll&&newScroll&&newScroll.dataset.page===savedScroll.page){newScroll.scrollLeft=savedScroll.left;newScroll.scrollTop=savedScroll.top;}
 }
@@ -322,8 +323,8 @@ app.addEventListener('submit', (event) => {
   }
   if (event.target.id === 'tracker-settings-form') {
     event.preventDefault(); const form = new FormData(event.target);
-    const legends = Array.from({ length: MAX_TRACKER_LEGENDS }, (_, index) => ({
-      id: form.get(`legendId${index}`) || `legend-${index + 1}`, label: form.get(`legendLabel${index}`), emoji: form.get(`legendEmoji${index}`), color: form.get(`legendColor${index}`)
+    const legends = Array.from({ length: MAX_TRACKER_LEGENDS, LEGEND_DISPLAYS }, (_, index) => ({
+      id: form.get(`legendId${index}`) || `legend-${index + 1}`, label: form.get(`legendLabel${index}`), emoji: form.get(`legendEmoji${index}`), color: form.get(`legendColor${index}`), display: form.get(`legendDisplay${index}`), symbolColor: form.get(`legendSymbolColor${index}`), tintSymbol: form.get(`legendNative${index}`)!=='yes'
     })).filter(item => String(item.label || '').trim());
     if (!legends.length) { showToast('Adicione pelo menos uma legenda.'); return; }
     const book = getNotebook(event.target.dataset.bookId); const page = getPage(book, event.target.dataset.pageId);

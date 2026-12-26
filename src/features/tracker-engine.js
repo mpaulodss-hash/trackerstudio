@@ -49,6 +49,18 @@ export function createTrackerDefinition(overrides = {}, now = new Date()) {
   }, now);
 }
 
+export const LEGEND_DISPLAYS = { color: 'Cor da célula', emoji: 'Somente emoji/símbolo', both: 'Cor e emoji/símbolo' };
+function presentation(item = {}) {
+  return {
+    display: Object.hasOwn(LEGEND_DISPLAYS, item?.display) ? item.display : 'color',
+    symbolColor: HEX_COLOR.test(String(item?.symbolColor || '')) ? item.symbolColor.toLowerCase() : '#403b38',
+    tintSymbol: item?.tintSymbol !== false
+  };
+}
+function cleanSymbol(value) {
+  return Array.from(String(value || '•').trim()).slice(0, 12).join('') || '•';
+}
+
 export function normalizeTrackerDefinition(raw = {}, now = new Date()) {
   const currentYear = now instanceof Date && Number.isFinite(now.getTime()) ? now.getFullYear() : new Date().getFullYear();
   const requestedYear = Number(raw?.year);
@@ -65,11 +77,11 @@ export function normalizeTrackerDefinition(raw = {}, now = new Date()) {
     }
     usedIds.add(id);
     const label = String(item?.label || `Opção ${index + 1}`).trim().slice(0, 40) || `Opção ${index + 1}`;
-    const emoji = String(item?.emoji || '•').trim().slice(0, 8) || '•';
+    const emoji = cleanSymbol(item?.emoji);
     const color = HEX_COLOR.test(String(item?.color || '')) ? String(item.color).toLowerCase() : DEFAULT_TRACKER_LEGENDS[index % DEFAULT_TRACKER_LEGENDS.length].color;
-    return { id, label, emoji, color };
+    return { id, label, emoji, color, ...presentation(item) };
   });
-  const safeLegends = legends.length ? legends : DEFAULT_TRACKER_LEGENDS.map(item => ({ ...item }));
+  const safeLegends = legends.length ? legends : DEFAULT_TRACKER_LEGENDS.map(item => ({ ...item, ...presentation(item) }));
   const activeIds = new Set(safeLegends.map(item => item.id));
   const archivedLegends = [];
   const archiveIds = new Set();
@@ -77,7 +89,7 @@ export function normalizeTrackerDefinition(raw = {}, now = new Date()) {
     const id = String(item?.id || '');
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id) || activeIds.has(id) || archiveIds.has(id)) continue;
     archiveIds.add(id);
-    archivedLegends.push({ id, label: String(item.label || 'Legenda arquivada').slice(0, 40), emoji: String(item.emoji || '•').slice(0, 8), color: HEX_COLOR.test(String(item.color || '')) ? item.color : '#a4afc1' });
+    archivedLegends.push({ id, label: String(item.label || 'Legenda arquivada').slice(0, 40), emoji: cleanSymbol(item.emoji), color: HEX_COLOR.test(String(item.color || '')) ? item.color.toLowerCase() : '#a4afc1', ...presentation(item) });
   }
   const numeric = raw?.numericField && typeof raw.numericField === 'object' ? raw.numericField : {};
   return {
@@ -130,3 +142,4 @@ export function countTrackerDays(entries = {}, year) {
     return !!(entry && (entry.legendIds?.length || entry.value !== null && entry.value !== undefined || entry.note?.trim()));
   }).length;
 }
+

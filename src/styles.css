@@ -537,3 +537,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .tracker-choice-list { grid-template-columns: 1fr; }
   .tracker-legend-edit-row { grid-template-columns: minmax(0,1fr) 48px 42px; }
 }
+
+
+/* Independent marks: pigment fills the whole square, glyphs are a separate overlay. */
+.journal-legend-mark { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; flex:0 0 1.3em; width:1.3em;height:1.3em; background:var(--mark-bg,transparent); border:1px solid currentColor; }
+.journal-glyph { display:inline-flex; align-items:center; justify-content:center; font:inherit; line-height:1; width:1em;height:1em; flex:0 0 auto; }
+.journal-glyph img { width:100%;height:100%;object-fit:contain;display:block;pointer-events:none; }
+.journal-overlays { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; width:100%;height:100%; overflow:hidden; font-size:1.65cqw; line-height:1; }
+.journal-overlays[data-dense=true] { font-size:1.05cqw; }
+.tracker-choice .journal-legend-mark { font-size:20px; }
+.legend-choice-kind { display:block; font-size:10px; opacity:.8; margin-top:2px; }
+.tracker-legend-edit-card { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)) minmax(0,.7fr); gap:8px; padding:11px; border:1px solid #e5dbd0; border-radius:9px; background:#fffdfa; }
+.tracker-legend-edit-card label { display:flex; flex-direction:column; gap:5px; font-size:11px; color:#6a5e55; min-width:0; }
+.tracker-legend-edit-card input:not([type=checkbox]),.tracker-legend-edit-card select { min-width:0; width:100%; min-height:36px; border:1px solid #d9cfc3; border-radius:5px; font:12px system-ui,sans-serif; color:#4d413a; padding:6px; background:#fff; }
+.tracker-legend-edit-card input[type=color] { padding:3px; }
+.tracker-legend-edit-card .legend-native-choice { display:flex; flex-direction:row; align-items:center; grid-column:span 1; line-height:1.2; }
+@media(max-width:500px) { .tracker-legend-edit-card { grid-template-columns:repeat(2,minmax(0,1fr)); } .tracker-legend-edit-card .legend-native-choice {grid-column:span 2;} }

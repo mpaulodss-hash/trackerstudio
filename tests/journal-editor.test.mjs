@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore, STORAGE_KEY } from '../src/core/store.js';
-import { normalizeJournalLayout, normalizeJournalObject, defaultJournalLayout, normalizePageSymbol, createJournalEditor, renderJournalGrid, renderJournalPage, renderPageSymbol, ensureLegendItems, cellFill } from '../src/features/journal-editor.js';
+import { normalizeJournalLayout, normalizeJournalObject, defaultJournalLayout, normalizePageSymbol, createJournalEditor, renderJournalGrid, renderJournalPage, renderPageSymbol, ensureLegendItems, cellFill, composeCell, renderLegendMark } from '../src/features/journal-editor.js';
 import { createTrackerDefinition } from '../src/features/tracker-engine.js';
 
 const bookId='book-habits', pageId='page-habits-1', date='2026-01-02';
@@ -114,4 +114,41 @@ test('first page renders when editor has not yet been opened',()=>{
   const p=getPage(createStore(memoryStorage()));
   assert.match(renderJournalPage(p,null),/Personalizar página/);
   assert.match(renderJournalPage(p,{editing:true,selected:'title'}),/Lettering à mão/);
+});
+
+
+test('a color mark fills the pixel independently of an emoji-only overlay',()=>{
+  const l=defaultJournalLayout();
+  const d=createTrackerDefinition({year:2026,legends:[
+    {id:'sleep',label:'Sono 6–8h',emoji:'☾',color:'#a9c4ed',display:'color'},
+    {id:'dream',label:'Sonho bom',emoji:'♥',color:'#ff0000',display:'emoji',symbolColor:'#8035a5'},
+    {id:'exercise',label:'Treino',emoji:'✓',color:'#c1d6a5',display:'both',symbolColor:'#3b5121'}
+  ]});
+  const entry={legendIds:['sleep','dream']};
+  const both=composeCell(entry,d.legends,l);
+  assert.equal(both.fill,'#a9c4ed');assert.deepEqual(both.colors,['#a9c4ed']);
+  assert.deepEqual(both.symbols.map(m=>m.id),['dream']);assert.equal(both.symbols[0].symbolColor,'#8035a5');
+  assert.equal(composeCell({legendIds:['dream']},d.legends,l).fill,'transparent');
+  assert.equal(composeCell({legendIds:['sleep']},d.legends,l).symbols.length,0);
+  assert.equal(composeCell({legendIds:['sleep','dream','exercise']},d.legends,l).symbols.length,2);
+  assert.match(composeCell({legendIds:['sleep','dream','exercise']},d.legends,l).fill,/linear-gradient/);
+  const html=renderJournalGrid({tracker:d,trackerEntries:{'2026-01-02':entry}},l,false);
+  const pixel=html.match(/data-date="2026-01-02".*?<\/button>/)[0];
+  assert.match(pixel,/--pixel:#a9c4ed/);assert.match(pixel,/data-journal-tint="#8035a5"/);assert.match(pixel,/>♥<\/span>/);
+  assert.doesNotMatch(pixel,/--pixel:#ff0000/);
+  assert.match(renderLegendMark(d.legends[1]),/--mark-bg:transparent/);
+});
+test('legend presentation is migrated safely and persists after edits, archive, reload and backup',()=>{
+  const storage=memoryStorage();let s=createStore(storage),p=getPage(s);
+  assert.equal(p.tracker.legends[0].display,'color');
+  const d={...p.tracker,legends:[...p.tracker.legends,{id:'dream',label:'Sonho',emoji:'🌙',color:'#ecb3c1',display:'emoji',symbolColor:'#663399',tintSymbol:false}]};
+  s.updateTrackerDefinition(bookId,pageId,d);s.setTrackerEntry(bookId,pageId,date,{legendIds:['done','dream']});
+  s=createStore(storage);p=getPage(s);
+  assert.equal(p.tracker.legends.find(l=>l.id==='dream').display,'emoji');assert.equal(p.tracker.legends.find(l=>l.id==='dream').tintSymbol,false);
+  s.updateTrackerDefinition(bookId,pageId,{...p.tracker,legends:p.tracker.legends.filter(l=>l.id!=='dream')});
+  s=createStore(storage);p=getPage(s);
+  const archived=p.tracker.archivedLegends.find(l=>l.id==='dream');
+  assert.equal(archived.display,'emoji');assert.equal(archived.symbolColor,'#663399');assert.equal(archived.tintSymbol,false);
+  assert.deepEqual(p.trackerEntries[date].legendIds,['done','dream']);
+  const other=createStore(memoryStorage());other.importJSON(s.exportJSON());assert.equal(getPage(other).tracker.archivedLegends.find(l=>l.id==='dream').display,'emoji');
 });

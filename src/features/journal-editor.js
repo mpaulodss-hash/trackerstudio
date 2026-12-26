@@ -87,6 +87,47 @@ export function cellFill(colors, mode = 'split') {
   if (mode === 'stripes') return 'repeating-linear-gradient(135deg,' + valid.map((c,i)=>c+' '+i*5+'px '+(i+1)*5+'px').join(',') + ')';
   return 'linear-gradient(135deg,' + valid.map((c,i)=>c+' '+i/valid.length*100+'% '+(i+1)/valid.length*100+'%').join(',') + ')';
 }
+const marksCell = legend => legend.display !== 'emoji';
+const marksSymbol = legend => legend.display === 'emoji' || legend.display === 'both';
+export function renderLegendGlyph(l) {
+  const tint = l.tintSymbol !== false;
+  const symbolColor = color(l.symbolColor,'#403b38');
+  return '<span class="journal-glyph" aria-hidden="true" style="color:'+symbolColor+'"'+(tint?' data-journal-tint="'+symbolColor+'" data-journal-symbol="'+esc(l.emoji||'•')+'"':'')+'>'+esc(l.emoji||'•')+'</span>';
+}
+export function renderLegendMark(l, forceSymbol=false) {
+  const background = marksCell(l) ? color(l.color,'#a4afc1') : 'transparent';
+  return '<span class="journal-legend-mark" style="--mark-bg:'+background+'">'+(marksSymbol(l)||forceSymbol?renderLegendGlyph(l):'')+'</span>';
+}
+export function composeCell(entry,legends,layout) {
+  const byId=new Map(legends.map(l=>[l.id,l]));
+  const chosen=(entry?.legendIds||[]).map(id=>byId.get(id)||{label:'Legenda arquivada',emoji:'•',color:'#a4afc1',display:'color'});
+  const colors=chosen.filter(marksCell).map(l=>l.color);
+  const symbols=chosen.filter(l=>marksSymbol(l)||layout.showSymbols);
+  const fill=colors.length?cellFill(colors,layout.fill):entry&&!chosen.length?'#9cae9a':'transparent';
+  return {chosen,colors,symbols,fill};
+}
+const glyphCache=new Map();
+export function renderTintedSymbols(root) {
+  if(!root?.querySelectorAll||!globalThis.document?.createElement)return;
+  for(const node of root.querySelectorAll('[data-journal-tint][data-journal-symbol]')){
+    const ink=node.dataset.journalTint, glyph=node.dataset.journalSymbol;
+    if(!HEX.test(ink)||!glyph)continue;
+    const key=ink+'|'+glyph;
+    try{
+      let src=glyphCache.get(key);
+      if(!src){
+        const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;
+        const ctx=canvas.getContext('2d');if(!ctx)continue;
+        ctx.font='76px "Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", sans-serif';
+        ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(glyph,50,51,96);
+        ctx.globalCompositeOperation='source-in';ctx.fillStyle=ink;ctx.fillRect(0,0,100,100);
+        src=canvas.toDataURL('image/png');
+        glyphCache.set(key,src);if(glyphCache.size>100)glyphCache.delete(glyphCache.keys().next().value);
+      }
+      const image=document.createElement('img');image.src=src;image.alt='';image.draggable=false;image.setAttribute('aria-hidden','true');node.replaceChildren(image);
+    }catch{ /* The colored text glyph is already a safe fallback. */ }
+  }
+}
 const opts=(obj,value)=>Object.entries(obj).map(([k,label])=>'<option value="'+k+'"'+(value===k?' selected':'')+'>'+esc(label)+'</option>').join('');
 const lbl={title:'Título',grid:'Tabela anual',legend:'Legendas',text:'Texto',image:'Imagem',sticker:'Adesivo','legend-item':'Legenda'};
 function pageLegends(page){
@@ -120,13 +161,12 @@ export function renderJournalGrid(page, layout, editing) {
     return '<div class="journal-grid-day">'+day+'</div>'+monthLetters.map((_,m)=>{
       const date=buildDateKey(d.year,m,day);
       if (!date) return '<span class="journal-pixel journal-pixel-invalid" aria-hidden="true"></span>';
-      const entry=entries[date], chosen=(entry?.legendIds||[]).map(id=>all.find(l=>l.id===id)||{label:'Legenda arquivada',emoji:'•',color:'#a4afc1'});
-      const fill=chosen.length?cellFill(chosen.map(l=>l.color),layout.fill):entry?'#9cae9a':'transparent';
+      const entry=entries[date], {chosen,symbols,fill}=composeCell(entry,all,layout);
       const title=[...chosen.map(l=>l.label),entry?.value!=null?String(entry.value):'',entry?.note].filter(Boolean).join(' · ')||'Sem registro';
       const accessible=esc(day+' de '+monthNames[m]+' de '+d.year+': '+title);
-      const sym=layout.showSymbols?(chosen.length>1?String(chosen.length):chosen[0]?.emoji || (entry?'•':'')):(entry&&!chosen.length?'•':'');
-      return editing ? '<span class="journal-pixel" style="--pixel:'+fill+'">'+esc(sym)+'</span>' :
-       '<button type="button" class="journal-pixel" data-action="edit-tracker-entry" data-date="'+date+'" style="--pixel:'+fill+'" aria-label="'+accessible+'" title="'+accessible+'" aria-pressed="'+Boolean(entry)+'">'+esc(sym)+'</button>';
+      const overlay=symbols.length?'<span class="journal-overlays" data-dense="'+(symbols.length>1?'true':'false')+'">'+symbols.map(renderLegendGlyph).join('')+'</span>':entry&&!chosen.length?'•':'';
+      return editing ? '<span class="journal-pixel" style="--pixel:'+fill+'">'+overlay+'</span>' :
+       '<button type="button" class="journal-pixel" data-action="edit-tracker-entry" data-date="'+date+'" style="--pixel:'+fill+'" aria-label="'+accessible+'" title="'+accessible+'" aria-pressed="'+Boolean(entry)+'">'+overlay+'</button>';
     }).join('');
   }).join('');
   return '<div class="journal-grid"><span></span>'+heads+cells+'</div>';
@@ -147,11 +187,11 @@ function renderObject(o,page,layout,editing,selected){
   if(o.kind==='grid') content=renderJournalGrid(page,layout,editing);
   if(o.kind==='legend'){
     const all=pageLegends(page);
-    content='<div class="journal-legend font-'+o.font+'"><strong>Legenda</strong>'+all.map(l=>'<div class="journal-key"><i style="--swatch:'+l.color+'"></i><span>'+esc((layout.showSymbols?l.emoji+' ':'')+l.label)+'</span></div>').join('')+'</div>';
+    content='<div class="journal-legend font-'+o.font+'"><strong>Legenda</strong>'+all.map(l=>'<div class="journal-key">'+renderLegendMark(l,layout.showSymbols)+'<span>'+esc(l.label)+'</span></div>').join('')+'</div>';
   }
   if(o.kind==='legend-item'){
     const l=pageLegends(page).find(l=>l.id===o.legendId);
-    if(l)content='<div class="journal-legend font-'+o.font+'"><div class="journal-key"><i style="--swatch:'+l.color+'"></i><span>'+esc((layout.showSymbols?l.emoji+' ':'')+l.label)+'</span></div></div>';
+    if(l)content='<div class="journal-legend font-'+o.font+'"><div class="journal-key">'+renderLegendMark(l,layout.showSymbols)+'<span>'+esc(l.label)+'</span></div></div>';
   }
   if(o.kind==='sticker') content=stickerMarkup(o);
   if(o.kind==='image') content='<img src="'+o.src+'" alt="'+esc(o.alt||'Imagem da página')+'" draggable="false">';
@@ -171,7 +211,7 @@ function inspector(page,layout,state){
   if(text) settings+=field('font','Fonte',select('font',JOURNAL_FONTS,o.font))+field('size','Tamanho',input('size',o.size,1.3,14,.2))+field('color','Cor',colorInput('color',o.color))+field('align','Alinhamento',select('align',{left:'Esquerda',center:'Centro',right:'Direita'},o.align));
   if(o.kind==='sticker')settings+=field('sticker','Desenho',select('sticker',STICKERS,o.sticker))+field('color','Cor',colorInput('color',o.color));
   if(o.kind==='image')settings+=field('alt','Descrição da imagem','<input data-journal-field="alt" maxlength="100" value="'+esc(o.alt)+'">');
-  return '<aside class="journal-inspector"><div class="journal-inspector-section"><h3>Papel &amp; estilo</h3>'+field('symbol','Ícone da página','<select data-journal-field="symbol">'+symbolOptions(page.symbol)+'</select>')+field('paper','Textura',select('paper',JOURNAL_PAPERS,layout.paper))+field('background','Cor do papel',colorInput('background',layout.background))+field('ink','Cor da tabela',colorInput('ink',layout.ink))+field('fill','Múltiplas cores',select('fill',JOURNAL_FILLS,layout.fill))+field('legendMode','Posição das legendas',select('legendMode',{group:'Juntas em um bloco',individual:'Cada legenda separada'},layout.legendMode))+'<label class="journal-check"><input type="checkbox" data-journal-field="showSymbols" '+(layout.showSymbols?'checked':'')+'> Mostrar símbolos nas células</label></div><div class="journal-inspector-section"><h3>Camadas</h3><select data-journal-field="layer" aria-label="Selecionar camada">'+visible.map(i=>'<option value="'+esc(i.id)+'" '+(i.id===o.id?'selected':'')+'>'+esc(lbl[i.kind]+(i.kind==='text'?' · '+i.text.slice(0,20):i.kind==='sticker'?' · '+STICKERS[i.sticker]:i.kind==='legend-item'?' · '+(pageLegends(page).find(l=>l.id===i.legendId)?.label||'') :''))+'</option>').join('')+'</select><h4>'+lbl[o.kind]+'</h4>'+settings+'<div class="journal-field-grid">'+field('x','X (%)',input('x',Math.round(o.x*10)/10,0,100,.5))+field('y','Y (%)',input('y',Math.round(o.y*10)/10,0,100,.5))+field('w','Largura (%)',input('w',Math.round(o.w*10)/10,5,100,.5))+field('h','Altura (%)',input('h',Math.round(o.h*10)/10,4,100,.5))+'</div>'+ (o.kind!=='grid'?field('rotation','Giro (°)',input('rotation',o.rotation,-180,180)): '')+(!core?field('opacity','Opacidade (%)',input('opacity',Math.round(o.opacity*100),10,100)): '')+'<div class="journal-actions">'+btn('journal-front','Trazer à frente')+btn('journal-back','Enviar atrás')+(!core?btn('journal-duplicate','Duplicar')+btn('journal-delete','Excluir'):'')+'</div></div></aside>';
+  return '<aside class="journal-inspector"><div class="journal-inspector-section"><h3>Papel &amp; estilo</h3>'+field('symbol','Ícone da página','<select data-journal-field="symbol">'+symbolOptions(page.symbol)+'</select>')+field('paper','Textura',select('paper',JOURNAL_PAPERS,layout.paper))+field('background','Cor do papel',colorInput('background',layout.background))+field('ink','Cor da tabela',colorInput('ink',layout.ink))+field('fill','Múltiplas cores',select('fill',JOURNAL_FILLS,layout.fill))+field('legendMode','Posição das legendas',select('legendMode',{group:'Juntas em um bloco',individual:'Cada legenda separada'},layout.legendMode))+'<label class="journal-check"><input type="checkbox" data-journal-field="showSymbols" '+(layout.showSymbols?'checked':'')+'> Mostrar também símbolos das legendas de cor</label></div><div class="journal-inspector-section"><h3>Camadas</h3><select data-journal-field="layer" aria-label="Selecionar camada">'+visible.map(i=>'<option value="'+esc(i.id)+'" '+(i.id===o.id?'selected':'')+'>'+esc(lbl[i.kind]+(i.kind==='text'?' · '+i.text.slice(0,20):i.kind==='sticker'?' · '+STICKERS[i.sticker]:i.kind==='legend-item'?' · '+(pageLegends(page).find(l=>l.id===i.legendId)?.label||'') :''))+'</option>').join('')+'</select><h4>'+lbl[o.kind]+'</h4>'+settings+'<div class="journal-field-grid">'+field('x','X (%)',input('x',Math.round(o.x*10)/10,0,100,.5))+field('y','Y (%)',input('y',Math.round(o.y*10)/10,0,100,.5))+field('w','Largura (%)',input('w',Math.round(o.w*10)/10,5,100,.5))+field('h','Altura (%)',input('h',Math.round(o.h*10)/10,4,100,.5))+'</div>'+ (o.kind!=='grid'?field('rotation','Giro (°)',input('rotation',o.rotation,-180,180)): '')+(!core?field('opacity','Opacidade (%)',input('opacity',Math.round(o.opacity*100),10,100)): '')+'<div class="journal-actions">'+btn('journal-front','Trazer à frente')+btn('journal-back','Enviar atrás')+(!core?btn('journal-duplicate','Duplicar')+btn('journal-delete','Excluir'):'')+'</div></div></aside>';
 }
 export function renderJournalPage(page,state={}) {
   state=state||{};
