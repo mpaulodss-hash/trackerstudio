@@ -1,4 +1,4 @@
-import { createTrackerDefinition, normalizeTrackerDefinition, normalizeTrackerEntries, normalizeTrackerEntry } from '../features/tracker-engine.js';
+import { createTrackerDefinition, normalizeTrackerDefinition, normalizeTrackerEntries, normalizeTrackerEntry, isValidDateKey } from '../features/tracker-engine.js';
 
 export const STORAGE_KEY = 'tracker-studio:prototype:v1';
 export const SCHEMA_VERSION = 1;
@@ -163,9 +163,9 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
   const listeners = new Set();
   try {
     const saved = storage?.getItem(key);
-    state = saved ? normalizeState(JSON.parse(saved)) : createDefaultState();
+    state = normalizeState(saved ? JSON.parse(saved) : createDefaultState());
   } catch {
-    state = createDefaultState();
+    state = normalizeState(createDefaultState());
   }
 
   const getState = () => structuredClone(state);
@@ -202,21 +202,33 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
         ...book,
         pages: book.pages.map(page => page.id !== pageId || page.type !== 'tracker' ? page : {
           ...page,
-          tracker: normalizeTrackerDefinition(definition),
-          trackerEntries: normalizeTrackerEntries(page.trackerEntries || {}, normalizeTrackerDefinition(definition)),
+          tracker: normalizeTrackerDefinition({ ...definition, archivedLegends: [...(page.tracker?.archivedLegends || []), ...(page.tracker?.legends || []), ...(definition.archivedLegends || [])] }),
+          trackerEntries: page.trackerEntries || {},
           updatedAt: new Date().toISOString()
         })
       });
       commit({ ...state, notebooks });
     },
     setTrackerEntry(notebookId, pageId, date, entry) {
+      if (!isValidDateKey(date)) return;
       const notebooks = state.notebooks.map(book => book.id !== notebookId ? book : {
         ...book,
         pages: book.pages.map(page => {
           if (page.id !== pageId || page.type !== 'tracker') return page;
           const definition = normalizeTrackerDefinition(page.tracker || {});
           const trackerEntries = { ...(page.trackerEntries || {}) };
-          const normalized = normalizeTrackerEntry(entry, definition);
+          const previous = trackerEntries[date] || {};
+          const has = key => Object.prototype.hasOwnProperty.call(entry, key);
+          // An empty object explicitly clears a day. Partial edits retain hidden fields and archived choices.
+          let normalized = null;
+          if (Object.keys(entry).length) {
+            const activeIds = new Set(definition.legends.map(item => item.id));
+            const selected = has('legendIds') ? (normalizeTrackerEntry({ legendIds: entry.legendIds }, definition)?.legendIds || []) : (previous.legendIds || []);
+            const archived = has('legendIds') ? (previous.legendIds || []).filter(id => !activeIds.has(id)) : [];
+            normalized = normalizeTrackerEntry({
+              ...previous, ...entry, legendIds: [...selected, ...archived], updatedAt: new Date().toISOString()
+            }, definition, new Date(), true);
+          }
           if (normalized) trackerEntries[date] = normalized;
           else delete trackerEntries[date];
           return { ...page, trackerEntries, updatedAt: new Date().toISOString() };
