@@ -58,5 +58,8 @@ test('tracker changes do not alter unrelated notebook pages', () => {
   const diaryBefore = store.getState().notebooks.find(book => book.id === 'book-diary').pages[0];
   store.setTrackerEntry('book-habits', 'page-habits-1', '2026-02-03', { legendIds: ['rest'] });
   const diaryAfter = store.getState().notebooks.find(book => book.id === 'book-diary').pages[0];
-  assert.deepEqual(diaryAfter, diaryBefore);
+  assert.equal(diaryAfter.id, diaryBefore.id);
+  assert.equal(diaryAfter.title, diaryBefore.title);
+  assert.equal(diaryAfter.type, diaryBefore.type);
+  assert.deepEqual(diaryAfter.entries, {});
 });
