@@ -89,3 +89,16 @@
 .object-manager-row .icon-button{flex:0 0 auto}
 .object-manager-row>span{flex:1;min-width:0}
 .object-manager-row{gap:7px}
+/* On tall phone screens, keep the compact preset dock at the bottom and lift
+   the optional fine controls onto the empty wall. They must not obstruct
+   books/piles that sit near the lower part of the main desk. */
+@media(max-width:760px){
+ .room-camera-dock.camera-expanded .scene-camera-navigation{
+   position:absolute;bottom:40dvh;left:50%;transform:translateX(-50%);
+   width:min(350px,calc(100vw - 18px));padding:6px;
+   border:1px solid #fff9;background:#fffaf1ed;border-radius:14px;
+   box-shadow:0 6px 22px #49352540;backdrop-filter:blur(14px);
+   justify-content:center;pointer-events:auto;z-index:1;
+ }
+ .room-camera-dock.camera-expanded .scene-camera-controls{flex-wrap:nowrap}
+}
