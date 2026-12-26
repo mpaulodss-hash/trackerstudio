@@ -1,6 +1,6 @@
 /* All editing windows share a viewport-bound scroll surface. A portal keeps
    the room drawer outside the scene's clipping/touch-action boundary. */
-.fp-panel{min-width:0;min-height:0;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#bba99b transparent;overscroll-behavior:contain;scroll-padding-top:100px;scroll-padding-bottom:72px}
+.fp-panel{min-width:0;min-height:0;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#bba99b transparent;overscroll-behavior:contain;scroll-padding-top:100px;scroll-padding-bottom:18px}
 .fp-panel[data-fp-layout="managed"]{
  position:fixed!important;left:var(--fp-x)!important;top:var(--fp-y)!important;right:auto!important;bottom:auto!important;
  width:var(--fp-width)!important;height:var(--fp-height)!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
@@ -9,7 +9,7 @@
  container-type:inline-size;
 }
 .fp-panel[data-fp-layout="managed"][data-fp-mode="mobile"]{
- border-radius:17px;scrollbar-width:auto;scroll-padding-top:100px;scroll-padding-bottom:72px;
+ border-radius:17px;scrollbar-width:auto;scroll-padding-top:100px;scroll-padding-bottom:18px;
 }
 .fp-panel[data-fp-kind="drawer"]{z-index:26}
 .fp-panel[data-fp-kind="journal"][data-fp-layout="managed"]{z-index:28;background:#fffdfa;box-shadow:0 15px 40px #372a2755;display:block!important}
@@ -25,9 +25,18 @@ body:has(.modal-backdrop,.side-panel-backdrop,.theme-onboarding-backdrop){overfl
 /* The header keeps a close affordance and window controls on screen throughout
    scrolling; long headings wrap rather than forcing a horizontal crop. */
 .fp-panel[data-fp-layout="managed"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head,.theme-onboarding-heading,.fp-journal-heading){
- position:sticky;top:0;z-index:12;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px 10px;
- background:#fffaf3;border-bottom:1px solid #e7d9cc;margin:0 0 10px;padding:8px 3px 9px;box-shadow:0 5px 10px #6d513707;touch-action:pan-y;
+ position:sticky;top:0;z-index:12;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px;
+ background:#fffaf3;border-bottom:1px solid #e7d9cc;margin:0 0 8px;padding:5px 3px 7px;box-shadow:0 5px 10px #6d513707;touch-action:pan-y;
 }
+/* Title, window controls, and close button share a row on spacious windows. */
+.fp-panel[data-fp-layout="managed"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head)>.fp-tools{
+ grid-column:2;grid-row:1;justify-content:flex-end;margin:0;align-self:center
+}
+.fp-panel[data-fp-layout="managed"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head)>button:not(.fp-control){
+ grid-column:3;grid-row:1;align-self:center
+}
+.fp-panel[data-fp-layout="managed"] :is(.modal-head,.side-panel-head) h2{margin:3px 0 4px;font-size:23px;line-height:1.1}
+.fp-panel[data-fp-layout="managed"] :is(.modal-head,.side-panel-head) p{margin:0;line-height:1.25}
 .fp-panel[data-fp-kind="drawer"] .room-edit-drawer-head{background:#fcf6ee}
 .fp-panel[data-fp-kind="cover"] .modal-head{background:#fffaf5}
 .fp-panel[data-fp-kind="onboarding"] .theme-onboarding-heading{
@@ -41,7 +50,7 @@ body:has(.modal-backdrop,.side-panel-backdrop,.theme-onboarding-backdrop){overfl
  grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-top:3px;min-width:0;
 }
 .fp-panel .fp-control{
- min-height:36px;min-width:38px;border:1px solid #ddcabc;border-radius:9px;background:#fffdf8;color:#6b5147;padding:5px 8px;
+ min-height:32px;min-width:34px;border:1px solid #ddcabc;border-radius:9px;background:#fffdf8;color:#6b5147;padding:5px 8px;
  font:600 14px/1.2 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;white-space:nowrap;
 }
 .fp-panel .fp-control[hidden]{display:none!important}
@@ -59,8 +68,11 @@ body:has(.modal-backdrop,.side-panel-backdrop,.theme-onboarding-backdrop){overfl
 .fp-panel[data-fp-layout="managed"] :is(.modal-actions,.theme-onboarding-actions,.dock-actions,.book-placement-panel-tools){flex-wrap:wrap}
 .fp-panel[data-fp-layout="managed"] :is(.modal-actions,.theme-onboarding-actions)>button{max-width:100%;white-space:normal}
 .fp-panel[data-fp-layout="managed"] .modal-actions{
- position:sticky;bottom:0;z-index:9;background:#fffaf4;padding:10px 3px 8px;margin-top:15px;
+ position:static;z-index:auto;background:transparent;padding:10px 3px 8px;margin-top:15px;
 }
+/* Footer actions are part of the scroll content, never an opaque floating
+   bar covering images, records or fields. Header close stays reachable. */
+.fp-panel .theme-onboarding-footer{position:static;bottom:auto;z-index:auto}
 .fp-panel[data-fp-short="true"] .modal-actions{position:static}
 .fp-panel[data-fp-short="true"] :is(.modal-head,.side-panel-head,.room-edit-drawer-head) h2{font-size:21px;margin:4px 0}
 .fp-panel[data-fp-short="true"] :is(.modal-head,.side-panel-head,.room-edit-drawer-head){gap:3px 6px;padding-top:4px;padding-bottom:5px}
@@ -71,6 +83,20 @@ body:has(.modal-backdrop,.side-panel-backdrop,.theme-onboarding-backdrop){overfl
 .fp-panel[data-fp-layout="managed"] .room-drawer-shortcuts button{min-width:0}
 .fp-panel[data-fp-layout="managed"] :is(.room-drawer-shortcuts button,.room-drawer-shortcuts span,.scene-workbench small,.room-kit-option small,.object-manager-row>span){overflow-wrap:anywhere}
 .fp-panel[data-fp-expanded="true"] .fp-tools{justify-content:flex-end}
+/* Actual panel width changes independently of viewport width during a drag. */
+@container (max-width:560px){
+ .fp-panel[data-fp-layout="managed"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head){
+  grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:4px 2px 6px
+ }
+ .fp-panel[data-fp-layout="managed"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head)>.fp-tools{
+  grid-column:1/-1;grid-row:2;justify-content:flex-end;margin-top:3px
+ }
+ .fp-panel[data-fp-layout="managed"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head)>button:not(.fp-control){
+  grid-column:2;grid-row:1
+ }
+ .fp-panel[data-fp-layout="managed"] :is(.modal-head,.side-panel-head) h2{font-size:21px}
+ .fp-panel[data-fp-layout="managed"] :is(.modal-head,.side-panel-head) p{font-size:10px}
+}
 @container (max-width:640px){
  .fp-panel :is(.atelier-workbench,.photo-import-layout,.object-studio-layout){grid-template-columns:minmax(0,1fr)}
  .fp-panel #notebook-form{display:block}
@@ -117,5 +143,80 @@ body:has(.modal-backdrop,.side-panel-backdrop,.theme-onboarding-backdrop){overfl
 .journal-inspector.is-grid-selected .fp-journal-heading{order:-3}
 .journal-inspector.is-grid-selected .journal-inspector-section:nth-child(2){order:1;border-top:1px solid #ded4c9;padding-top:14px;margin-top:14px}
 .journal-inspector.is-grid-selected .journal-inspector-section:last-child{order:-1;border-top:0;padding-top:0;margin-top:0}
-.fp-panel[data-fp-layout="managed"]{scroll-padding-top:calc(var(--fp-head-height,100px) + 8px);scroll-padding-bottom:calc(var(--fp-foot-height,44px) + 12px)}
+.fp-panel[data-fp-layout="managed"]{scroll-padding-top:calc(var(--fp-head-height,100px) + 8px);scroll-padding-bottom:18px}
 .fp-panel[data-fp-short="true"]{scroll-padding-bottom:12px}
+
+/* Catalog intrinsic-size containment. Previously a nowrap category row
+   inflated its grid track, clipping two of the three tabs at narrow widths.
+   All tracks now shrink to the actual resizable panel's content width. */
+.fp-panel[data-fp-layout="managed"] .room-asset-picker{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0;max-width:100%
+}
+.fp-panel[data-fp-layout="managed"] .room-asset-picker>:where(*),
+.fp-panel[data-fp-layout="managed"] .room-asset-picker details,
+.fp-panel[data-fp-layout="managed"] .room-asset-picker :is([data-decor-catalog],.decor-catalog-toolbar,.decor-search,.decor-category-list,.scene-catalog-group,.scene-catalog-picker){
+ box-sizing:border-box;min-width:0;width:100%;max-width:100%
+}
+.fp-panel[data-fp-layout="managed"] .room-asset-picker details{
+ padding:8px;overflow-wrap:anywhere
+}
+.fp-panel[data-fp-layout="managed"] .room-create-options{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0
+}
+.fp-panel[data-fp-layout="managed"] .room-create-options button{
+ display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto auto;
+ align-items:center;align-content:center;justify-items:start;gap:1px 7px;min-width:0;max-width:100%;min-height:49px;
+ padding:6px 8px;line-height:1.15
+}
+.fp-panel[data-fp-layout="managed"] .room-create-options button>span{grid-column:1;grid-row:1/span 2;align-self:center}
+.fp-panel[data-fp-layout="managed"] .room-create-options button>strong,.fp-panel[data-fp-layout="managed"] .room-create-options button>small{
+ grid-column:2;min-width:0;max-width:100%;overflow-wrap:anywhere
+}
+.fp-panel[data-fp-layout="managed"] .decor-catalog-toolbar{
+ position:static;top:auto;z-index:auto;padding:5px 0 4px;background:transparent;backdrop-filter:none
+}
+.fp-panel[data-fp-layout="managed"] .decor-search input{flex:1 1 0;min-width:0;width:100%;max-width:100%}
+.fp-panel[data-fp-layout="managed"] .decor-category-list{
+ display:flex;flex-wrap:wrap;overflow:visible;gap:4px;padding:6px 0 3px
+}
+.fp-panel[data-fp-layout="managed"] .decor-category-list button{
+ flex:0 1 auto;min-width:0;max-width:100%;min-height:29px;padding:4px 8px;white-space:normal;overflow-wrap:anywhere;line-height:1.2
+}
+.fp-panel[data-fp-layout="managed"] .scene-catalog-group h3{margin:8px 0 5px}
+.fp-panel[data-fp-layout="managed"] .scene-catalog-picker{
+ display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr));gap:6px
+}
+.fp-panel[data-fp-layout="managed"] .scene-catalog-picker button{min-width:0;max-width:100%;min-height:94px;padding:5px;gap:3px}
+.fp-panel[data-fp-layout="managed"] .scene-catalog-preview{height:60px!important}
+.fp-panel[data-fp-layout="managed"] .scene-catalog-preview :is(svg,img,.room-pictorial-art){width:min(100%,72px);height:60px;max-width:100%}
+.fp-panel[data-fp-mode="mobile"] .decor-category-list button{min-height:44px}
+@container (max-width:520px){
+ .fp-panel[data-fp-layout="managed"] .room-create-options button{
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;justify-items:center;text-align:center;align-content:center;min-height:55px;padding:5px 3px
+ }
+ .fp-panel[data-fp-layout="managed"] .room-create-options button>span{
+  grid-column:1;grid-row:1;width:22px;height:22px;border-radius:7px;font-size:15px
+ }
+ .fp-panel[data-fp-layout="managed"] .room-create-options button>strong{
+  grid-column:1;grid-row:2;font-size:11px;line-height:1.15;text-align:center
+ }
+ /* Descriptive microcopy is redundant with the titles. Keep it accessible
+    without reserving a third text line on a narrow floating panel. */
+ .fp-panel[data-fp-layout="managed"] .room-create-options button>small{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+ }
+ .fp-panel[data-fp-layout="managed"] .room-asset-picker details{padding:6px}
+ .fp-panel[data-fp-layout="managed"] .decor-category-list button{font-size:10px;padding:4px 7px}
+}
+@container (max-width:290px){
+ .fp-panel[data-fp-layout="managed"] .room-create-options{gap:4px}
+ .fp-panel[data-fp-layout="managed"] .room-create-options button>strong{font-size:10px}
+ .fp-panel[data-fp-layout="managed"] .scene-catalog-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Phones expose only the expand/retract control beside the close button, so
+   keep this shorter header on one row even though the desktop drag strip wraps. */
+@container (max-width:560px){
+ .fp-panel[data-fp-layout="managed"][data-fp-mode="mobile"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head){grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+ .fp-panel[data-fp-layout="managed"][data-fp-mode="mobile"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head)>.fp-tools{grid-column:2;grid-row:1;margin:0}
+ .fp-panel[data-fp-layout="managed"][data-fp-mode="mobile"] :is(.room-edit-drawer-head,.side-panel-head,.modal-head)>button:not(.fp-control){grid-column:3;grid-row:1}
+}

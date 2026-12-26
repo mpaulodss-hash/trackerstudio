@@ -227,9 +227,13 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const boardSnapshot=(await getState(page)).life.board;
   await boardEditor.locator('[data-wall-layout-preset]').selectOption('side');
   assert.equal((await getState(page)).life.board.wallLayout.photos.w,57);
+  await boardEditor.locator('[data-wall-layout-select="checklist"]').click();
+  await boardEditor.locator('[data-wall-layout-field="w"]').fill('31');await boardEditor.locator('[data-wall-layout-form] button[type="submit"]').click();
+  assert.equal((await getState(page)).life.board.wallLayout.checklist.w,31);
   await captureReview(page,'14-editor-mural-previa');
   await page.locator('.life-heading [data-route="desk"]').click();await page.locator('[data-camera="board"]').click();
   assert.equal(await page.locator('.scene-world [data-wall-widget="photos"]').evaluate(e=>e.style.getPropertyValue('--widget-w')),'57%');
+  assert.equal(await page.locator('.scene-world [data-wall-widget="checklist"]').evaluate(e=>e.style.getPropertyValue('--widget-w')),'31%');
   await assertMuralFits(page);await captureReview(page,'14b-mural-na-parede');
   await page.locator('.scene-world .lb-wall-check').click();await openTab(page,'board');
   await page.locator('[data-wall-layout-reset]').first().click();
@@ -480,7 +484,8 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   activeReviewPage=laptop;
   if(visualReview)await laptop.clock.setFixedTime(new Date('2026-12-26T15:00:00Z'));
   await laptop.goto(origin);await laptop.locator('label.theme-kit-card').filter({has:laptop.locator('input[value="rose"]')}).click();await laptop.locator('[data-theme-onboarding-apply]').click();
-  await laptop.locator('[data-scene-world]').waitFor();
+  await laptop.locator('[data-scene-world]').waitFor();assert.equal((await getState(laptop)).scene.camera.overview,true);
+  await laptop.locator('[data-camera="desk"]').click();
   const laptopGeometry=await laptop.evaluate(()=>{const stage=document.querySelector('.scene-stage'),world=document.querySelector('[data-scene-world]');return {factor:world.offsetWidth/stage.clientWidth,height:stage.clientHeight};});
   assert.ok(laptopGeometry.factor>=1.11&&laptopGeometry.factor<=1.16);assert.ok(laptopGeometry.height>=626);
   const laptopBefore=(await getState(laptop)).scene;
@@ -516,7 +521,10 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await laptop.locator('[data-action="add-room-object"]').click();
   const catalogPanel=laptop.locator('.modal-card[data-fp-layout="managed"]').last();await assertPanelBounds(catalogPanel,'laptop catalog');
   await catalogPanel.locator('[data-fp-action="expand"]').click();await laptop.waitForFunction(()=>document.querySelector('.modal-card[data-fp-expanded="true"]'));
-  await assertPanelBounds(catalogPanel,'expanded catalog');await captureReview(laptop,'15-catalogo-tela-cheia');
+  await assertPanelBounds(catalogPanel,'expanded catalog');
+  const firstDecor=catalogPanel.locator('[data-decor-item]').first();
+  const unclipped=await firstDecor.evaluate(el=>{const r=el.getBoundingClientRect(),panel=el.closest('.modal-card').getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height*.88);return r.bottom<=panel.bottom-2&&el.contains(hit);});
+  assert.ok(unclipped,'expanded catalog shows a complete selectable card without footer overlap');await captureReview(laptop,'15-catalogo-tela-cheia');
   await catalogPanel.locator('[data-fp-action="expand"]').click();await assertPanelBounds(catalogPanel,'restored catalog');
   const moveHandle=await catalogPanel.locator('[data-fp-action="move"]').boundingBox(),moveBefore=await catalogPanel.boundingBox();
   await laptop.mouse.move(moveHandle.x+moveHandle.width/2,moveHandle.y+moveHandle.height/2);await laptop.mouse.down();await laptop.mouse.move(moveHandle.x+moveHandle.width/2-80,moveHandle.y+moveHandle.height/2+22,{steps:8});await laptop.mouse.up();
@@ -524,7 +532,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await assertPanelBounds(catalogPanel,'moved catalog');
   const resizeHandle=await catalogPanel.locator('[data-fp-action="resize"]').boundingBox();
   await laptop.mouse.move(resizeHandle.x+resizeHandle.width/2,resizeHandle.y+resizeHandle.height/2);await laptop.mouse.down();await laptop.mouse.move(resizeHandle.x+resizeHandle.width/2-80,resizeHandle.y+resizeHandle.height/2-40,{steps:8});await laptop.mouse.up();
-  await assertPanelBounds(catalogPanel,'resized catalog');const resizedPanel=await catalogPanel.boundingBox();assert.ok(Math.abs(resizedPanel.width-movedPanel.width)>5||Math.abs(resizedPanel.height-movedPanel.height)>5,'catalog can be resized');await captureReview(laptop,'15b-menu-movido');
+  await assertPanelBounds(catalogPanel,'resized catalog');assert.ok(await catalogPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+3),'narrow catalog does not overflow horizontally');assert.ok(await catalogPanel.locator('.room-asset-picker').evaluate(el=>el.scrollWidth<=el.clientWidth+2));const resizedPanel=await catalogPanel.boundingBox();assert.ok(Math.abs(resizedPanel.width-movedPanel.width)>5||Math.abs(resizedPanel.height-movedPanel.height)>5,'catalog can be resized');await captureReview(laptop,'15b-menu-movido');
   await catalogPanel.locator('[data-fp-action="reset"]').click();
   await laptop.locator('[data-decor-search]').fill('passadeira');
   await laptop.locator('[data-decor-item][data-art="atelier-linen-mat"]').click();
@@ -600,7 +608,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await laptop.locator('details.page-meta-card > summary').click();
   const meta=laptop.locator('#page-metadata-form');await meta.locator('[name="pageTitle"]').fill('Primeira memória');await meta.locator('[name="pageTopic"]').fill('Viagem de teste');
   await meta.locator('[name="writtenDate"]').fill('2026-12-10');await meta.locator('[name="referenceDate"]').fill('2026-12-03');await meta.locator('button[type="submit"]').click();
-  await laptop.locator('[data-diary-text]').fill('Primeira anotação sintética.');await laptop.locator('[data-action="turn-page"][data-delta="1"]').click();
+  await laptop.locator('[data-diary-text]').fill('Primeira anotação sintética.');await laptop.locator('.book-page-nav [data-action="turn-page"][data-delta="1"]').click();
   await laptop.waitForFunction(()=>document.querySelector('.book-page-counter')?.textContent.includes('Folha 2 de 6'));
   await laptop.locator('[data-diary-text]').fill('Segunda anotação sintética.');
   await laptop.locator('#page-jump-form [name="number"]').fill('1');await laptop.locator('#page-jump-form button[type="submit"]').click();

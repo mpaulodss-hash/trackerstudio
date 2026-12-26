@@ -23,9 +23,14 @@ test('normal magic room has clickable living glass, all day/night views, motion,
   await page.locator('[data-theme-onboarding-apply]').click();
   await page.locator('.scene-window-live .weather-window-button').waitFor();
   assert.equal(await page.locator('.scene-stage.is-decorating').count(),0);
+  assert.equal(await page.locator('.scene-stage').getAttribute('data-view-overview'),'true');
   assert.equal(await page.locator('.scene-window-live .weather-window-caption').count(),0);
   const glass=page.locator('.scene-window-live .weather-window-button');
   assert.match(await glass.locator('.weather-pictorial-day').getAttribute('href'),/room-view-magic\.webp/);
+  const sceneMotion=glass.locator('.outdoor-fireflies');await sceneMotion.waitFor({state:'attached'});
+  assert.match(await sceneMotion.evaluate(e=>getComputedStyle(e).animationName),/outdoor-firefly-drift/);
+  await page.waitForFunction(el=>el.getAnimations().some(a=>a.playState==='running'&&Number(a.currentTime)>100),await sceneMotion.elementHandle());
+
   await page.waitForFunction(()=>document.querySelector('.prop-window .room-pictorial-art')?.dataset.rasterReady==='true');
   assert.ok(await glass.evaluate(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e.contains(hit);}));
   if(process.env.TRACKER_VISUAL_REVIEW==='1'){await mkdir('test-results/visual-review',{recursive:true});await page.screenshot({path:'test-results/visual-review/20-janela-magica-normal.png',animations:'disabled'});}

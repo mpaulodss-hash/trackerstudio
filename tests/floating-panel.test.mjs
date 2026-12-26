@@ -51,3 +51,14 @@ test('only fixed panel type geometry and expansion flags persist, corrupt values
  assert.ok(!JSON.stringify(prefs).includes('private'));assert.ok(!JSON.stringify(prefs).includes('secret'));
  assert.deepEqual(normalizePanelPreferences(null),{version:1,panels:{}});
 });
+
+test('catalog and footer stylesheet prevents intrinsic track overflow and overlaying form content',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const css=readFileSync(new URL('../src/floating-panel.css',import.meta.url),'utf8');
+ assert.match(css,/\.modal-actions\{\s*position:static;/,'modal footer participates in scroll flow');
+ assert.match(css,/\.theme-onboarding-footer\{position:static/,'onboarding footer participates in scroll flow');
+ assert.match(css,/\.room-asset-picker\{\s*display:grid;grid-template-columns:minmax\(0,1fr\)/,'catalog track can shrink');
+ assert.match(css,/\.decor-category-list\{\s*display:flex;flex-wrap:wrap;overflow:visible/,'category chips wrap rather than clipping');
+ assert.match(css,/\.room-create-options\{\s*display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,'all three sections retain equal shrinkable tracks');
+ assert.match(css,/@container \(max-width:520px\)/,'narrow resizable panels have compact responsive tab layout');
+});

@@ -14,7 +14,7 @@ const FIXTURE_POSITIONS=Object.freeze({
   shelf:{x:14,y:34},
   wall:{x:47,y:18},
   plant:{x:87,y:56},
-  clock:{x:68,y:17}
+  clock:{x:63.2,y:17}
 });
 
 // Persist this flag only on explicit choice/dismissal. Old backups without it do not get interrupted.
@@ -62,7 +62,7 @@ function isStockObject(object,stock){
 function resetFixture(id,old,kit) {
   return {
     ...old,id,type:'hotspot',
-    ...FIXTURE_POSITIONS[id],scale:1,rotation:0,visible:true,
+    ...FIXTURE_POSITIONS[id],scale:id==='clock'?.85:1,rotation:0,visible:true,
     ...(id==='plant'?{art:kit==='rose'?'garden-orchid':'plant-pothos'}:{}),
     ...fixtureKitDefaults(kit,id)
   };
@@ -173,6 +173,9 @@ export function attachThemeOnboarding(app,{store,getState,view,render,showToast=
     const resetLayout=was==='first'||data.get('room-theme-layout')==='reset';
     const patch=themeSelectionPatch(getState().scene,kit,{resetLayout});
     if(!patch){showError(Error('Escolha um dos estilos disponíveis.'));return;}
+    // A newly initialized desktop room should reveal the full shelf and window.
+    // The portrait phone keeps the immersive panoramic view; existing custom rooms stay untouched.
+    if(resetLayout&&(doc?.defaultView?.innerWidth||0)>760)patch.camera={x:50,y:50,zoom:1,overview:true};
     view.themeOnboarding=null;
     try{store.applyRoomTheme(patch,{landscape:resetLayout?({rose:'garden',clean:'city',medieval:'forest',magic:'magic',christmas:'winter',illustrated:'field'}[kit]||'field'):undefined});}
     catch(error){view.themeOnboarding=was;showError(error);return;}
