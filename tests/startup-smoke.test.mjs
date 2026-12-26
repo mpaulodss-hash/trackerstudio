@@ -12,7 +12,7 @@ function createDocumentStub() {
   const app = {
     html: '',
     listeners: {},
-    addEventListener(type, handler) { this.listeners[type] = handler; },
+    addEventListener(type, handler) { (this.listeners[type] ||= []).push(handler); },
     set innerHTML(value) { this.html = value; },
     get innerHTML() { return this.html; }
   };
@@ -27,7 +27,7 @@ function createDocumentStub() {
 }
 
 test('main app performs an initial render with the expected workspace', async () => {
-  const source = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8').replace(/^import '\.\/styles\.css';\s*/m, '');
+  const source = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8').replace(/^import '\.\/(?:styles|journal-editor)\.css';\s*/gm, '');
   fs.writeFileSync(mainPath, source);
   const stubs = createDocumentStub();
   const previous = { document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage };
@@ -41,6 +41,16 @@ test('main app performs an initial render with the expected workspace', async ()
     assert.equal((stubs.app.innerHTML.match(/class="scene-object notebook-object/g) || []).length, 4);
     assert.equal((stubs.app.innerHTML.match(/class="scene-object scene-hotspot/g) || []).length, 5);
     assert.match(stubs.app.innerHTML, /Próximos momentos/);
+    function click(action, dataset = {}) {
+      const target = { dataset: { action, ...dataset }, classList: { contains: () => false }, closest(selector) { return selector === '[data-action]' ? this : null; } };
+      for (const handler of stubs.app.listeners.click || []) handler({ target, preventDefault() {} });
+    }
+    click('open-page', { bookId: 'book-habits', pageId: 'page-habits-1' });
+    assert.match(stubs.app.innerHTML, /journal-grid/);
+    assert.match(stubs.app.innerHTML, /data-action="edit-tracker-entry"/);
+    click('journal-toggle');
+    assert.match(stubs.app.innerHTML, /Concluir edição/);
+    assert.doesNotMatch(stubs.app.innerHTML, /data-action="edit-tracker-entry"/);
   } finally {
     globalThis.document = previous.document;
     globalThis.window = previous.window;
