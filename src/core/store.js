@@ -1,5 +1,7 @@
 import { createTrackerDefinition, normalizeTrackerDefinition, normalizeTrackerEntries, normalizeTrackerEntry, isValidDateKey } from '../features/tracker-engine.js';
 
+import { normalizeJournalLayout, normalizePageSymbol, layoutImageChars, JOURNAL_IMAGE_BUDGET } from '../features/journal-editor.js';
+
 export const STORAGE_KEY = 'tracker-studio:prototype:v1';
 export const SCHEMA_VERSION = 1;
 
@@ -86,11 +88,13 @@ function cleanNotebook(book) {
   const pages = Array.isArray(book.pages) ? book.pages.filter(Boolean).slice(0, 500).map(page => ({
     id: String(page.id || makeId('page')).slice(0, 80),
     title: String(page.title || 'Página sem título').slice(0, 90),
+    ...(page.symbol ? { symbol: normalizePageSymbol(page.symbol) } : {}),
     type: ['tracker', 'diary', 'finance', 'reading', 'goals', 'gallery', 'notes'].includes(page.type) ? page.type : 'notes',
     subtitle: String(page.subtitle || '').slice(0, 150),
     updatedAt: String(page.updatedAt || new Date().toISOString()),
     entries: page.entries && typeof page.entries === 'object' ? page.entries : {},
     ...(page.type === 'tracker' ? {
+      journal: normalizeJournalLayout(page.journal),
       tracker: normalizeTrackerDefinition(page.tracker || {}, new Date()),
       trackerEntries: normalizeTrackerEntries(page.trackerEntries || page.entries?.days || {}, normalizeTrackerDefinition(page.tracker || {}, new Date()))
     } : {})
@@ -169,9 +173,14 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
   }
 
   const getState = () => structuredClone(state);
-  const commit = (next) => {
-    state = normalizeState({ ...next, updatedAt: new Date().toISOString() });
-    try { storage?.setItem(key, JSON.stringify(state)); } catch (error) { console.warn('Tracker storage write failed', error); }
+  const commit = (next, requireSave = false) => {
+    const normalized = normalizeState({ ...next, updatedAt: new Date().toISOString() });
+    try { storage?.setItem(key, JSON.stringify(normalized)); }
+    catch (error) {
+      if (requireSave) throw new Error('Armazenamento cheio ou indisponível. Exclua uma imagem ou exporte um backup.');
+      console.warn('Tracker storage write failed', error);
+    }
+    state = normalized;
     for (const listener of listeners) listener(getState());
     return getState();
   };
@@ -192,10 +201,28 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
       commit({ ...state, notebooks: state.notebooks.filter(book => book.id !== id), scene: { ...state.scene, objects: Object.fromEntries(Object.entries(state.scene.objects).filter(([, object]) => object.notebookId !== id)) } });
     },
     addPage(notebookId, input) {
-      const page = { id: input.id || makeId('page'), title: String(input.title || 'Nova página'), type: input.type || 'notes', subtitle: input.subtitle || '', updatedAt: new Date().toISOString(), entries: {}, ...(input.type === 'tracker' ? { tracker: createTrackerDefinition() , trackerEntries: {} } : {}) };
+      const page = { id: input.id || makeId('page'), title: String(input.title || 'Nova página'), type: input.type || 'notes', ...(normalizePageSymbol(input.symbol) ? {symbol:normalizePageSymbol(input.symbol)} : {}), subtitle: input.subtitle || '', updatedAt: new Date().toISOString(), entries: {}, ...(input.type === 'tracker' ? { tracker: createTrackerDefinition(), trackerEntries: {}, journal: normalizeJournalLayout() } : {}) };
       const notebooks = state.notebooks.map(book => book.id === notebookId ? { ...book, pages: [...book.pages, page] } : book);
       commit({ ...state, notebooks });
       return page;
+    },
+    updateTrackerLayout(notebookId, pageId, layout, patch = {}) {
+      const existing = state.notebooks.find(book => book.id === notebookId)?.pages.find(page => page.id === pageId);
+      if (!existing || existing.type !== 'tracker') throw new Error('Página não encontrada.');
+      const rawImages = layoutImageChars(layout);
+      const otherImages = state.notebooks.reduce((n,book) => n + book.pages.reduce((sum,page) => sum + (book.id === notebookId && page.id === pageId ? 0 : layoutImageChars(page.journal)),0),0);
+      if (rawImages + otherImages > JOURNAL_IMAGE_BUDGET) throw new Error('Limite de imagens locais atingido. Remova uma imagem antes de importar outra.');
+      const journal = normalizeJournalLayout(layout);
+      if (layoutImageChars(journal) !== rawImages) throw new Error('Uma imagem não pôde ser salva. Escolha outro arquivo.');
+      const notebooks = state.notebooks.map(book => book.id !== notebookId ? book : {
+        ...book, pages: book.pages.map(page => page.id === pageId ? {
+          ...page, journal,
+          ...(Object.hasOwn(patch,'title') ? { title: String(patch.title || 'Minha página').slice(0,90) } : {}),
+          ...(Object.hasOwn(patch,'symbol') ? { symbol: normalizePageSymbol(patch.symbol) } : {}),
+          updatedAt: new Date().toISOString()
+        } : page)
+      });
+      return commit({ ...state, notebooks }, true);
     },
     updateTrackerDefinition(notebookId, pageId, definition) {
       const notebooks = state.notebooks.map(book => book.id !== notebookId ? book : {
@@ -251,3 +278,4 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     reset() { return commit(createDefaultState()); }
   };
 }
+
