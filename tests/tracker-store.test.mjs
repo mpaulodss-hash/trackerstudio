@@ -40,7 +40,7 @@ test('tracker entry and definition changes persist across reloads', () => {
   assert.equal(reloaded.tracker.year, 2027);
   assert.equal(reloaded.tracker.allowMultiple, false);
   assert.equal(reloaded.tracker.numericField.label, 'Horas');
-  assert.deepEqual(reloaded.trackerEntries['2026-12-25'].legendIds, ['done']);
+  assert.deepEqual(reloaded.trackerEntries['2026-12-25'].legendIds, ['done', 'rest']);
   assert.equal(reloaded.trackerEntries['2026-12-25'].value, 7.5);
   assert.equal(reloaded.trackerEntries['2026-12-25'].note, 'Dia tranquilo');
 });
@@ -62,4 +62,74 @@ test('tracker changes do not alter unrelated notebook pages', () => {
   assert.equal(diaryAfter.title, diaryBefore.title);
   assert.equal(diaryAfter.type, diaryBefore.type);
   assert.deepEqual(diaryAfter.entries, {});
+});
+
+
+
+test('switching selection mode never rewrites history, including after reload', () => {
+  const storage = memoryStorage();
+  const id = 'book-habits', pageId = 'page-habits-1', date = '2026-03-01';
+  let store = createStore(storage);
+  const getPage = () => store.getState().notebooks.find(b => b.id === id).pages[0];
+  store.setTrackerEntry(id, pageId, date, { legendIds: ['done', 'rest'] });
+  store.updateTrackerDefinition(id, pageId, { ...getPage().tracker, allowMultiple: false });
+  store.setTrackerEntry(id, pageId, date, { note: 'nota editada' });
+  store.setTrackerEntry(id, pageId, '2026-03-02', { legendIds: ['done', 'rest'] });
+  store = createStore(storage);
+  assert.deepEqual(getPage().trackerEntries[date].legendIds, ['done', 'rest']);
+  assert.deepEqual(getPage().trackerEntries['2026-03-02'].legendIds, ['done']);
+  store.updateTrackerDefinition(id, pageId, { ...getPage().tracker, allowMultiple: true });
+  assert.deepEqual(getPage().trackerEntries[date].legendIds, ['done', 'rest']);
+});
+
+test('archiving and restoring a legend preserves records and metadata', () => {
+  const storage = memoryStorage();
+  let store = createStore(storage);
+  const id = 'book-habits', pageId = 'page-habits-1', date = '2026-03-01';
+  const getPage = () => store.getState().notebooks.find(b => b.id === id).pages[0];
+  const original = getPage().tracker;
+  store.setTrackerEntry(id, pageId, date, { legendIds: ['rest'] });
+  store.updateTrackerDefinition(id, pageId, { ...original, legends: original.legends.filter(l => l.id !== 'rest') });
+  store = createStore(storage);
+  assert.deepEqual(getPage().trackerEntries[date].legendIds, ['rest']);
+  assert.equal(getPage().tracker.archivedLegends.find(l => l.id === 'rest').label, 'Descanso');
+  store.setTrackerEntry(id, pageId, date, { note: 'ainda salvo' });
+  store.updateTrackerDefinition(id, pageId, original);
+  assert.deepEqual(getPage().trackerEntries[date].legendIds, ['rest']);
+  assert.equal(getPage().tracker.archivedLegends.some(l => l.id === 'rest'), false);
+});
+
+test('editing a note with numeric input hidden preserves the prior value', () => {
+  const storage = memoryStorage();
+  let store = createStore(storage);
+  const id = 'book-habits', pageId = 'page-habits-1', date = '2026-03-01';
+  const getPage = () => store.getState().notebooks.find(b => b.id === id).pages[0];
+  store.updateTrackerDefinition(id, pageId, { ...getPage().tracker, numericField: { enabled: true, label: 'Horas' } });
+  store.setTrackerEntry(id, pageId, date, { value: '7.5', note: 'antes' });
+  store.updateTrackerDefinition(id, pageId, { ...getPage().tracker, numericField: { enabled: false, label: 'Horas' } });
+  store.setTrackerEntry(id, pageId, date, { note: 'depois' });
+  store = createStore(storage);
+  store.updateTrackerDefinition(id, pageId, { ...getPage().tracker, numericField: { enabled: true, label: 'Horas' } });
+  assert.equal(getPage().trackerEntries[date].value, 7.5);
+  assert.equal(getPage().trackerEntries[date].note, 'depois');
+  store.setTrackerEntry(id, pageId, date, { value: '' });
+  assert.equal(getPage().trackerEntries[date].value, null);
+});
+
+test('fresh and invalid storage initialize trackers before first interaction', () => {
+  const storage = memoryStorage();
+  const getTracker = store => store.getState().notebooks.find(b => b.id === 'book-habits').pages[0].tracker;
+  assert.equal(getTracker(createStore(storage)).legends.length, 3);
+  storage.setItem('tracker-studio:prototype:v1', 'not-json');
+  assert.equal(getTracker(createStore(storage)).legends.length, 3);
+});
+
+test('invalid day cannot be saved and note-only day stays available', () => {
+  const store = createStore(memoryStorage());
+  const id = 'book-habits', pageId = 'page-habits-1';
+  store.setTrackerEntry(id, pageId, '2026-02-29', { note: 'invalid' });
+  store.setTrackerEntry(id, pageId, '2026-02-28', { note: 'válido' });
+  const entries = store.getState().notebooks.find(b => b.id === id).pages[0].trackerEntries;
+  assert.deepEqual(Object.keys(entries), ['2026-02-28']);
+  assert.equal(entries['2026-02-28'].note, 'válido');
 });
