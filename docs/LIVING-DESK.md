@@ -62,3 +62,8 @@ Os scripts `npm run check:android` (validação sem gerar diretório) e `npm run
 ## Fluidez da câmera e acesso pelo toque
 
 Os comandos de câmera atualizam apenas as variáveis CSS do cenário e os controles, em vez de substituir a árvore da sala. Assim, a transição entre estante, mural, mesa e janela pode acontecer continuamente e o foco do teclado não é perdido. Setas de exploração permitem mover a visão sem depender de arrastar (inclusive para cima/baixo após aproximar), com indicação do enquadramento ativo, zoom e limites. As áreas de toque das setas e do zoom no celular têm pelo menos 44 × 44 px. O enquadramento não altera a configuração dos objetos e permanece salvo no aparelho. A intenção de reduzir movimento continua respeitada.
+
+
+## Revisão visual com dados sintéticos
+
+O CI pode guardar capturas da mesa original e da Mesa Viva, estante, finanças, folha e ateliê de capa, além de vistas móveis, em um artefato de revisão separado do bundle de produção. São imagens do navegador de testes isolado, não registram dados reais, e expiram após sete dias. Para obter as mesmas capturas em uma máquina com Chrome instalado: `TRACKER_VISUAL_REVIEW=1 npm run test:browser`. As capturas são uma ajuda de inspeção; aprovação da suíte não equivale à aprovação estética pelo usuário.

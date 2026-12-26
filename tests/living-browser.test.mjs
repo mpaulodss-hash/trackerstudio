@@ -10,6 +10,16 @@ const enabled=process.env.CI==='true'||process.env.TRACKER_BROWSER_TEST==='1'||p
 const cwd=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const origin='http://127.0.0.1:4187';
 const getState=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')));
+// Visual QA artifacts are opt-in and contain only this isolated, synthetic browser context.
+const visualReview=process.env.TRACKER_VISUAL_REVIEW==='1';
+async function captureReview(page,name){
+ if(!visualReview)return;
+ const folder=path.join(cwd,'test-results','visual-review');
+ await fs.mkdir(folder,{recursive:true});
+ await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0);});
+ await page.screenshot({path:path.join(folder,name+'.png'),animations:'disabled',fullPage:false});
+}
+
 async function waitServer(child){
  for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error('Vite exited before browser test');try{if((await fetch(origin)).ok)return;}catch{}await delay(100);}
  throw Error('Vite did not become available');
@@ -38,14 +48,17 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const day=await page.evaluate(()=>{const z=new Date();return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')});
   await context.route('https://api.open-meteo.com/**',r=>r.fulfill({json:{timezone:'America/Sao_Paulo',current:{time:day+'T12:00',temperature_2m:26,apparent_temperature:27,weather_code:0,is_day:1},hourly:{time:[day+'T12:00',day+'T13:00'],temperature_2m:[26,27],weather_code:[0,2],precipitation_probability:[0,15],is_day:[1,1]},daily:{time:[day],sunrise:[day+'T06:10'],sunset:[day+'T18:20'],temperature_2m_min:[18],temperature_2m_max:[28],weather_code:[2]}},headers:{'access-control-allow-origin':'*'}}));
   await page.goto(origin);await page.locator('.rose-scene-book').first().waitFor();
+  await captureReview(page,'01-original-rose-desktop');
   await page.locator('[data-action="enable-layered"]').click();
   await page.locator('[data-scene-world]').waitFor();assert.equal(await page.locator('.lb-wall-board').count(),1);
+  await captureReview(page,'02-mesa-viva-desktop');
   let state=await getState(page);assert.equal(state.scene.theme,'rose-layered');const original=state.scene.objects;
   await page.evaluate(()=>{window.__auditWorld=document.querySelector('[data-scene-world]');});
   await page.locator('[data-camera="shelf"]').click();assert.ok((await getState(page)).scene.camera.x<50);
   assert.equal(await page.evaluate(()=>window.__auditWorld===document.querySelector('[data-scene-world]')),true,'camera preserves the room DOM for smooth transitions');
   assert.equal(await page.locator('[data-camera="shelf"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.evaluate(()=>document.activeElement?.dataset.camera),'shelf');
+  await captureReview(page,'03-estante-desktop');
   const beforeNudge=(await getState(page)).scene.camera;await page.locator('[data-camera="right"]').click();assert.ok((await getState(page)).scene.camera.x>beforeNudge.x);
   assert.deepEqual((await getState(page)).scene.objects,original);
   await page.locator('[data-camera="desk"]').click();
@@ -81,6 +94,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await bill.locator('[name="name"]').fill('Conta sintética');await bill.locator('[name="amount"]').fill('123,45');await bill.locator('button[type="submit"]').click();
   await page.locator('.fin-bill-row').filter({hasText:'Conta sintética'}).waitFor();
   assert.match(await page.locator('.fin-summary-open').innerText(),/123,45/);
+  await captureReview(page,'04-financas-desktop');
   await page.locator('[data-finance-action="pay"]').first().click();assert.match(await page.locator('.fin-summary-open').innerText(),/0,00/);
   // Weather integration exercises actual form/network/render/cache against fixture.
   await openTab(page,'weather');await page.locator('[data-weather-action="landscape"][data-value="magic"]').click();assert.equal((await getState(page)).life.weather.landscape,'magic');
@@ -99,6 +113,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('[data-photo-field="title"]').fill('Tracker sintético');await page.locator('[data-photo-legend-field="label"]').first().fill('Dia registrado');await page.locator('[data-photo-field="accepted"]').check();
   await page.locator('[data-photo-submit]').click();await page.locator('.journal-grid').waitFor();
   const imported=(await getState(page)).notebooks.find(b=>b.id==='book-habits').pages.find(p=>p.title==='Tracker sintético');assert.ok(imported);assert.deepEqual(imported.trackerEntries,{});
+  await captureReview(page,'05-folha-desktop');
   await page.locator('[data-action="journal-toggle"]').click();await page.locator('.life-asset-picker[data-asset-picker="journal"] summary').click();await page.locator('[data-asset-picker-mode="journal"]').first().click();
   assert.ok((await getState(page)).notebooks.find(b=>b.id==='book-habits').pages.find(p=>p.id===imported.id).journal.objects.some(o=>o.kind==='image'));
   await page.locator('[data-action="journal-toggle"]').click();
@@ -106,6 +121,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   // Capa with a new text layer can actually be saved, after live interaction.
   await page.locator('.page-heading [data-action="open-notebook"]').click();await page.locator('[data-action="edit-notebook"]').click();
   await page.locator('[name="bindingType"]').selectOption('spiral');await page.locator('[name="bindingRibbon"]').selectOption('double');assert.ok(await page.locator('#rose-cover-preview .book-binding-ring').count()===14);
+  await captureReview(page,'06-atelie-capa-desktop');
   await page.locator('.life-asset-picker[data-asset-picker="cover"] summary').click();await page.locator('[data-asset-picker-mode="cover"]').first().click();
   await page.locator('[data-cover-command="add-text"]').click();await page.locator('[data-layer-field="text"]').fill('Capa sintética');await page.locator('[data-layer-field="text"]').press('Tab');
   await page.locator('#notebook-form button[type="submit"]').click();
@@ -140,9 +156,11 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   // Emulate a phone-sized viewport without writing any real user records.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   await mobile.goto(origin);await mobile.locator('[data-action="enable-layered"]').click();await mobile.locator('.scene-camera-controls').waitFor();
+  await captureReview(mobile,'07-mesa-viva-mobile');
   const pan=mobile.locator('[data-camera="right"]');const panBox=await pan.boundingBox();assert.ok(panBox.width>=44&&panBox.height>=44,'mobile pan touch target');await pan.tap();assert.ok((await getState(mobile)).scene.camera.x>50);
   await mobile.locator('.mobile-nav [data-life-tab="overview"]').click();await mobile.locator('.life-tabs [data-life-tab="finance"]').click();await mobile.locator('.life-finance').waitFor();
   assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+5),'mobile horizontal overflow');
+  await captureReview(mobile,'08-financas-mobile');
   await mobile.close();await context.close();
  }finally{if(browser)await browser.close();child.kill();}
 });

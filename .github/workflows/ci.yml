@@ -23,7 +23,17 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Run unit tests
+        env:
+          TRACKER_VISUAL_REVIEW: "1"
         run: npm test
+      - name: Upload synthetic visual review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tracker-studio-visual-review
+          path: test-results/visual-review/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Build prototype
         run: npm run build
       - name: Upload preview bundle
