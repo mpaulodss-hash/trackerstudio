@@ -134,6 +134,10 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('.fixture-cycle-label[data-fixture-id="wall"]').click(); // personal -> original
   assert.equal((await getState(page)).scene.objects.wall.variant,'classic');
   await page.locator('[data-action="object-deselect"]').click();
+  await page.locator('[data-scene-plant]').selectOption('flower-lavender');
+  assert.equal((await getState(page)).scene.objects.plant.art,'flower-lavender');
+  await page.locator('[data-room-raster="flower-lavender"][data-raster-ready="true"]').first().waitFor();
+  await captureReview(page,'03a-lavanda-refinada');
   await page.locator('[data-scene-plant]').selectOption('flower-tulip');assert.equal((await getState(page)).scene.objects.plant.art,'flower-tulip');
   // Search the expanded library, place an independent trailing plant, and verify its anchor.
   await page.locator('[data-action="add-room-object"]').click();
@@ -146,6 +150,8 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const placedPlant=(await getState(page)).scene.customObjects.find(o=>o.art==='garden-pothos-trailing');
   assert.ok(placedPlant&&['shelf','wall','desk'].includes(placedPlant.anchor.surface));
   await page.locator('[data-scene-object="'+placedPlant.id+'"] [data-raster-ready="true"]').waitFor();
+  await page.locator('[data-room-asset-action="shelf-contact"]').click();
+  assert.equal((await getState(page)).scene.customObjects.find(o=>o.id===placedPlant.id).anchor.surface,'shelf');
   await captureReview(page,'03b-estante-plantas-desktop');
   // Functional notebooks retain their own records, even when placed into
   // a shared pile or attached to the cabinet; each opens independently.
@@ -471,6 +477,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const curtain=(await getState(laptop)).scene.customObjects.find(o=>o.art==='atelier-sheer-curtain');
   assert.ok(curtain&&curtain.anchor.surface==='window');await laptop.locator('[data-scene-object="'+curtain.id+'"] [data-raster-ready="true"]').waitFor();
   await laptop.locator('[data-action="toggle-decorate"]').click();
+  await laptop.locator('[data-camera="overview"]').click();
   await captureReview(laptop,'12e-laptop-tecidos');
   await laptop.close();
   // Emulate a phone-sized viewport without writing any real user records.

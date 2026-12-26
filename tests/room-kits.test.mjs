@@ -18,3 +18,9 @@ test('room and fixtures preserve independent fallback and picker controls',()=>{
  assert.match(renderDecorArt('plant-pothos','p1','rose'),/ambient-foliage/);
  assert.match(renderRoomKitPicker('magic'),/data-kit="magic" aria-pressed="true"/);
 });
+
+test('all classic decorations retain their original identifiers, upgrading pixels only in photographic kits',()=>{
+ const ids=['plant-monstera','plant-snake','flower-daisy','flower-lavender','flower-rose','book-upright','vase-ceramic','photo-frame'];
+ for(const kit of ['rose','clean','medieval','magic','christmas'])for(const id of ids)assert.equal(rasterFor(kit,id),'./assets/room-refined-'+id+'.webp');
+ for(const id of ids)assert.equal(rasterFor('illustrated',id),'');
+});

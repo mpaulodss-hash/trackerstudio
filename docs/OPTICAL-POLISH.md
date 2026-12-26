@@ -14,3 +14,9 @@ O usuário pode inclinar a composição de −6° a +6°, com incrementos de 2°
 A direção de arte usa materiais com textura visível, acessórios de uso cotidiano, iluminação de contato e contraste discreto. Mantém-se a possibilidade de escolher, combinar ou excluir qualquer elemento. As composições são originais; nenhuma imagem de referência foi copiada para o aplicativo.
 
 Privacidade: a revisão do monitor foi limitada à interface do Tracker solicitada pelo usuário. Nenhuma foto pessoal do mural foi salva, carregada ou utilizada para testes; os cenários de teste reproduzem as dimensões da janela com dados sintéticos.
+
+## Continuação após teste em monitor real
+
+O panorama mostrou estante, mural, janela e quatro cadernos integralmente. A observação identificou oito adornos antigos que ainda usavam o desenho vetorial de contingência. Os identificadores antigos continuam os mesmos; apenas a arte fotográfica original é substituída nos temas pictóricos, preservando as escolhas e posições anteriores. O tema ilustrado voluntário continua com o desenho vetorial.
+
+Para conservar a edição livre, a nova opção “Apoiar na prateleira mais próxima” é explícita: calcula a borda de contato do objeto no tamanho real do cenário e o apoia na prateleira, sem reorganizar as demais peças. Novas cortinas preferem o lado da janela livre do relógio.

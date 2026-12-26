@@ -1,6 +1,10 @@
 import {escapeHtml as esc} from '../ui/icons.js';
 import {normalizeAssets,prepareAssetImage,ASSET_MAX_CHARS} from '../features/life-assets.js';
 import {renderCatalogPicker} from './rose-layered-art.js';
+import {shelfContactPlacement} from './placement-suggestions.js';
+import {themeDecorItem} from './theme-decor.js';
+import {extraDecorItem} from './extra-decor.js';
+import {polishDecorItem} from './polish-decor.js';
 import {fixtureFrameImageChars} from './fixture-styles.js';
 import {sceneCameraFactor,normalizeSceneCamera,cameraFromAction,scenePointerSpace,inverseCameraDelta} from './scene-camera.js';
 import {normalizePictureDesign,normalizePictureArtwork,pictureFrameRatio,renderPictureFrame,renderPictureEditor,readPictureFields,frameArtworkChars,analyzePictureArtwork} from './picture-frames.js';
@@ -42,7 +46,7 @@ export function attachRoomObject(scene,object,surface){
   const fixture=fixtureFor(scene,surface);
   if(!fixture)return {...object,anchor:{surface},...(surface==='desk'&&object.y<62?{y:76}:surface==='wall'&&object.y>61?{y:44}:{})};
   const scale=clamp(fixture.scale,.1,6,1);
-  const near=Math.abs(object.x-fixture.x)<12*scale&&Math.abs(object.y-fixture.y)<20*scale;
+  const near=Math.abs(object.x-fixture.x)<12*scale&&Math.abs(object.y-fixture.y)<(surface==='shelf'?31:20)*scale;
   return moveRoomObject(scene,{...object,anchor:{surface}},near?{x:object.x,y:object.y}:{x:fixture.x,y:fixture.y+(surface==='shelf'?10*scale:0)});
 }
 export function roomObjectVisual(object){
@@ -136,6 +140,7 @@ export function renderRoomAssetControls(object,assets){
   const quick='<div data-room-quick-controls data-room-object-id="'+esc(object.id)+'" class="room-quick-controls"><div class="room-quick-head"><strong>'+esc(object.label)+'</strong><small>Personalize o objeto selecionado</small></div>'+
     '<div class="room-quick-actions"><button type="button" data-room-asset-action="quick" data-room-quick="shrink" aria-label="Diminuir objeto">−</button><span>'+Number(object.scale||1).toFixed(2)+'×</span><button type="button" data-room-asset-action="quick" data-room-quick="grow" aria-label="Aumentar objeto">＋</button><button type="button" data-room-asset-action="quick" data-room-quick="rotate">↻ Girar</button></div>'+
     '<small>Fixar em:</small><div class="room-surface-chips">'+Object.entries({free:'Livre',desk:'Mesa',wall:'Parede',shelf:'Estante',mural:'Mural',window:'Janela'}).map(([key,label])=>'<button type="button" data-room-asset-action="quick-surface" data-room-surface="'+key+'" aria-pressed="'+(key===surface)+'">'+label+'</button>').join('')+'</div>'+
+    ((surface==='shelf'||(!object.anchor&&object.x<24&&object.y<61&&object.art))?'<button type="button" class="button button-soft full-width" data-room-asset-action="shelf-contact">Apoiar na prateleira mais próxima</button>':'')+
     (im?'<button type="button" class="button button-soft full-width" data-room-asset-action="open-picture">Personalizar moldura</button>':'')+'</div>';
   return '<div class="room-selected-editor">'+quick+'<details class="room-object-controls" data-room-object-controls data-room-object-id="'+esc(object.id)+'"><summary>Ajustes precisos</summary><label>Nome<input maxlength="40" data-room-object-field="label" value="'+esc(object.label)+'"></label><div class="room-object-grid">'+fields.map(([key,label,min,max,step])=>'<label>'+label+'<input type="number" data-room-object-field="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+clamp(object[key],min,max,key==='scale'?1:0)+'"></label>').join('')+'</div>'+
     '<label>Fixação<select data-room-object-field="surface">'+Object.entries(ROOM_SURFACES).map(([key,label])=>'<option value="'+key+'"'+(surface===key?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label><small>Ao fixar à estante, ao mural ou à janela, o adorno acompanha seus movimentos.</small>'+
@@ -242,6 +247,13 @@ export function attachRoomAssets(app,{getState,updateScene,view,render,showToast
         const id=quick.dataset.roomObjectId,object=getState().scene.customObjects.find(o=>o.id===id);
         if(!object)return;
         if(action==='open-picture'){const details=quick.parentElement.querySelector('[data-room-object-controls]');details.open=true;details.querySelector('[data-room-picture-editor]')?.scrollIntoView?.({block:'nearest',behavior:'auto'});details.querySelector('[data-room-picture-field="frame"]')?.focus?.();return;}
+        if(action==='shelf-contact'){
+          const scene=getState().scene,world=app.querySelector('[data-scene-world]'),el=[...app.querySelectorAll('[data-object-kind="custom"]')].find(n=>n.dataset.sceneObject===id);
+          const meta=themeDecorItem(object.art)||extraDecorItem(object.art)||polishDecorItem(object.art)||{};
+          const position=shelfContactPlacement(scene,object,{worldHeight:world?.offsetHeight,worldWidth:world?.offsetWidth,width:el?.offsetWidth,height:el?.offsetHeight},meta);
+          if(!position){showToast('A estante precisa estar visível para apoiar o adorno.');return;}
+          patchObject(id,position);showToast('Adorno apoiado na prateleira.');return;
+        }
         if(action==='quick-surface'){patchObject(id,{surface:button.dataset.roomSurface},{pan:true});return;}
         if(action==='quick'){
           const {min,max}=roomObjectScaleBounds(object),amount=button.dataset.roomQuick;

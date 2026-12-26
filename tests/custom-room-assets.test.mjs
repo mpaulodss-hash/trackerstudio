@@ -79,3 +79,12 @@ test('attachment, larger sticker and larger object capacity persist across reloa
  const restored=createStore(storage);assert.deepEqual(restored.getState().scene.customObjects,s.getState().scene.customObjects);
  const clone=createStore({getItem:()=>null,setItem:()=>{}});clone.importJSON(s.exportJSON());assert.deepEqual(clone.getState().scene.customObjects,s.getState().scene.customObjects);
 });
+
+test('a decoration placed on the bottom board stays there, and the snap command is opt-in',()=>{
+ const scene={objects:{shelf:{x:14,y:34,scale:1,visible:true}},customObjects:[]};
+ const original={id:'legacy-book',type:'custom',art:'book-upright',label:'Livro decorativo',emoji:'📔',x:15,y:57,rotation:0,scale:.65,visible:true};
+ const attached=attachRoomObject(scene,original,'shelf');
+ assert.equal(attached.y,57);assert.equal(attached.x,15);assert.deepEqual(attached.anchor,{surface:'shelf',dx:1,dy:23});
+ assert.equal(original.anchor,undefined);
+ assert.match(renderRoomAssetControls(attached,{}),/data-room-asset-action="shelf-contact"/);
+});
