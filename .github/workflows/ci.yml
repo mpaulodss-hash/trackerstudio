@@ -23,7 +23,17 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Run unit tests
+        env:
+          TRACKER_VISUAL_REVIEW: "1"
         run: npm test
+      - name: Upload synthetic visual review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tracker-studio-visual-review
+          path: test-results/visual-review/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Build prototype
         run: npm run build
       - name: Upload preview bundle
@@ -31,5 +41,14 @@ jobs:
         with:
           name: tracker-studio-dist
           path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Prepare local Windows preview
+        run: node tools/package-web-preview.mjs --commit "$GITHUB_SHA"
+      - name: Upload local web preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: tracker-studio-web-preview
+          path: web-preview/
           if-no-files-found: error
           retention-days: 7

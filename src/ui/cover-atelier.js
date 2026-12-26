@@ -1,8 +1,9 @@
 import {escapeHtml as esc} from './icons.js';
 import {COVER_FONTS,coverFromForm,renderRoseBook} from './notebook-art.js';
+import {normalizeAssets,renderAssetPicker} from '../features/life-assets.js';
 import {normalizeCoverLayers,newCoverLayer,coverLayerStyle,makeCoverImage,COVER_LAYER_MAX,clamp} from './cover-layers.js';
 
-export function attachCoverAtelier(app) {
+export function attachCoverAtelier(app,{getAssets=()=>null,saveLibraryAsset}={}) {
   let currentForm=null, selected='', tab='material', past=[], future=[], drag=null, importing=false,fieldEdit=null;
   const form=()=>app.querySelector?.('#notebook-form');
   const getLayers=f=>{try{return normalizeCoverLayers(JSON.parse(f.elements.coverLayers.value))||[];}catch{return [];}};
@@ -16,7 +17,7 @@ export function attachCoverAtelier(app) {
   const set=(f,layers)=>{f.elements.coverLayers.value=JSON.stringify(normalizeCoverLayers(layers)||[]);};
   function select(f,id){selected=id;tab='layers';paint(f);}
   const action=(name,title,content)=>'<button type="button" title="'+title+'" aria-label="'+title+'" data-cover-command="'+name+'">'+content+'</button>';
-  const field=(name,title,value,min,max,step=1)=>'<label class="atelier-field"><span>'+title+'</span><input type="number" data-layer-field="'+name+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></label>';
+  const field=(name,title,value,min,max,step=1)=>'<label class="atelier-field"><span>'+title+'</span><input type="number" data-layer-field="'+name+'" min="'+min+'" max="'+max+'" step="any" value="'+Number(Number(value).toFixed(2))+'"></label>';
   const options=(map,key)=>Object.entries(map).map(([k,v])=>'<option value="'+k+'"'+(key===k?' selected':'')+'>'+esc(v)+'</option>').join('');
   function paint(f,{preview=true,inspector=true}={}){
     ensure(f);
@@ -33,7 +34,7 @@ export function attachCoverAtelier(app) {
       (['text','title','symbol','shape'].includes(l.kind)?'<label class="atelier-field"><span>Cor</span><input type="color" data-layer-field="ink" value="'+l.ink+'"></label>':'')+
       (l.kind==='shape'?'<label class="atelier-field"><span>Forma</span><select data-layer-field="shape">'+options({heart:'Coração',circle:'Círculo',oval:'Oval',label:'Etiqueta',star:'Estrela'},l.shape)+'</select></label>':'')+
       '<div class="atelier-number-grid">'+field('x','Posição X',l.x,0,100)+field('y','Posição Y',l.y,0,100)+field('w','Largura',l.w,6,100)+field('h','Altura',l.h,6,100)+field('rotate','Rotação',l.rotate,-180,180)+field('opacity','Opacidade %',l.opacity,0,100)+'</div>'+
-      (l.kind==='image'?'<label class="atelier-field"><span>Força da remoção do fundo</span><input id="cover-cutout-tolerance" type="range" min="12" max="110" value="42"></label>'+action('cutout','Remover fundo uniforme','✂ Remover fundo')+action('sticker-outline','Alternar contorno adesivo','Contorno adesivo'):''):'<p class="atelier-hint">Toque em um elemento da capa ou escolha uma camada.</p>';
+      (l.kind==='image'?'<label class="atelier-field"><span>Força da remoção do fundo</span><input id="cover-cutout-tolerance" type="range" min="12" max="110" value="42"></label>'+action('cutout','Remover fundo uniforme','✂ Remover fundo')+action('sticker-outline','Alternar contorno adesivo','Contorno adesivo')+(saveLibraryAsset?action('save-library','Guardar na biblioteca pessoal','Guardar na biblioteca'):''):''):'<p class="atelier-hint">Toque em um elemento da capa ou escolha uma camada.</p>';
   }
   function mutate(f,patch){const l=chosen(f);if(!l)return;remember(f);set(f,getLayers(f).map(o=>o.id===l.id?{...o,...patch}:o));paint(f);}
   function append(f,kind,patch={}){if(getLayers(f).length>=COVER_LAYER_MAX){say(f,'Esta capa atingiu o limite de elementos.');return;}const l=newCoverLayer(kind,patch);if(!l)return;remember(f);set(f,[...getLayers(f),l]);select(f,l.id);}
@@ -42,6 +43,8 @@ export function attachCoverAtelier(app) {
   observer?.observe(app,{childList:true,subtree:true});
   app.addEventListener('click',async e=>{
     const f=form();if(!f||!f.contains(e.target))return;ensure(f);
+    const picker=e.target.closest('[data-asset-pick][data-asset-picker-mode="cover"]');
+    if(picker){e.preventDefault();const a=normalizeAssets(getAssets()).items.find(x=>x.id===picker.dataset.assetPick);if(a){const w=Math.min(46,46*a.ratio),h=Math.min(46,46/a.ratio);append(f,'image',{src:a.src,sticker:a.kind==='sticker',x:50-w/2,y:50-h/2,w,h});say(f,'Cópia adicionada à capa.');}return;}
     const b=e.target.closest('[data-cover-command],[data-cover-select],[data-cover-visibility]');
     if(!b)return;e.preventDefault();
     if(b.dataset.coverSelect){select(f,b.dataset.coverSelect);return;}
@@ -56,6 +59,11 @@ export function attachCoverAtelier(app) {
     if(c==='remove'){remember(f);set(f,layers.filter(o=>o.id!==l.id));selected='';paint(f);return;}
     if(c==='duplicate'){append(f,l.kind,{...l,id:undefined,x:Math.min(100-l.w,l.x+6),y:Math.min(100-l.h,l.y+6)});return;}
     if(c==='front'||c==='back'){const i=layers.findIndex(o=>o.id===l.id),j=i+(c==='front'?1:-1);if(j>=0&&j<layers.length){remember(f);[layers[i],layers[j]]=[layers[j],layers[i]];set(f,layers);paint(f);}return;}
+    if(c==='save-library'&&l.kind==='image'&&saveLibraryAsset&&!importing){
+      importing=true;f.querySelector('button[type=submit]').disabled=true;say(f,'Guardando na biblioteca…');
+      try{await saveLibraryAsset(l.src,{name:(l.sticker?'Adesivo de ':'Imagem de ')+draft(f).title,kind:l.sticker?'sticker':'image',quiet:true});if(form()===f){const picker=f.querySelector('[data-asset-picker="cover"]');if(picker)picker.outerHTML=renderAssetPicker(getAssets(),'cover');say(f,'Elemento guardado e disponível em outras capas e folhas.');}}
+      catch(error){if(form()===f)say(f,error.message);}finally{importing=false;const submit=f.querySelector('button[type=submit]');if(submit)submit.disabled=false;}return;
+    }
     if(c==='sticker-outline'){mutate(f,{sticker:!l.sticker});return;}
     if(c==='cutout'&&!importing){importing=true;f.querySelector('button[type=submit]').disabled=true;say(f,'Preparando seu adesivo…');const id=l.id;
       try{const result=await makeCoverImage(l.src,{cutout:true,tolerance:Number(f.querySelector('#cover-cutout-tolerance')?.value||42)});if(form()===f){remember(f);set(f,getLayers(f).map(o=>o.id===id?{...o,src:result.src,sticker:true}:o));paint(f);say(f,'Adesivo criado. Pode desfazer se quiser o original.');}}

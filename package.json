@@ -11,9 +11,14 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test tests/*.test.mjs",
-    "preview:static": "node tools/static-preview.mjs"
+    "preview:static": "node tools/static-preview.mjs",
+    "test:browser": "node --test tests/living-browser.test.mjs",
+    "check:android": "npm run build && node tools/prepare-android.mjs --check",
+    "prepare:android": "npm run build && node tools/prepare-android.mjs",
+    "prepare:web-preview": "npm run build && node tools/package-web-preview.mjs"
   },
   "devDependencies": {
-    "vite": "8.4.6"
+    "vite": "8.4.6",
+    "playwright": "1.66.1"
   }
 }

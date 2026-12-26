@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore, STORAGE_KEY } from '../src/core/store.js';
-import { normalizeJournalLayout, normalizeJournalObject, defaultJournalLayout, normalizePageSymbol, createJournalEditor, renderJournalGrid, renderJournalPage, renderPageSymbol, ensureLegendItems, cellFill, composeCell, renderLegendMark, gridMetrics, resizeGrid, normalizeBackdrop, layoutImageChars } from '../src/features/journal-editor.js';
+import { normalizeJournalLayout, normalizeJournalObject, defaultJournalLayout, normalizePageSymbol, createJournalEditor, renderJournalGrid, renderJournalPage, renderPageSymbol, ensureLegendItems, cellFill, composeCell, renderLegendMark, gridMetrics, resizeGrid, normalizeBackdrop, layoutImageChars, fittedSheetWidth } from '../src/features/journal-editor.js';
 import { createTrackerDefinition } from '../src/features/tracker-engine.js';
 
 const bookId='book-habits', pageId='page-habits-1', date='2026-01-02';
@@ -274,4 +274,15 @@ test('sheet background persists, is reversible and never changes tracker entries
   action({dataset:{action:'journal-undo'}});assert.equal(getPage(s).journal.backdrop.opacity,.3);
   assert.deepEqual(getPage(s).trackerEntries,original);
   const restored=createStore(memoryStorage());restored.importJSON(s.exportJSON());assert.deepEqual(getPage(restored).journal.backdrop,getPage(s).journal.backdrop);
+});
+
+test('whole-sheet mode fits actual free viewport height without shrinking editing or marking modes',()=>{
+ const w=fittedSheetWidth({viewportBottom:1000,scrollTop:350,padding:50,availableWidth:1000});
+ assert.equal(w,410);
+ assert.equal(fittedSheetWidth({viewportBottom:840,scrollTop:300,padding:30,availableWidth:310}),310);
+ assert.equal(fittedSheetWidth({viewportBottom:350,scrollTop:350,padding:30,availableWidth:300}),160);
+ const page=getPage(createStore(memoryStorage()));
+ assert.match(renderJournalPage(page,{zoom:false}),/journal-paper [^"]*is-fitted/);
+ assert.doesNotMatch(renderJournalPage(page,{editing:true,zoom:false}),/journal-paper [^"]*is-fitted/);
+ assert.match(renderJournalPage(page,{zoom:true}),/journal-paper [^"]*is-zoomed/);
 });

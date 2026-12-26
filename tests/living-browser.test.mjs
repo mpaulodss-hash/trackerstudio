@@ -1,0 +1,180 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn,spawnSync} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+
+const enabled=process.env.CI==='true'||process.env.TRACKER_BROWSER_TEST==='1'||process.env.npm_lifecycle_event==='test:browser';
+const cwd=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const origin='http://127.0.0.1:4187';
+const getState=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')));
+// Visual QA artifacts are opt-in and contain only this isolated, synthetic browser context.
+const visualReview=process.env.TRACKER_VISUAL_REVIEW==='1';
+async function captureReview(page,name){
+ if(!visualReview)return;
+ const folder=path.join(cwd,'test-results','visual-review');
+ await fs.mkdir(folder,{recursive:true});
+ await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0);});
+ await page.screenshot({path:path.join(folder,name+'.png'),animations:'disabled',fullPage:false});
+}
+
+async function waitServer(child){
+ for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error('Vite exited before browser test');try{if((await fetch(origin)).ok)return;}catch{}await delay(100);}
+ throw Error('Vite did not become available');
+}
+async function openTab(page,tab){
+ if(!(await page.locator('.life-tabs').count()))await page.locator('.side-nav [data-life-tab="overview"]').click();
+ await page.locator('.life-tabs [data-life-tab="'+tab+'"]').click();
+}
+async function assertMuralFits(page){
+ const fits=await page.evaluate(()=>{const fixture=document.querySelector('.layered-fixture-content--wall'),board=fixture?.querySelector('.lb-wall-board');if(!board)return false;const f=fixture.getBoundingClientRect(),b=board.getBoundingClientRect();return b.bottom<=f.bottom+1&&b.right<=f.right+1&&[...board.querySelectorAll('.lb-wall-postits>button')].every(n=>n.getBoundingClientRect().bottom<=b.bottom+1);});
+ assert.ok(fits,'magnetic board and both notes fit inside their frame');
+}
+async function testImage(page){
+ return Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=420;c.height=600;const x=c.getContext('2d');x.fillStyle='#fff8ed';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#79574d';x.lineWidth=2;for(let i=0;i<=13;i++){x.beginPath();x.moveTo(25+i*26,85);x.lineTo(25+i*26,85+32*14);x.stroke();}for(let i=0;i<=32;i++){x.beginPath();x.moveTo(25,85+i*14);x.lineTo(25+13*26,85+i*14);x.stroke();}return c.toDataURL('image/png').split(',')[1];}),'base64');
+}
+test('browser integration: isolated real app, mural/tasks/birthdays/finances/weather/reading/cycle, camera, import and covers on desktop/mobile', {skip:!enabled,timeout:150000},async()=>{
+ const {chromium}=await import('playwright');
+ const build=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{cwd,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
+ const child=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4187','--strictPort'],{cwd,stdio:'ignore'});
+ let browser;
+ try{
+  await waitServer(child);
+  browser=await chromium.launch({channel:'chrome',headless:true});
+  const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
+  const page=await context.newPage(),errors=[];
+  if(visualReview)await page.clock.setFixedTime(new Date('2026-12-26T15:00:00Z'));
+  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(8000);
+  page.on('dialog',d=>d.accept());
+  // No external data or user profile is used; deterministic forecast fixtures, with source-compatible shapes.
+  await context.route('https://geocoding-api.open-meteo.com/**',r=>r.fulfill({json:{results:[{id:1,name:'Cidade de teste',latitude:0,longitude:0,timezone:'America/Sao_Paulo',country:'Brasil'}]},headers:{'access-control-allow-origin':'*'}}));
+  const day=await page.evaluate(()=>{const z=new Date();return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')});
+  await context.route('https://api.open-meteo.com/**',r=>r.fulfill({json:{timezone:'America/Sao_Paulo',current:{time:day+'T12:00',temperature_2m:26,apparent_temperature:27,weather_code:0,is_day:1},hourly:{time:[day+'T12:00',day+'T13:00'],temperature_2m:[26,27],weather_code:[0,2],precipitation_probability:[0,15],is_day:[1,1]},daily:{time:[day],sunrise:[day+'T06:10'],sunset:[day+'T18:20'],temperature_2m_min:[18],temperature_2m_max:[28],weather_code:[2]}},headers:{'access-control-allow-origin':'*'}}));
+  await page.goto(origin);await page.locator('.rose-scene-book').first().waitFor();
+  await captureReview(page,'01-original-rose-desktop');
+  await page.locator('[data-action="enable-layered"]').click();
+  await page.locator('[data-scene-world]').waitFor();assert.equal(await page.locator('.lb-wall-board').count(),1);
+  await assertMuralFits(page);
+  assert.equal(await page.evaluate(()=>document.querySelector('[data-room-phase]').dataset.roomPhase),await page.evaluate(()=>[...document.querySelector('.weather-window-frame').classList].find(x=>x.startsWith('phase-')).slice(6)));
+  await captureReview(page,'02-mesa-viva-desktop');
+  let state=await getState(page);assert.equal(state.scene.theme,'rose-layered');const original=state.scene.objects;
+  await page.evaluate(()=>{window.__auditWorld=document.querySelector('[data-scene-world]');});
+  await page.locator('[data-camera="shelf"]').click();assert.ok((await getState(page)).scene.camera.x<50);
+  assert.equal(await page.evaluate(()=>window.__auditWorld===document.querySelector('[data-scene-world]')),true,'camera preserves the room DOM for smooth transitions');
+  assert.equal(await page.locator('[data-camera="shelf"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>document.activeElement?.dataset.camera),'shelf');
+  await captureReview(page,'03-estante-desktop');
+  const beforeNudge=(await getState(page)).scene.camera;await page.locator('[data-camera="right"]').click();assert.ok((await getState(page)).scene.camera.x>beforeNudge.x);
+  assert.deepEqual((await getState(page)).scene.objects,original);
+  await page.locator('[data-camera="desk"]').click();
+  await page.locator('[data-action="toggle-decorate"]').click();await page.locator('[data-scene-plant]').selectOption('flower-tulip');assert.equal((await getState(page)).scene.objects.plant.art,'flower-tulip');
+  await page.locator('[data-action="toggle-decorate"]').click();
+  // Navigate directly from the magnetic-wall post-it, not solely the menu.
+  await page.locator('[data-camera="board"]').click();await page.locator('.lb-wall-check').click();
+  const task=page.locator('[data-board-form="task"]');await task.locator('[name="title"]').fill('Lembrete sintético');await task.locator('[name="date"]').fill(day);await task.locator('button[type="submit"]').click();
+  await page.locator('[data-board-action="toggle-task"]').click();assert.equal((await getState(page)).life.board.reminders[0].done,true);
+  await openTab(page,'birthdays');const person=page.locator('[data-board-form="person"]');await person.locator('[name="name"]').fill('Pessoa de teste');await person.locator('[name="day"]').fill(String(Number(day.slice(-2))));await person.locator('[name="month"]').selectOption(String(Number(day.slice(5,7))));await person.locator('button[type="submit"]').click();
+  assert.match(await page.locator('.lb-birth-hero').innerText(),/Pessoa de teste/);
+  const calendarDownload=page.waitForEvent('download');await page.locator('[data-action="export-life-calendar"]').click();const agenda=await calendarDownload;assert.match(agenda.suggestedFilename(),/aniversarios\.ics/);const ics=await fs.readFile(await agenda.path(),'utf8');assert.match(ics,/SUMMARY:Aniversário: Pessoa de teste/);
+
+  // Create a real local photo card from synthetic pixels; verify it is saved.
+  await openTab(page,'board');const png=await testImage(page);const mural=page.locator('[data-board-form="card"]');await mural.locator('[name="title"]').fill('Imagem de teste');await mural.locator('[name="picture"]').setInputFiles({name:'sintetica.png',mimeType:'image/png',buffer:png});await mural.locator('button[type="submit"]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.board.cards.length===1);
+  assert.ok((await getState(page)).life.board.cards[0].src.startsWith('data:image/'));
+  // Same synthetic photo becomes a reusable graphic. No personal files are touched.
+  await openTab(page,'assets');await page.locator('[data-asset-action="new"]').click();
+  await page.locator('[data-asset-file]').setInputFiles({name:'elemento.png',mimeType:'image/png',buffer:png});
+  await page.waitForFunction(()=>{const b=document.querySelector('[data-asset-save]');return b&&!b.disabled;});
+  await page.locator('[name="assetName"]').fill('Elemento sintético');await page.locator('[data-asset-save]').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.assets.items.length===1);
+  // Draw with the real Canvas and save the transparent image in the same asset collection.
+  await openTab(page,'drawing');const drawing=page.locator('[data-drawing-canvas]');await drawing.scrollIntoViewIfNeeded();let drawBox=await drawing.boundingBox();
+  await page.mouse.move(drawBox.x+drawBox.width*.3,drawBox.y+drawBox.height*.3);await page.mouse.down();await page.mouse.move(drawBox.x+drawBox.width*.65,drawBox.y+drawBox.height*.43,{steps:10});await page.mouse.up();
+  await page.locator('[data-drawing-action="undo"]').click();await page.locator('[data-drawing-action="redo"]').click();
+  await page.locator('[data-drawing-name]').fill('Desenho sintético');await page.locator('[data-drawing-action="save"]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.assets.items.length===2);
+  assert.equal((await getState(page)).life.assets.items.find(a=>a.name==='Desenho sintético').kind,'sticker');
+
+
+  // Finances: recurring bill and manual settlement; user has no real payment data.
+  await openTab(page,'finance');await page.locator('[data-finance-action="new-bill"]').first().click();const bill=page.locator('[data-finance-form="bill"]');
+  await bill.locator('[name="name"]').fill('Conta sintética');await bill.locator('[name="amount"]').fill('123,45');await bill.locator('button[type="submit"]').click();
+  await page.locator('.fin-bill-row').filter({hasText:'Conta sintética'}).waitFor();
+  assert.match(await page.locator('.fin-summary-open').innerText(),/123,45/);
+  await captureReview(page,'04-financas-desktop');
+  await page.locator('[data-finance-action="pay"]').first().click();assert.match(await page.locator('.fin-summary-open').innerText(),/0,00/);
+  // Weather integration exercises actual form/network/render/cache against fixture.
+  await openTab(page,'weather');await page.locator('[data-weather-action="landscape"][data-value="magic"]').click();assert.equal((await getState(page)).life.weather.landscape,'magic');
+  await page.locator('#weather-place').fill('Cidade teste');await page.locator('#weather-search button[type="submit"]').click();await page.locator('[data-weather-action="choose"]').first().click();
+  await page.waitForFunction(()=>!!JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.weather.cache);assert.match(await page.locator('.weather-sun-grid').innerText(),/06:10/);
+  // Cycle is off until explicit activation; no desk visibility unless separately enabled.
+  await openTab(page,'cycle');assert.match(await page.locator('.cycle-page').innerText(),/desativado/);await page.locator('[data-cycle-action="enable"]').click();
+  assert.equal((await getState(page)).life.cycle.enabled,true);assert.equal((await getState(page)).life.cycle.showDesk,false);
+  // Reading and shelf opt-in; intentional goal collection.
+  await openTab(page,'reading');await page.locator('[data-personal-kind="reading"][data-personal-action="new"]').click();
+  const read=page.locator('[data-personal-form="reading"]');await read.locator('[name="title"]').fill('Livro sintético');await read.locator('[name="onShelf"]').check();await read.locator('button[type="submit"]').click();assert.equal((await getState(page)).life.reading.books[0].onShelf,true);
+  // Existing caderno editor, import an editable blank tracker from a synthetic photograph.
+  await page.locator('.side-nav [data-route="notebooks"]').click();await page.locator('.library-book-card[data-id="book-habits"]').click();
+  await page.locator('[data-action="import-photo-tracker"]').click();await page.locator('[data-photo-file]').setInputFiles({name:'grade.png',mimeType:'image/png',buffer:png});
+  await page.waitForFunction(()=>!document.querySelector('[data-photo-submit]')?.disabled);
+  await page.locator('[data-photo-field="title"]').fill('Tracker sintético');await page.locator('[data-photo-legend-field="label"]').first().fill('Dia registrado');await page.locator('[data-photo-field="accepted"]').check();
+  await page.locator('[data-photo-submit]').click();await page.locator('.journal-grid').waitFor();
+  const imported=(await getState(page)).notebooks.find(b=>b.id==='book-habits').pages.find(p=>p.title==='Tracker sintético');assert.ok(imported);assert.deepEqual(imported.trackerEntries,{});
+  assert.equal(imported.journal.backdrop,null);
+  const g=imported.journal.objects.find(o=>o.kind==='grid'),l=imported.journal.objects.find(o=>o.kind==='legend');
+  assert.ok(g.x+g.w<=l.x||l.x+l.w<=g.x||g.y+g.h<=l.y||l.y+l.h<=g.y,'suggested legend stays outside the imported grid');
+  await captureReview(page,'05-folha-desktop');
+  await page.locator('[data-action="journal-zoom"]').click();
+  assert.ok(await page.evaluate(()=>document.querySelector('.journal-paper.is-fitted').getBoundingClientRect().bottom<=innerHeight+3),'whole sheet fits desktop viewport');
+  await captureReview(page,'05b-folha-inteira-desktop');await page.locator('[data-action="journal-zoom"]').click();
+  await page.locator('[data-action="journal-toggle"]').click();await page.locator('.life-asset-picker[data-asset-picker="journal"] summary').click();await page.locator('[data-asset-picker-mode="journal"]').first().click();
+  assert.ok((await getState(page)).notebooks.find(b=>b.id==='book-habits').pages.find(p=>p.id===imported.id).journal.objects.some(o=>o.kind==='image'));
+  await page.locator('[data-action="journal-toggle"]').click();
+  await page.locator('.book-turn-button[data-delta="-1"]').click();assert.match(await page.locator('.book-page-counter').innerText(),/Folha 2 de 3/);assert.ok(await page.locator('.page-turn-overlay').count()===1);await page.waitForTimeout(950);assert.equal(await page.locator('.page-turn-overlay').count(),0);
+  // Capa with a new text layer can actually be saved, after live interaction.
+  await page.locator('.page-heading [data-action="open-notebook"]').click();await page.locator('[data-action="edit-notebook"]').click();
+  await page.locator('[name="bindingType"]').selectOption('spiral');await page.locator('[name="bindingRibbon"]').selectOption('double');assert.ok(await page.locator('#rose-cover-preview .book-binding-ring').count()===14);
+  await captureReview(page,'06-atelie-capa-desktop');
+  await page.locator('.life-asset-picker[data-asset-picker="cover"] summary').click();await page.locator('[data-asset-picker-mode="cover"]').first().click();
+  await page.locator('[data-cover-command="add-text"]').click();await page.locator('[data-layer-field="text"]').fill('Capa sintética');await page.locator('[data-layer-field="text"]').press('Tab');
+  await page.locator('#notebook-form button[type="submit"]').click();
+  await page.waitForFunction(()=>!document.getElementById('notebook-form'));
+  const customized=(await getState(page)).notebooks.find(b=>b.id==='book-habits');
+  assert.ok(customized.coverDesign.layers.some(l=>l.text==='Capa sintética'));assert.ok(customized.coverDesign.layers.some(l=>l.kind==='image'));assert.equal(customized.coverDesign.binding.type,'spiral');
+  await page.locator('[data-action="archive-notebook"]').click();await page.locator('[data-action="library-archived"]').click();
+  await page.locator('.library-book-card[data-id="book-habits"]').click();await page.locator('[data-action="archive-notebook"]').click();assert.equal((await getState(page)).notebooks.find(b=>b.id==='book-habits').archived,false);
+
+  // Actual Web Crypto export and authenticated restore; never a real user's password or backup.
+  await page.locator('.topbar [data-action="export-backup"]').click();
+  const password='senha-sintetica-teste-24';const backup=page.locator('#backup-encrypt-form');await backup.locator('[name="password"]').fill(password);await backup.locator('[name="confirmation"]').fill(password);
+  const encryptedDownload=page.waitForEvent('download');await backup.locator('button[type="submit"]').click();const encrypted=await encryptedDownload;const contents=await fs.readFile(await encrypted.path(),'utf8');
+  assert.equal(JSON.parse(contents).format,'tracker-studio-encrypted-backup');assert.ok(!contents.includes('Pessoa de teste'));
+  await page.locator('#backup-file').setInputFiles({name:'backup-protegido.json',mimeType:'application/json',buffer:Buffer.from(contents)});
+  const unlock=page.locator('#backup-decrypt-form');await unlock.locator('[name="password"]').fill('senha-incorreta-2026');await unlock.locator('button[type="submit"]').click();await page.waitForFunction(()=>document.querySelector('[data-backup-status]')?.textContent.includes('senha pode estar incorreta'));
+  assert.equal((await getState(page)).life.board.reminders[0].done,true);
+  await unlock.locator('[name="password"]').fill(password);await unlock.locator('button[type="submit"]').click();await page.waitForFunction(()=>!document.getElementById('backup-decrypt-form'));
+  // Import a synthetic v0.4 backup into a new notebook, not in place of current records.
+  const legacy={app:'tracker',version:1,trackers:[{id:'v04-test',title:'Legado sintético',year:Number(day.slice(0,4)),tags:[{id:'t1',label:'Dia',color:'#aabbcc',symbol:'♡'}],entries:{[day]:{tags:['t1'],value:'3',note:'nota de teste'}}}]};
+  await page.locator('#backup-file').setInputFiles({name:'antigo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
+  await page.locator('[data-action="confirm-legacy-import"]').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).notebooks.some(b=>b.pages.some(p=>p.title.includes('Legado sintético'))));
+  const migrated=(await getState(page)).notebooks.flatMap(b=>b.pages).find(p=>p.title.includes('Legado sintético'));
+  assert.match(migrated.trackerEntries[day].note,/nota de teste/);assert.equal(migrated.trackerEntries[day].value,3);assert.equal((await getState(page)).life.board.reminders[0].done,true);
+  // Reload keeps records and private opt-in. Camera artifact resides in isolated storage.
+  await page.reload();await page.locator('[data-scene-world]').waitFor();assert.equal((await getState(page)).life.board.reminders[0].done,true);assert.equal(await page.locator('.cycle-desk-card').count(),0);
+  assert.deepEqual(errors,[]);
+  // Build serves a local-only app shell. After first load, use the cached app while offline.
+  await page.waitForFunction(()=>!!navigator.serviceWorker?.controller,null,{timeout:15000});
+  await context.setOffline(true);await page.reload();await page.locator('[data-scene-world]').waitFor();assert.equal((await getState(page)).life.board.reminders[0].done,true);await context.setOffline(false);
+  // Emulate a phone-sized viewport without writing any real user records.
+  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
+  if(visualReview)await mobile.clock.setFixedTime(new Date('2026-12-26T01:30:00Z'));
+  await mobile.goto(origin);await mobile.locator('[data-action="enable-layered"]').click();await mobile.locator('.scene-camera-controls').waitFor();
+  await assertMuralFits(mobile);await captureReview(mobile,'07-mesa-viva-mobile');
+  const pan=mobile.locator('[data-camera="right"]');const panBox=await pan.boundingBox();assert.ok(panBox.width>=44&&panBox.height>=44,'mobile pan touch target');await pan.tap();assert.ok((await getState(mobile)).scene.camera.x>50);
+  await mobile.locator('.mobile-nav [data-life-tab="overview"]').click();await mobile.locator('.life-tabs [data-life-tab="finance"]').click();await mobile.locator('.life-finance').waitFor();
+  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+5),'mobile horizontal overflow');
+  await captureReview(mobile,'08-financas-mobile');
+  await mobile.close();await context.close();
+ }finally{if(browser)await browser.close();child.kill();}
+});

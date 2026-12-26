@@ -1,0 +1,58 @@
+
+/* Independent finishing overlays; the original Rosé artwork stays pixel-identical by default. */
+.book-binding-overlay,.book-binding-overlay *{pointer-events:none!important;user-select:none;box-sizing:border-box;}
+.book-binding-overlay{position:absolute;inset:0;display:block;overflow:visible;}
+.book-binding-spine{position:absolute;display:flex;flex-direction:column;justify-content:space-between;align-items:center;}
+.book-binding--cover .book-binding-spine{left:4.25%;top:7%;width:12%;height:73%;padding:3% 0;}
+.book-binding-spine--spiral{background:linear-gradient(90deg,transparent 35%,#46322325 65%,#2b201b26 78%,transparent 94%);border-radius:5px;}
+.book-binding-ring{position:relative;display:block;width:100%;height:4%;isolation:isolate;}
+.book-binding-hole{position:absolute;left:64%;top:20%;width:22%;height:58%;border-radius:42%;background:radial-gradient(ellipse at 32% 26%,#26221f,#4e3c31 48%,#b79a7a 76%,#e7d1b0);box-shadow:0 .3px .7px #fff8ed55;}
+.book-binding-wire{position:absolute;left:5%;top:1%;width:79%;height:93%;border-radius:47%;border:clamp(1px,.65cqw,3px) solid var(--binding-metal-mid);border-left-color:var(--binding-metal-dark);border-top-color:var(--binding-metal-light);border-bottom-color:var(--binding-metal-dark);box-shadow:0 .55px 1px #291c1970,inset 0 .5px .5px #fff8dbb5;transform:rotate(-7deg);}
+.book-binding-spine--binder{background:linear-gradient(90deg,transparent 20%,#5d4a3b42 53%,#a38a716b 85%,transparent);padding:8% 0!important;}
+.book-binding-ring--binder{height:11%;}
+.book-binding-ring--binder .book-binding-wire{left:2%;width:94%;height:98%;border-width:clamp(2px,1.2cqw,5px);border-radius:44%;transform:rotate(-3deg);}
+.book-binding-ring--binder .book-binding-hole{left:60%;width:30%;height:67%;}
+.book-binding-spine--stitched,.book-binding-spine--hardcover{left:9.7%!important;top:4.9%!important;width:10.1%!important;height:76.3%!important;border-radius:13% 0 0 9%;padding:0!important;overflow:hidden;}
+.book-binding-spine--stitched{background:linear-gradient(90deg,#30201950,transparent 19%,#fff1e72b 47%,#392b1d36 84%,transparent);}
+.book-binding-spine--stitched:after{content:'';position:absolute;left:51%;top:4%;bottom:4%;width:10%;border-radius:2px;background:repeating-linear-gradient(0deg,var(--binding-thread) 0 4px,transparent 4px 8px);box-shadow:.55px 0 1px #593e2d3b;}
+.book-binding-spine--stitched i{position:absolute;left:31%;top:4%;bottom:4%;width:3%;background:#483b2b32;}
+.book-binding-spine--hardcover{width:14%!important;background:linear-gradient(90deg,#38251e42,transparent 15%,#fff8ed2e 42%,#33221a4d 75%,#fff4de20 84%,#36211a37);box-shadow:inset -1px 0 0 #72513b32;}
+.book-binding-spine--hardcover:after{content:'';position:absolute;top:8%;bottom:8%;right:18%;width:5%;background:#6c4a3338;border-radius:8px;box-shadow:1px 0 0 #fff6d86b;}
+.book-binding-spine--hardcover i{position:absolute;left:6%;right:20%;top:10%;height:1.5%;border-radius:2px;background:linear-gradient(90deg,var(--binding-metal-dark),var(--binding-metal-light),var(--binding-metal-mid));box-shadow:0 1px 1px #63412b70;}
+.book-binding-finish{position:absolute;left:11.5%;right:11.8%;top:6.1%;bottom:19.8%;border-radius:8% 8% 5.7% 5.7%;}
+.book-binding-finish--foil{border:clamp(1px,.48cqw,2px) solid var(--binding-metal-mid);box-shadow:0 0 .5px var(--binding-metal-dark),inset 0 .55px var(--binding-metal-light);margin:2.2%;}
+.book-binding-finish--stitch{border:clamp(1px,.48cqw,2px) dashed var(--binding-thread);filter:drop-shadow(.35px .5px .3px #5c403d65);}
+.book-binding-finish--deboss{border:clamp(1px,.45cqw,2px) solid #4e302c2b;box-shadow:inset 0 1px 2px #5e3c382f,0 1px .6px #fff9ea72;margin:2.4%;}
+.book-binding-finish--corners .binding-corner{position:absolute;width:15%;height:12%;background:linear-gradient(145deg,var(--binding-metal-light) 0%,var(--binding-metal-mid) 20%,var(--binding-metal-dark) 43%,var(--binding-metal-light) 57%,var(--binding-metal-mid) 81%,var(--binding-metal-dark));clip-path:polygon(0 0,100% 0,100% 25%,28% 25%,28% 100%,0 100%);filter:drop-shadow(1px 1px 1px #51382080);}
+.corner-tl{left:-1%;top:-1%;border-radius:13% 0 0 0;}
+.corner-tr{right:-1%;top:-1%;transform:scaleX(-1);border-radius:13% 0 0 0;}
+.corner-bl{left:-1%;bottom:-1%;transform:scaleY(-1);border-radius:13% 0 0 0;}
+.corner-br{right:-1%;bottom:-1%;transform:scale(-1);border-radius:13% 0 0 0;}
+/* The baked first ribbon is masked only when a different marker is selected.
+   Its page-edge portion is restored with matching paper texture; all other pixels remain unchanged. */
+.rose-book-shell[data-binding-ribbon=none] .rose-book-base,.rose-book-shell[data-binding-ribbon=single] .rose-book-base,.rose-book-shell[data-binding-ribbon=double] .rose-book-base{clip-path:polygon(0 0,100% 0,100% 100%,24.7% 100%,24.7% 87.9%,17.2% 87.9%,17.2% 100%,0 100%);}
+.book-binding-ribbon-mask{display:none;}
+.book-binding--cover .book-binding-page-repair{position:absolute;left:17.55%;top:82.4%;width:6.95%;height:5.45%;border-radius:0 0 0 5%;background:repeating-linear-gradient(0deg,#d1b898 0 1px,#f1ddc3 1px 2px,#fff1d5 2px 3px);box-shadow:inset 0 1px #92735e5e;}
+.book-binding-ribbon{position:absolute;background:linear-gradient(90deg,#281c1a3c,transparent 19%,#fff8e52c 55%,#291b1c26 90%,#fff7ed38),var(--binding-ribbon);clip-path:polygon(0 0,100% 0,100% 100%,52% 84%,0 100%);box-shadow:inset 1px 0 #5a403b45,inset -1px 0 #fff8e755;filter:drop-shadow(0 1px 1px #57403840);}
+.book-binding--cover .book-binding-ribbon--first{left:17.6%;top:82.3%;width:6.5%;height:16.6%;}
+.book-binding--cover .book-binding-ribbon--second{left:26.2%;top:83.4%;width:5.5%;height:13.9%;background-color:var(--binding-ribbon-second);transform:rotate(5deg);transform-origin:top center;}
+/* The same hardware is carried through to open pages; it occupies only the outer binding gutter. */
+.book-page-leaf[data-book-binding=spiral],.book-page-leaf[data-book-binding=binder]{padding-left:clamp(23px,3vw,34px);}
+.book-page-leaf[data-book-binding=stitched],.book-page-leaf[data-book-binding=hardcover]{padding-left:clamp(18px,2.3vw,27px);}
+.book-binding--page{z-index:10;}
+.book-binding--page .book-binding-spine{left:-3px;top:20px;bottom:26px;width:clamp(17px,2.3vw,28px);height:auto;padding:0;}
+.book-binding--page .book-binding-spine--binder{top:12%;bottom:12%;padding:0!important;}
+.book-binding--page .book-binding-ring{height:14px;max-height:4%;}
+.book-binding--page .book-binding-ring--binder{height:30px;max-height:11%;}
+.book-binding--page .book-binding-wire{border-width:2px;box-shadow:0 1px 1px #34251e77,inset 0 1px #fff7db95;}
+.book-binding--page .book-binding-ring--binder .book-binding-wire{border-width:3px;}
+.book-binding--page .book-binding-spine--stitched,.book-binding--page .book-binding-spine--hardcover{left:2px!important;top:7px!important;bottom:7px!important;width:13px!important;height:auto!important;border-radius:6px 0 0 6px;}
+.book-binding--page .book-binding-spine--hardcover{width:18px!important;}
+.book-binding--page .book-binding-ribbon--first{left:17%;bottom:-21px;width:14px;height:34px;}
+.book-binding--page .book-binding-ribbon--second{left:20%;bottom:-15px;width:12px;height:27px;background-color:var(--binding-ribbon-second);transform:rotate(6deg);transform-origin:top center;}
+.book-binding-controls{padding-top:14px;margin-top:13px;border-top:1px solid #eadbd0;color:#6b5448;}
+.book-binding-controls h4{font:600 15px Georgia,serif;margin:0 0 6px;}
+.book-binding-controls p{font-size:11px;line-height:1.45;margin:0 0 11px;color:#7b6a5f;}
+.binding-color-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.book-binding-controls input[type=color]{width:100%;min-height:39px;}
+@media(max-width:620px){.book-page-leaf[data-book-binding=spiral],.book-page-leaf[data-book-binding=binder]{padding-left:19px;}.book-binding--page .book-binding-spine{width:18px;left:-1px;}.book-binding--page .book-binding-wire{border-width:1.6px;}.book-binding--page .book-binding-ring--binder .book-binding-wire{border-width:2.2px;}.book-binding--page .book-binding-ribbon--first{width:10px;height:25px;bottom:-14px;}.book-binding--page .book-binding-ribbon--second{width:9px;height:21px;bottom:-10px;left:22%;}}
