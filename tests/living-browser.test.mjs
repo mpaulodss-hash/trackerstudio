@@ -608,11 +608,11 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await laptop.locator('details.page-meta-card > summary').click();
   const meta=laptop.locator('#page-metadata-form');await meta.locator('[name="pageTitle"]').fill('Primeira memória');await meta.locator('[name="pageTopic"]').fill('Viagem de teste');
   await meta.locator('[name="writtenDate"]').fill('2026-12-10');await meta.locator('[name="referenceDate"]').fill('2026-12-03');await meta.locator('button[type="submit"]').click();
-  await laptop.locator('[data-diary-text]').fill('Primeira anotação sintética.');await laptop.locator('.book-page-nav [data-action="turn-page"][data-delta="1"]').click();
+  await laptop.locator('#app [data-diary-text]').fill('Primeira anotação sintética.');await laptop.locator('.book-page-nav [data-action="turn-page"][data-delta="1"]').click();
   await laptop.waitForFunction(()=>document.querySelector('.book-page-counter')?.textContent.includes('Folha 2 de 6'));
-  await laptop.locator('[data-diary-text]').fill('Segunda anotação sintética.');
+  await laptop.locator('#app [data-diary-text]').fill('Segunda anotação sintética.');
   await laptop.locator('#page-jump-form [name="number"]').fill('1');await laptop.locator('#page-jump-form button[type="submit"]').click();
-  assert.equal(await laptop.locator('[data-diary-text]').inputValue(),'Primeira anotação sintética.');
+  assert.equal(await laptop.locator('#app [data-diary-text]').inputValue(),'Primeira anotação sintética.');
   const dated=await diary();assert.equal(dated.pages[0].writtenDate,'2026-12-10');assert.equal(dated.pages[0].referenceDate,'2026-12-03');assert.equal(dated.pages[1].entries.body,'Segunda anotação sintética.');
   await captureReview(laptop,'17-diario-datas');
   await laptop.locator('.back-link[data-action="open-notebook"]').click();

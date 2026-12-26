@@ -7,3 +7,9 @@
 .scene-world.is-camera-dragging{cursor:grabbing!important}
 .scene-stage[data-view-overview=true] .scene-world{cursor:grab}
 @media(max-width:760px){.scene-camera-drag-grip{min-height:44px;padding:5px 8px}.room-camera-dock.camera-expanded .scene-camera-navigation{max-height:54dvh;overflow:auto;overscroll-behavior:contain}}
+/* Proportional overview matte matches the room rather than imposing beige on
+   dark styles when a tall/portrait viewport reveals space around the panorama. */
+.desk-immersive .scene-stage[data-view-overview="true"][data-room-kit="magic"]{background:radial-gradient(ellipse at 47% 45%,#6f4c67,#33233c)}
+.desk-immersive .scene-stage[data-view-overview="true"][data-room-kit="medieval"]{background:radial-gradient(ellipse at 47% 45%,#866a51,#493827)}
+.desk-immersive .scene-stage[data-view-overview="true"][data-room-kit="christmas"]{background:radial-gradient(ellipse at 47% 45%,#65735c,#344338)}
+.desk-immersive .scene-stage[data-view-overview="true"][data-room-kit="clean"]{background:radial-gradient(ellipse at 47% 45%,#eee8dd,#c6b9a8)}

@@ -9,6 +9,8 @@ export function capturePageTurn(app){
   const rect=paper?.getBoundingClientRect(); if(!rect?.width||!rect?.height)return null;
   const clone=paper.cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
   clone.querySelectorAll('[data-action]').forEach(el=>el.removeAttribute('data-action'));
+  // The decorative outgoing leaf is inert; never expose it as a live diary input.
+  clone.querySelectorAll('[data-diary-text]').forEach(el=>el.removeAttribute('data-diary-text'));
   const fields=paper.querySelectorAll('textarea,input,select');
   clone.querySelectorAll('textarea,input,select').forEach((el,i)=>{const source=fields[i];if(source){el.value=source.value;if('checked'in el)el.checked=source.checked;}});
   const front=document.createElement('div');front.className='page-turn-front book-page-leaf';

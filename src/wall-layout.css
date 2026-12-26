@@ -50,3 +50,14 @@
 .lb-layout-presets label{flex:1 1 120px}
 .lb-layout-presets .lb-button{min-height:38px}
 @media(max-width:620px){.lb-layout-editor{padding:10px}.lb-layout-preview{padding:5%}.lb-layout-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.lb-layout-widget-tabs button{min-height:44px}.lb-layout-fields input,.lb-layout-presets select{min-height:42px}.lb-wall-layout-editing .lb-wall-widget>.lb-wall-resize{width:22px;height:22px;right:-7px;bottom:-7px}}
+/* The legacy unnamed query measured the individual widget after layout v2.
+   Keep each shortcut's name readable whenever its actual box has enough room. */
+@container wall-widget (min-width:65px) and (min-height:38px){
+ .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>strong{display:block;font-size:clamp(7px,min(8cqw,17cqh),12px)}
+ .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>.lb-postit-compact{display:block;font-size:clamp(6px,min(6cqw,13cqh),10px)}
+ .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>.lb-postit-full{display:none}
+}
+@container wall-widget (min-width:100px) and (min-height:55px){
+ .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>.lb-postit-full{display:block}
+ .layered-fixture-content--wall .lb-wall-layout .lb-wall-postits>.lb-wall-widget>.lb-postit-compact{display:none}
+}
