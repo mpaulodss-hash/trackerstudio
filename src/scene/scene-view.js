@@ -18,7 +18,7 @@ function objectPosition(object) {
 }
 
 function renderBookObject(book, object, selected = false, rose = false) {
-  if(rose)return '<button class="scene-object notebook-object rose-scene-book '+(selected?'is-selected':'')+'" data-scene-object="'+escapeHtml(object.id)+'" data-object-kind="notebook" data-notebook-id="'+escapeHtml(book.id)+'" style="'+objectPosition(object)+sceneBookDepth(object)+'" aria-label="Abrir caderno '+escapeHtml(book.title)+'" title="'+escapeHtml(book.title)+'">'+renderRoseBook(book)+'<span class="notebook-name">'+escapeHtml(book.title)+'</span></button>';
+  if(rose||Array.isArray(book.coverDesign?.layers))return '<button class="scene-object notebook-object rose-scene-book '+(selected?'is-selected':'')+'" data-scene-object="'+escapeHtml(object.id)+'" data-object-kind="notebook" data-notebook-id="'+escapeHtml(book.id)+'" style="'+objectPosition(object)+sceneBookDepth(object)+'" aria-label="Abrir caderno '+escapeHtml(book.title)+'" title="'+escapeHtml(book.title)+'">'+renderRoseBook(book)+'<span class="notebook-name">'+escapeHtml(book.title)+'</span></button>';
   return `<button class="scene-object notebook-object ${selected ? 'is-selected' : ''}" data-scene-object="${escapeHtml(object.id)}" data-object-kind="notebook" data-notebook-id="${escapeHtml(book.id)}" style="${objectPosition(object)}--cover:${escapeHtml(book.cover)}" aria-label="Abrir caderno ${escapeHtml(book.title)}" title="${escapeHtml(book.title)}">
     <span class="notebook-pages"></span>
     <span class="notebook-face book-cover--${escapeHtml(book.coverStyle)}"><span class="notebook-motif">${escapeHtml(book.emoji)}</span><strong>${escapeHtml(book.title)}</strong><small>${escapeHtml(book.category)}</small><i class="notebook-elastic"></i></span>
@@ -62,7 +62,7 @@ export function renderScene(state, view, getNotebook, adapters={}) {
   const rose = state.scene.theme !== 'classic';
   const layered=state.scene.theme==='rose-layered';
   const photo=rose&&!layered;
-  const bookObjects = state.notebooks.map(book => {
+  const bookObjects = state.notebooks.filter(book=>!book.archived).map(book => {
     const object = Object.values(objects).find(item => item.notebookId === book.id);
     return object && object.visible ? renderBookObject(book, object, view.selectedObjectId === object.id, rose) : '';
   }).join('');

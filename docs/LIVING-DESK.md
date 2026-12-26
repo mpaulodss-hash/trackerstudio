@@ -35,3 +35,19 @@ Princípios: conforto, criação livre, nenhuma meta compulsória, ausência de 
 Use `npm test` e `npm run build`. A suíte browser em CI, com Chrome já instalado no runner e Playwright fixado, usa apenas dados sintéticos, valida navegação e armazenamento, e simula a resposta meteorológica (sem acessar a localização do usuário). O teste de navegador pode ser iniciado localmente com `npm run test:browser` caso o Chrome esteja instalado. O build de produção, não a aba dev, registra o service worker.
 
 A previsão real depende da conexão e da disponibilidade do provedor. O recorte de fotos permanece assistido; não é OCR nem reconhecimento semântico de legendas e registros. O cenário original é uma imagem composta, e a nova ilustração vetorial panorâmica tem elementos separados. A experiência ainda é protótipo web/PWA, não um APK Android nativo finalizado. Próximos passos: biblioteca reutilizável de stickers, novas encadernações, acessibilidade e testes em Android real, refinamento da arte/curl de papel, backup seguro e eventual empacotamento APK.
+
+## Segunda evolução: ateliê e organização dos cadernos
+
+- Biblioteca pessoal de elementos: fotos e desenhos comprimidos, tags, filtro, criação de adesivo por recorte de fundo uniforme, reutilização na capa e nas folhas. A imagem pode ser guardada na biblioteca diretamente pelo editor. Cada inserção é uma cópia independente: excluir o original não remove as cópias existentes. A biblioteca compartilha o limite de imagens do dispositivo com mural/capas/páginas.
+- Encadernação: espiral, costura, lombada de capa dura, fichário, metais, marcadores e acabamento. Os efeitos visuais acompanham as folhas; o desenho original continua disponível. As ferragens são ilustrações, não simulação mecânica.
+- Modelos: duplicar caderno ou folha copia o desenho e legendas, nunca as marcações diárias ou textos de entrada. Organize a ordem das folhas, arquive e restaure cadernos preservando registros e posições. As áreas Financeiro, Biblioteca e Metas são coleções globais, acessíveis por suas folhas específicas; duplicar uma folha não duplica essas informações.
+- Preferência local de reduzir animações; mantém a intenção de conforto e controle.
+- App shell offline do build compilado com manifesto de instalação. Não substitui um APK nativo; a distribuição Android será uma etapa própria.
+
+Referências adicionais: [MDN CSS gradients](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Images/Using_gradients), [clip-path](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/clip-path), [Pointer Events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events), [Playwright CI](https://playwright.dev/docs/ci). Veja também LIFE-ASSETS.md.
+
+## Terceira evolução: criação livre e privacidade
+
+- Ateliê de desenho transparente: pincel, borracha que remove tinta preservando transparência, paleta, cor e espessura livres, entrada por mouse/toque/caneta e teclado; prévia, desfazer/refazer, limpar com confirmação. O desenho é guardado na biblioteca quando você confirma; rascunhos da sessão não são enviados à internet. Veja DRAWING-DESIGN.md.
+- Backup protegido opcional: AES-256-GCM autenticado, PBKDF2-SHA256 (600 mil iterações, salt aleatório), senha escolhida pelo usuário e nunca guardada. Protege o arquivo exportado, não criptografa o armazenamento local da aplicação. Sem a senha, o arquivo não pode ser recuperado. Backups JSON comuns continuam disponíveis. Veja ENCRYPTED-BACKUP.md e as fontes MDN/OWASP nele.
+- Agenda opcional .ics: aniversários anuais (incluindo o último dia de fevereiro para 29/02) e lembretes pendentes com data futura, às 9h locais e com aviso solicitado. Exportação contém nomes/títulos, não notas nem detalhes. A importação é voluntária no app de calendário escolhido e depende das permissões e da interpretação de avisos desse app; não há acesso automático ao calendário do usuário. Formato [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545.html).

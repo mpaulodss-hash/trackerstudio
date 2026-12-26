@@ -4,6 +4,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import fs from 'node:fs/promises';
 
 const enabled=process.env.CI==='true'||process.env.TRACKER_BROWSER_TEST==='1'||process.env.npm_lifecycle_event==='test:browser';
 const cwd=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -20,7 +21,7 @@ async function openTab(page,tab){
 async function testImage(page){
  return Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=420;c.height=600;const x=c.getContext('2d');x.fillStyle='#fff8ed';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#79574d';x.lineWidth=2;for(let i=0;i<=13;i++){x.beginPath();x.moveTo(25+i*26,85);x.lineTo(25+i*26,85+32*14);x.stroke();}for(let i=0;i<=32;i++){x.beginPath();x.moveTo(25,85+i*14);x.lineTo(25+13*26,85+i*14);x.stroke();}return c.toDataURL('image/png').split(',')[1];}),'base64');
 }
-test('browser integration: isolated real app, mural/tasks/birthdays/finances/weather/reading/cycle, camera, import and covers on desktop/mobile', {skip:!enabled,timeout:120000},async()=>{
+test('browser integration: isolated real app, mural/tasks/birthdays/finances/weather/reading/cycle, camera, import and covers on desktop/mobile', {skip:!enabled,timeout:150000},async()=>{
  const {chromium}=await import('playwright');
  const build=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{cwd,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
  const child=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4187','--strictPort'],{cwd,stdio:'ignore'});
@@ -51,9 +52,25 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('[data-board-action="toggle-task"]').click();assert.equal((await getState(page)).life.board.reminders[0].done,true);
   await openTab(page,'birthdays');const person=page.locator('[data-board-form="person"]');await person.locator('[name="name"]').fill('Pessoa de teste');await person.locator('[name="day"]').fill(String(Number(day.slice(-2))));await person.locator('[name="month"]').selectOption(String(Number(day.slice(5,7))));await person.locator('button[type="submit"]').click();
   assert.match(await page.locator('.lb-birth-hero').innerText(),/Pessoa de teste/);
+  const calendarDownload=page.waitForEvent('download');await page.locator('[data-action="export-life-calendar"]').click();const agenda=await calendarDownload;assert.match(agenda.suggestedFilename(),/aniversarios\.ics/);const ics=await fs.readFile(await agenda.path(),'utf8');assert.match(ics,/SUMMARY:Aniversário: Pessoa de teste/);
+
   // Create a real local photo card from synthetic pixels; verify it is saved.
   await openTab(page,'board');const png=await testImage(page);const mural=page.locator('[data-board-form="card"]');await mural.locator('[name="title"]').fill('Imagem de teste');await mural.locator('[name="picture"]').setInputFiles({name:'sintetica.png',mimeType:'image/png',buffer:png});await mural.locator('button[type="submit"]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.board.cards.length===1);
   assert.ok((await getState(page)).life.board.cards[0].src.startsWith('data:image/'));
+  // Same synthetic photo becomes a reusable graphic. No personal files are touched.
+  await openTab(page,'assets');await page.locator('[data-asset-action="new"]').click();
+  await page.locator('[data-asset-file]').setInputFiles({name:'elemento.png',mimeType:'image/png',buffer:png});
+  await page.waitForFunction(()=>{const b=document.querySelector('[data-asset-save]');return b&&!b.disabled;});
+  await page.locator('[name="assetName"]').fill('Elemento sintético');await page.locator('[data-asset-save]').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.assets.items.length===1);
+  // Draw with the real Canvas and save the transparent image in the same asset collection.
+  await openTab(page,'drawing');const drawing=page.locator('[data-drawing-canvas]');await drawing.scrollIntoViewIfNeeded();let drawBox=await drawing.boundingBox();
+  await page.mouse.move(drawBox.x+drawBox.width*.3,drawBox.y+drawBox.height*.3);await page.mouse.down();await page.mouse.move(drawBox.x+drawBox.width*.65,drawBox.y+drawBox.height*.43,{steps:10});await page.mouse.up();
+  await page.locator('[data-drawing-action="undo"]').click();await page.locator('[data-drawing-action="redo"]').click();
+  await page.locator('[data-drawing-name]').fill('Desenho sintético');await page.locator('[data-drawing-action="save"]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.assets.items.length===2);
+  assert.equal((await getState(page)).life.assets.items.find(a=>a.name==='Desenho sintético').kind,'sticker');
+
+
   // Finances: recurring bill and manual settlement; user has no real payment data.
   await openTab(page,'finance');await page.locator('[data-finance-action="new-bill"]').first().click();const bill=page.locator('[data-finance-form="bill"]');
   await bill.locator('[name="name"]').fill('Conta sintética');await bill.locator('[name="amount"]').fill('123,45');await bill.locator('button[type="submit"]').click();
@@ -77,13 +94,31 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('[data-photo-field="title"]').fill('Tracker sintético');await page.locator('[data-photo-legend-field="label"]').first().fill('Dia registrado');await page.locator('[data-photo-field="accepted"]').check();
   await page.locator('[data-photo-submit]').click();await page.locator('.journal-grid').waitFor();
   const imported=(await getState(page)).notebooks.find(b=>b.id==='book-habits').pages.find(p=>p.title==='Tracker sintético');assert.ok(imported);assert.deepEqual(imported.trackerEntries,{});
+  await page.locator('[data-action="journal-toggle"]').click();await page.locator('.life-asset-picker[data-asset-picker="journal"] summary').click();await page.locator('[data-asset-picker-mode="journal"]').first().click();
+  assert.ok((await getState(page)).notebooks.find(b=>b.id==='book-habits').pages.find(p=>p.id===imported.id).journal.objects.some(o=>o.kind==='image'));
+  await page.locator('[data-action="journal-toggle"]').click();
   await page.locator('.book-turn-button[data-delta="-1"]').click();assert.match(await page.locator('.book-page-counter').innerText(),/Folha 2 de 3/);assert.ok(await page.locator('.page-turn-overlay').count()===1);await page.waitForTimeout(950);assert.equal(await page.locator('.page-turn-overlay').count(),0);
   // Capa with a new text layer can actually be saved, after live interaction.
   await page.locator('.page-heading [data-action="open-notebook"]').click();await page.locator('[data-action="edit-notebook"]').click();
+  await page.locator('[name="bindingType"]').selectOption('spiral');await page.locator('[name="bindingRibbon"]').selectOption('double');assert.ok(await page.locator('#rose-cover-preview .book-binding-ring').count()===14);
+  await page.locator('.life-asset-picker[data-asset-picker="cover"] summary').click();await page.locator('[data-asset-picker-mode="cover"]').first().click();
   await page.locator('[data-cover-command="add-text"]').click();await page.locator('[data-layer-field="text"]').fill('Capa sintética');await page.locator('[data-layer-field="text"]').press('Tab');
   await page.locator('#notebook-form button[type="submit"]').click();
   await page.waitForFunction(()=>!document.getElementById('notebook-form'));
-  assert.ok((await getState(page)).notebooks.find(b=>b.id==='book-habits').coverDesign.layers.some(l=>l.text==='Capa sintética'));
+  const customized=(await getState(page)).notebooks.find(b=>b.id==='book-habits');
+  assert.ok(customized.coverDesign.layers.some(l=>l.text==='Capa sintética'));assert.ok(customized.coverDesign.layers.some(l=>l.kind==='image'));assert.equal(customized.coverDesign.binding.type,'spiral');
+  await page.locator('[data-action="archive-notebook"]').click();await page.locator('[data-action="library-archived"]').click();
+  await page.locator('.library-book-card[data-id="book-habits"]').click();await page.locator('[data-action="archive-notebook"]').click();assert.equal((await getState(page)).notebooks.find(b=>b.id==='book-habits').archived,false);
+
+  // Actual Web Crypto export and authenticated restore; never a real user's password or backup.
+  await page.locator('.topbar [data-action="export-backup"]').click();
+  const password='senha-sintetica-teste-24';const backup=page.locator('#backup-encrypt-form');await backup.locator('[name="password"]').fill(password);await backup.locator('[name="confirmation"]').fill(password);
+  const encryptedDownload=page.waitForEvent('download');await backup.locator('button[type="submit"]').click();const encrypted=await encryptedDownload;const contents=await fs.readFile(await encrypted.path(),'utf8');
+  assert.equal(JSON.parse(contents).format,'tracker-studio-encrypted-backup');assert.ok(!contents.includes('Pessoa de teste'));
+  await page.locator('#backup-file').setInputFiles({name:'backup-protegido.json',mimeType:'application/json',buffer:Buffer.from(contents)});
+  const unlock=page.locator('#backup-decrypt-form');await unlock.locator('[name="password"]').fill('senha-incorreta-2026');await unlock.locator('button[type="submit"]').click();await page.waitForFunction(()=>document.querySelector('[data-backup-status]')?.textContent.includes('senha pode estar incorreta'));
+  assert.equal((await getState(page)).life.board.reminders[0].done,true);
+  await unlock.locator('[name="password"]').fill(password);await unlock.locator('button[type="submit"]').click();await page.waitForFunction(()=>!document.getElementById('backup-decrypt-form'));
   // Reload keeps records and private opt-in. Camera artifact resides in isolated storage.
   await page.reload();await page.locator('[data-scene-world]').waitFor();assert.equal((await getState(page)).life.board.reminders[0].done,true);assert.equal(await page.locator('.cycle-desk-card').count(),0);
   assert.deepEqual(errors,[]);

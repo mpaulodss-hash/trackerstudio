@@ -95,13 +95,19 @@ function cleanNotebook(book) {
     } : {})
   })) : [];
   return {
-    id, title: String(book.title || 'Novo caderno').slice(0, 60), subtitle: String(book.subtitle || '').slice(0, 100),
+    id, archived:book.archived===true, title: String(book.title || 'Novo caderno').slice(0, 60), subtitle: String(book.subtitle || '').slice(0, 100),
     emoji: String(book.emoji || '▤').slice(0, 4), category: String(book.category || 'Pessoal').slice(0, 40),
     cover: /^#[0-9a-f]{6}$/i.test(book.cover || '') ? book.cover : '#c9b6a7',
     coverStyle: Object.hasOwn(COVER_MATERIALS,book.coverStyle) ? book.coverStyle : 'plain',
     coverDesign: normalizeCoverDesign(book.coverDesign),
     pages, createdAt: String(book.createdAt || new Date().toISOString())
   };
+}
+
+export function clonePageModel(page,{title=page.title}={}) {
+  const copy={id:makeId('page'),title:String(title||'Nova folha').slice(0,90),subtitle:page.subtitle||'',type:page.type,symbol:page.symbol||'',updatedAt:new Date().toISOString(),entries:{}};
+  if(page.type==='tracker'){copy.tracker=normalizeTrackerDefinition(page.tracker||{});copy.journal=normalizeJournalLayout(page.journal);copy.trackerEntries={};}
+  return copy;
 }
 
 export function normalizeState(raw, now = new Date()) {
@@ -208,7 +214,7 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     updateLife(section,input) {
       if(!Object.hasOwn(LIFE_NORMALIZERS,section))throw new Error('Área de organização desconhecida.');
       const normalized=LIFE_NORMALIZERS[section](input);
-      if(section==='board'&&lifeImageChars({board:normalized})!==lifeImageChars({board:input}))throw new Error('Uma imagem do mural não pôde ser salva. Escolha um arquivo menor.');
+      if(['board','assets'].includes(section)&&lifeImageChars({[section]:normalized})!==lifeImageChars({[section]:input}))throw new Error('Uma imagem não pôde ser salva. Escolha um arquivo menor.');
       const life={...state.life,[section]:normalized};checkImageBudget(state.notebooks,life);
       return commit({...state,life},true);
     },
@@ -222,24 +228,58 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
       const notebooks=state.notebooks.map(b=>b.id===notebookId?{...b,pages:[...b.pages,page]}:b);checkImageBudget(notebooks,state.life);commit({...state,notebooks},true);return page;
     },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
-    addNotebook(input) {
+    addNotebook(input,placement=null) {
       checkCoverImages(input.coverDesign);
-      const book = cleanNotebook({ ...input, id: input.id || makeId('book'), pages: input.pages || [], createdAt: new Date().toISOString() });
-      commit({ ...state, notebooks: [...state.notebooks, book] }, true);
-      return book;
+      if(state.notebooks.length>=100)throw new Error('Limite de cadernos atingido.');
+      const book=cleanNotebook({...input,id:input.id||makeId('book'),pages:input.pages||[],createdAt:new Date().toISOString()});
+      const notebooks=[...state.notebooks,book];checkImageBudget(notebooks,state.life);
+      const scene=placement?{...state.scene,objects:{...state.scene.objects,['object-'+book.id]:{...placement,id:'object-'+book.id,type:'notebook',notebookId:book.id}}}:state.scene;
+      commit({...state,notebooks,scene},true);return book;
     },
+    archiveNotebook(notebookId,archived=true) {
+      if(!state.notebooks.some(b=>b.id===notebookId))throw new Error('Caderno não encontrado.');
+      return commit({...state,notebooks:state.notebooks.map(b=>b.id===notebookId?{...b,archived:!!archived}:b)},true);
+    },
+    duplicateNotebookModel(notebookId,placement=null) {
+      const source=state.notebooks.find(b=>b.id===notebookId);
+      if(!source)throw new Error('Caderno não encontrado.');
+      if(state.notebooks.length>=100)throw new Error('Limite de cadernos atingido.');
+      const book=cleanNotebook({...source,id:makeId('book'),title:(source.title+' · cópia').slice(0,60),archived:false,pages:source.pages.map(p=>clonePageModel(p)),createdAt:new Date().toISOString()});
+      const notebooks=[...state.notebooks,book];checkImageBudget(notebooks,state.life);
+      const scene=placement?{...state.scene,objects:{...state.scene.objects,['object-'+book.id]:{...placement,id:'object-'+book.id,type:'notebook',notebookId:book.id}}}:state.scene;
+      commit({...state,notebooks,scene},true);return book;
+    },
+    duplicatePageModel(notebookId,pageId) {
+      const book=state.notebooks.find(b=>b.id===notebookId),source=book?.pages.find(p=>p.id===pageId);
+      if(!source)throw new Error('Página não encontrada.');
+      if(book.pages.length>=500)throw new Error('Limite de páginas atingido.');
+      const page=clonePageModel(source,{title:(source.title+' · cópia').slice(0,90)});const notebooks=state.notebooks.map(b=>b.id!==notebookId?b:{...b,pages:b.pages.flatMap(p=>p.id===pageId?[p,page]:[p])});
+      checkImageBudget(notebooks,state.life);commit({...state,notebooks},true);return page;
+    },
+    movePage(notebookId,pageId,direction) {
+      const book=state.notebooks.find(b=>b.id===notebookId),from=book?.pages.findIndex(p=>p.id===pageId);
+      if(!book||from<0||![-1,1].includes(direction)||from+direction<0||from+direction>=book.pages.length)return false;
+      const pages=[...book.pages];[pages[from],pages[from+direction]]=[pages[from+direction],pages[from]];
+      commit({...state,notebooks:state.notebooks.map(b=>b.id===notebookId?{...b,pages}:b)},true);return true;
+    },
+    deletePage(notebookId,pageId) {
+      if(!state.notebooks.some(b=>b.id===notebookId&&b.pages.some(p=>p.id===pageId)))throw new Error('Página não encontrada.');
+      return commit({...state,notebooks:state.notebooks.map(b=>b.id===notebookId?{...b,pages:b.pages.filter(p=>p.id!==pageId)}:b)},true);
+    },
+    updatePreferences(patch){return commit({...state,preferences:{...state.preferences,...patch}},true);},
     updateNotebook(id, patch) {
       if(Object.hasOwn(patch,'coverDesign'))checkCoverImages(patch.coverDesign,id);
       const notebooks = state.notebooks.map(book => book.id === id ? cleanNotebook({ ...book, ...patch }) : book);
       commit({ ...state, notebooks }, true);
     },
     deleteNotebook(id) {
-      commit({ ...state, notebooks: state.notebooks.filter(book => book.id !== id), scene: { ...state.scene, objects: Object.fromEntries(Object.entries(state.scene.objects).filter(([, object]) => object.notebookId !== id)) } });
+      commit({ ...state, notebooks: state.notebooks.filter(book => book.id !== id), scene: { ...state.scene, objects: Object.fromEntries(Object.entries(state.scene.objects).filter(([, object]) => object.notebookId !== id)) } },true);
     },
     addPage(notebookId, input) {
+      const current=state.notebooks.find(b=>b.id===notebookId);if(!current)throw new Error('Caderno não encontrado.');if(current.pages.length>=500)throw new Error('Limite de páginas atingido.');
       const page = { id: input.id || makeId('page'), title: String(input.title || 'Nova página'), type: input.type || 'notes', ...(normalizePageSymbol(input.symbol) ? {symbol:normalizePageSymbol(input.symbol)} : {}), subtitle: input.subtitle || '', updatedAt: new Date().toISOString(), entries: {}, ...(input.type === 'tracker' ? { tracker: createTrackerDefinition(), trackerEntries: {}, journal: normalizeJournalLayout() } : {}) };
       const notebooks = state.notebooks.map(book => book.id === notebookId ? { ...book, pages: [...book.pages, page] } : book);
-      commit({ ...state, notebooks });
+      commit({ ...state, notebooks },true);
       return page;
     },
     updateTrackerLayout(notebookId, pageId, layout, patch = {}) {
@@ -308,7 +348,7 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     exportJSON() { return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2); },
     importJSON(text) {
       const parsed = JSON.parse(text);
-      if (!parsed || !Array.isArray(parsed.notebooks) || !parsed.scene) throw new Error('Arquivo de backup inválido.');
+      if (!parsed || !Array.isArray(parsed.notebooks) || !parsed.scene || typeof parsed.scene!=='object' || Array.isArray(parsed.scene)) throw new Error('Arquivo de backup inválido.');
       const normalized=normalizeState(parsed);checkImageBudget(normalized.notebooks,normalized.life);return commit(normalized,true);
     },
     reset() { return commit(createDefaultState()); }

@@ -27,3 +27,15 @@
 @media(max-width:760px){.life-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.life-tabs{flex-wrap:nowrap;overflow-x:auto}.life-content{padding:12px}.living-home-extras{grid-template-columns:1fr}.life-heading{align-items:flex-start}.life-scene-invite{align-items:flex-start}}
 @media(max-width:420px){.life-overview-grid{grid-template-columns:1fr}.life-overview-card{min-height:100px}.life-content{padding:10px}.life-tabs button{padding:9px}.life-scene-invite{flex-direction:column}.life-heading{display:block}}
 @media(prefers-reduced-motion:reduce){.life-overview-card:hover{transform:none}}
+.library-view-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.library-view-tabs button{background:#fff9f3;color:#73574c;border:1px solid #dfcec2;border-radius:9px;padding:9px 13px;font:inherit;cursor:pointer}
+.library-view-tabs button[aria-pressed=true]{background:#b78d98;border-color:#b78d98;color:white}
+.notebook-heading-actions,.life-photo-button{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.page-list-row{min-width:0;display:flex;align-items:center;gap:5px}.page-list-row .page-list-item{flex:1;min-width:0}
+.page-order-controls{display:flex;gap:4px;flex:0 0 auto}.page-order-controls button{min-width:30px;min-height:32px;border-radius:7px;background:#fff9f2;color:#72594a;border:1px solid #e4d5c8;font:inherit;cursor:pointer}.page-order-controls button:disabled{opacity:.35}.page-order-controls button:hover{background:#efdfd5}
+.app-reduced-motion .scene-world,.app-reduced-motion .rose-book-shell,.app-reduced-motion .book-page-leaf,.app-reduced-motion .book-page-leaf::after,.app-reduced-motion .notebook-open-layout,.app-reduced-motion .notebook-open-layout *{animation:none!important;transition:none!important}
+.app-reduced-motion .book-page-leaf[data-turn-preview] .journal-paper-scroll,.app-reduced-motion .book-page-leaf[data-turn-preview] .page-detail-card{transform:none!important}
+@media(max-width:560px){.page-list-row{flex-wrap:wrap}.page-order-controls{margin:0 0 5px 25px}.notebook-heading-actions .button{padding:7px 10px;font-size:11px}}
+.journal-image-sticker{filter:drop-shadow(1px 0 #fffaf2) drop-shadow(-1px 0 #fffaf2) drop-shadow(0 1px #fffaf2) drop-shadow(0 -1px #fffaf2) drop-shadow(0 2px 1px #69564335)}
+.journal-tool-strip .life-asset-picker{max-width:100%}
+.calendar-export-control{display:grid;gap:5px;max-width:220px}.calendar-export-control small{font-size:11px;line-height:1.4;color:#846d60}

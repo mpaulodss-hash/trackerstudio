@@ -1,5 +1,5 @@
 /* Tracker Living Desk. App-shell assets only; personal records remain in local storage. */
-const CACHE='tracker-living-desk-shell-20261226-v1';
+const CACHE='tracker-living-desk-shell-20261226-v2';
 const SCOPE=new URL('./',self.registration.scope);
 const INDEX=new URL('index.html',SCOPE).href;
 const LOCAL_ASSET=/\.(?:js|css|svg|webp|png|jpg|jpeg|woff2?|webmanifest)$/i;
@@ -9,7 +9,7 @@ function localResources(html){
   for(const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/gi)){
     try{const u=new URL(match[1],INDEX);if(isLocal(u)&&LOCAL_ASSET.test(u.pathname))found.add(u.href);}catch{}
   }
-  for(const name of ['icon-192.png','rose-room.webp','rose-notebook.svg','rose-bow.svg','rose-floral.svg'])found.add(new URL('assets/'+name,SCOPE).href);
+  for(const name of ['icon-192.png','tracker-icon-original.png','rose-room.webp','rose-notebook.svg','rose-bow.svg','rose-floral.svg'])found.add(new URL('assets/'+name,SCOPE).href);
   return [...found];
 }
 self.addEventListener('install',event=>{

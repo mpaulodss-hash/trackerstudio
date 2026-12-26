@@ -10,7 +10,14 @@ import './life-cycle.css';
 import './life-weather.css';
 import './life-personal.css';
 import './photo-tracker-import.css';
+import './book-binding.css';
+import './life-assets.css';
+import './backup-dialog.css';
+import './life-drawing.css';
 import { createStore, makeId } from './core/store.js';
+import {encryptBackup,decryptBackup,isEncryptedBackup,validateEncryptedBackup,MAX_ENCRYPTED_BACKUP_BYTES} from './core/encrypted-backup.js';
+import {renderBackupDialog} from './ui/backup-dialog.js';
+import {exportLifeCalendar} from './features/life-calendar-export.js';
 import { formatLongDate, formatShortDate } from './core/date.js';
 import { icon, escapeHtml } from './ui/icons.js';
 import {arrangeSceneBooks,nextNotebookPlacement,sceneOptionPatch} from './scene/scene-effects.js';
@@ -26,17 +33,20 @@ import { renderJournalPage, createJournalEditor, renderPageSymbol, symbolOptions
 
 import { renderRoseBook, renderCoverControls, coverFromForm } from './ui/notebook-art.js';
 import { attachCoverAtelier } from './ui/cover-atelier.js';
+import {bindingAttributes,renderBindingOverlay} from './ui/book-binding.js';
 import {LIFE_TABS,lifeTab,renderLifeHub,renderLivingHome,renderWallBoard,renderWindowWeather,renderShelfBooks} from './features/life-hub.js';
 import {renderFinance,attachFinance} from './features/life-finance.js';
 import {attachBoard} from './features/life-board.js';
 import {attachCycle} from './features/life-cycle.js';
 import {attachWeather} from './features/life-weather.js';
 import {renderReading,renderGoals,attachPersonal} from './features/life-personal.js';
+import {normalizeAssets,putAsset,prepareAssetImage,attachAssets} from './features/life-assets.js';
+import {attachDrawing} from './features/life-drawing.js';
 import {renderPhotoImport,attachPhotoImport} from './features/photo-tracker-import.js';
 
 const store = createStore();
 const app = document.querySelector('#app');
-const view = { route: 'desk', lifeTab:'overview', notebookId: null, pageId: null, panel: null, decorate: false, selectedObjectId: null, modal: null, toast: '', toastTimer: null, isDragging: false, pageTurn: null, notebookOpening: false };
+const view = { route: 'desk', lifeTab:'overview',showArchived:false,pageManagement:false, notebookId: null, pageId: null, panel: null, decorate: false, selectedObjectId: null, modal: null, toast: '', toastTimer: null, isDragging: false, pageTurn: null, notebookOpening: false };
 
 
 function getState() { return store.getState(); }
@@ -72,19 +82,21 @@ function renderDeskPage(state) {
   </div>${state.scene.theme!=='rose-layered'?'<div class="life-scene-invite"><div><strong>Conheça a nova mesa em camadas.</strong><small>Janela viva, mural magnético, estante e decoração independentes.</small></div><button class="button button-soft button-small" data-action="enable-layered">Experimentar cenário</button></div>':''}${renderScene(state,view,getNotebook,{shelf:()=>renderShelfBooks(state.life?.reading),wall:()=>renderWallBoard(state.life?.board,{compact:true}),window:()=>renderWindowWeather(state.life?.weather,{compact:true}),homeExtras:()=>renderLivingHome(state)})}`;
 }
 
+function activeScene(state){const archived=new Set(state.notebooks.filter(b=>b.archived).map(b=>b.id));return {...state.scene,objects:Object.fromEntries(Object.entries(state.scene.objects).filter(([,o])=>!archived.has(o.notebookId)))};}
 function renderLibraryPage(state) {
+  const books=state.notebooks.filter(book=>!!book.archived===!!view.showArchived);
   return `<div class="page-heading"><div><span class="eyebrow">SEUS ESPAÇOS DE ORGANIZAÇÃO</span><h1>Meus <em>cadernos.</em></h1><p>Cada caderno tem suas próprias páginas, cores e possibilidades.</p></div><button class="button button-primary" data-action="create-notebook">${icon('plus', 17)} Novo caderno</button></div>
-  <section class="library-grid">${state.notebooks.map((book) => `<button class="library-book-card" data-action="open-notebook" data-id="${escapeHtml(book.id)}"><div class="library-book-art" style="--cover:${escapeHtml(book.cover)}">${coverMarkup(book,false,state.scene.theme)}</div><div class="library-book-meta"><span>${escapeHtml(book.category)}</span><strong>${escapeHtml(book.title)}</strong><small>${book.pages.length} ${book.pages.length === 1 ? 'página' : 'páginas'}</small></div><span class="card-arrow">${icon('arrow', 16)}</span></button>`).join('')}
-    <button class="library-create-card" data-action="create-notebook"><span>${icon('plus', 24)}</span><strong>Criar outro caderno</strong><small>Comece uma nova coleção de páginas.</small></button></section>`;
+  <div class="library-view-tabs"><button data-action="library-active" aria-pressed="${!view.showArchived}">Cadernos ativos · ${state.notebooks.filter(b=>!b.archived).length}</button><button data-action="library-archived" aria-pressed="${!!view.showArchived}">Arquivados · ${state.notebooks.filter(b=>b.archived).length}</button></div><section class="library-grid">${books.map((book) => `<button class="library-book-card" data-action="open-notebook" data-id="${escapeHtml(book.id)}"><div class="library-book-art" style="--cover:${escapeHtml(book.cover)}">${coverMarkup(book,false,state.scene.theme)}</div><div class="library-book-meta"><span>${escapeHtml(book.category)}</span><strong>${escapeHtml(book.title)}</strong><small>${book.pages.length} ${book.pages.length === 1 ? 'página' : 'páginas'}</small></div><span class="card-arrow">${icon('arrow', 16)}</span></button>`).join('')}
+    ${!view.showArchived?`<button class="library-create-card" data-action="create-notebook"><span>${icon('plus', 24)}</span><strong>Criar outro caderno</strong><small>Comece uma nova coleção de páginas.</small></button>`:books.length?'':'<div class="empty-pages">Nenhum caderno arquivado.</div>'}</section>`;
 }
 
 function renderNotebookPage(state) {
   const book = getNotebook(view.notebookId);
   if (!book) { view.route = 'notebooks'; return renderLibraryPage(state); }
-  return `<div class="page-heading notebook-heading"><div><button class="back-link" data-action="navigate" data-route="notebooks">${icon('back', 15)} Todos os cadernos</button><h1>${escapeHtml(book.title)}<em>.</em></h1><p>${escapeHtml(book.subtitle || 'Seu espaço para criar e registrar.')}</p></div><button class="button button-soft" data-action="edit-notebook" data-id="${escapeHtml(book.id)}">${icon('edit', 16)} Personalizar</button></div>
+  return `<div class="page-heading notebook-heading"><div><button class="back-link" data-action="navigate" data-route="notebooks">${icon('back', 15)} Todos os cadernos</button><h1>${escapeHtml(book.title)}<em>.</em></h1><p>${escapeHtml(book.subtitle || 'Seu espaço para criar e registrar.')}</p></div><div class="notebook-heading-actions"><button class="button button-soft" data-action="edit-notebook" data-id="${escapeHtml(book.id)}">${icon('edit',16)} Personalizar</button><button class="button button-soft" data-action="duplicate-notebook" data-id="${escapeHtml(book.id)}">Duplicar modelo</button><button class="button button-soft" data-action="archive-notebook" data-id="${escapeHtml(book.id)}">${icon('archive',15)} ${book.archived?'Restaurar':'Arquivar'}</button></div></div>
   <section class="notebook-open-layout" ${view.notebookOpening?'data-notebook-opening="true"':''}>${(state.scene.theme!=='classic'||Array.isArray(book.coverDesign?.layers))?`<div class="rose-cover-stage"><div class="rose-open-book">${renderRoseBook(book)}</div><div class="rose-cover-caption"><span>${escapeHtml(book.category)}</span>${book.pages.length?`<button class="notebook-open-button" data-action="open-page" data-book-id="${escapeHtml(book.id)}" data-page-id="${escapeHtml(book.pages[0].id)}">Abrir caderno →</button>`:'<span>Seu caderno está em branco</span>'}</div></div>`:`<div class="notebook-cover-large book-cover--${escapeHtml(book.coverStyle)}" style="--cover:${escapeHtml(book.cover)}"><div class="large-cover-top">TRACKER · CADERNO PESSOAL</div><div class="large-cover-center"><span>${escapeHtml(book.emoji)}</span><h2>${escapeHtml(book.title)}</h2><p>${escapeHtml(book.subtitle)}</p></div><div class="large-cover-bottom">${escapeHtml(book.category)} ${book.pages.length ? `<button class="notebook-open-button" data-action="open-page" data-book-id="${escapeHtml(book.id)}" data-page-id="${escapeHtml(book.pages[0].id)}">Abrir caderno →</button>` : '<span>♡</span>'}</div></div>`}
   <div class="notebook-pages-panel"><div class="section-header"><div><span class="eyebrow">CONTEÚDO</span><h2>Suas páginas</h2></div><button class="button button-primary button-small" data-action="create-page" data-id="${escapeHtml(book.id)}">${icon('plus', 15)} Adicionar página</button></div>
-  <div class="life-photo-button"><button class="button button-soft button-small" data-action="import-photo-tracker" data-id="${escapeHtml(book.id)}">${icon('image',15)} Importar tracker de uma foto</button></div><div class="page-list">${book.pages.map(page => { const meta = typeMeta[page.type] || typeMeta.notes; return `<button class="page-list-item" data-action="open-page" data-book-id="${escapeHtml(book.id)}" data-page-id="${escapeHtml(page.id)}"><span class="page-kind-icon kind-${escapeHtml(page.type)}">${renderPageSymbol(page,meta.icon,18)}</span><span class="page-list-copy"><strong>${escapeHtml(page.title)}</strong><small>${escapeHtml(page.subtitle || meta.desc)}</small></span><span class="page-type-label">${meta.label}</span>${icon('arrow', 15)}</button>`; }).join('')}
+  <div class="life-photo-button"><button type="button" class="button button-soft button-small" data-action="page-management">${view.pageManagement?'Concluir organização':'Organizar páginas'}</button><button class="button button-soft button-small" data-action="import-photo-tracker" data-id="${escapeHtml(book.id)}">${icon('image',15)} Importar tracker de uma foto</button></div><div class="page-list">${book.pages.map((page,index) => { const meta = typeMeta[page.type] || typeMeta.notes; return `<div class="page-list-row"><button class="page-list-item" data-action="open-page" data-book-id="${escapeHtml(book.id)}" data-page-id="${escapeHtml(page.id)}"><span class="page-kind-icon kind-${escapeHtml(page.type)}">${renderPageSymbol(page,meta.icon,18)}</span><span class="page-list-copy"><strong>${escapeHtml(page.title)}</strong><small>${escapeHtml(page.subtitle || meta.desc)}</small></span><span class="page-type-label">${meta.label}</span>${icon('arrow', 15)}</button>${view.pageManagement?`<div class="page-order-controls"><button data-action="move-page" data-id="${escapeHtml(page.id)}" data-delta="-1" ${index===0?'disabled':''} aria-label="Mover para cima">↑</button><button data-action="move-page" data-id="${escapeHtml(page.id)}" data-delta="1" ${index===book.pages.length-1?'disabled':''} aria-label="Mover para baixo">↓</button><button data-action="duplicate-page" data-id="${escapeHtml(page.id)}" aria-label="Duplicar página sem registros">⧉</button><button data-action="delete-page" data-id="${escapeHtml(page.id)}" aria-label="Excluir página">×</button></div>`:''}</div>`; }).join('')}
   ${book.pages.length === 0 ? `<div class="empty-pages"><span>✎</span><strong>Seu caderno está em branco.</strong><p>Adicione a primeira página para começar.</p></div>` : ''}</div></div></section>`;
 }
 
@@ -100,14 +112,14 @@ function renderPageNavigation(book,page) {
 function wrapLeaf(book,page,body) {
   const turn=['open','next','previous'].includes(view.pageTurn)?' data-page-turn="'+view.pageTurn+'"':'';
   const idx=book.pages.findIndex(p=>p.id===page.id);
-  return renderPageNavigation(book,page)+'<div class="book-page-leaf" style="--bound-cover:'+escapeHtml(book.cover)+'"'+turn+'>'+body+renderTurnCorners(idx>0,idx<book.pages.length-1,Boolean(view.journal?.editing))+'</div>';
+  return renderPageNavigation(book,page)+'<div class="book-page-leaf" style="--bound-cover:'+escapeHtml(book.cover)+'"'+turn+bindingAttributes(book.coverDesign?.binding)+'>'+renderBindingOverlay(book.coverDesign?.binding,'page')+body+renderTurnCorners(idx>0,idx<book.pages.length-1,Boolean(view.journal?.editing))+'</div>';
 }
 function renderPageDetail(state) {
   const book = getNotebook(view.notebookId);
   const page = getPage(book, view.pageId);
   if (!book || !page) { view.route = 'notebook'; return renderNotebookPage(state); }
   const meta = typeMeta[page.type] || typeMeta.notes;
-  if (page.type === 'tracker') return '<div class="page-heading journal-page-heading"><div><button class="back-link" data-action="open-notebook" data-id="'+escapeHtml(book.id)+'">'+icon('back',15)+' '+escapeHtml(book.title)+'</button><span class="journal-page-context">'+renderPageSymbol(page,meta.icon,17)+' '+escapeHtml(page.title)+'</span></div></div>'+wrapLeaf(book,page,renderJournalPage(page,view.journal));
+  if (page.type === 'tracker') return '<div class="page-heading journal-page-heading"><div><button class="back-link" data-action="open-notebook" data-id="'+escapeHtml(book.id)+'">'+icon('back',15)+' '+escapeHtml(book.title)+'</button><span class="journal-page-context">'+renderPageSymbol(page,meta.icon,17)+' '+escapeHtml(page.title)+'</span></div></div>'+wrapLeaf(book,page,renderJournalPage(page,view.journal,state.life?.assets));
   const body = page.type === 'finance' ? renderFinance(state.life.finance,{state,book,page}) : page.type === 'reading' ? renderReading(state.life.reading,{state,book,page}) : page.type === 'goals' ? renderGoals(state.life.goals,{state,book,page}) : page.type === 'diary' ? renderDiaryDemo(page) : renderNotesDemo(page);
   return `<div class="page-heading"><div><button class="back-link" data-action="open-notebook" data-id="${escapeHtml(book.id)}">${icon('back', 15)} ${escapeHtml(book.title)}</button><h1>${escapeHtml(page.title)}<em>.</em></h1><p>${escapeHtml(page.subtitle || meta.desc)}</p></div><span class="page-type-pill">${renderPageSymbol(page,meta.icon,15)} ${meta.label}</span></div>
   ${wrapLeaf(book,page,`<section class="page-detail-card"><div class="paper-page-head"><span>TRACKER · ${escapeHtml(book.title.toUpperCase())}</span><span>${formatShortDate()}</span></div>${body}<div class="paper-page-foot">uma página de cada vez <span>♡</span></div></section>`)}`;
@@ -130,7 +142,7 @@ function renderPanel() {
   const roomState = getState();
   if (view.panel === 'objects') {
     const entries = [
-      ...Object.entries(roomState.scene.objects).filter(([,object])=>roomState.scene.theme!=='rose'||object.type==='notebook').map(([id, object]) => ({ id, visible: object.visible, kind: 'scene', label: object.notebookId ? getNotebook(object.notebookId)?.title || 'Caderno' : HOTSPOT_META[id]?.label || 'Objeto' })),
+      ...Object.entries(roomState.scene.objects).filter(([,object])=>(roomState.scene.theme!=='rose'||object.type==='notebook')&&(!object.notebookId||!getNotebook(object.notebookId)?.archived)).map(([id, object]) => ({ id, visible: object.visible, kind: 'scene', label: object.notebookId ? getNotebook(object.notebookId)?.title || 'Caderno' : HOTSPOT_META[id]?.label || 'Objeto' })),
       ...roomState.scene.customObjects.filter(object=>object.scope!=='layered'||roomState.scene.theme==='rose-layered').map(object => ({ id: object.id, visible: object.visible, kind: 'custom', label: object.label }))
     ];
     panels.objects = { title: 'Elementos da mesa', subtitle: 'Escolha o que fica visível no seu ambiente.', body: `<div class="object-manager-list">${entries.map(item => `<div class="object-manager-row"><span><strong>${escapeHtml(item.label)}</strong><small>${item.kind === 'custom' ? 'Objeto decorativo' : 'Elemento do ambiente'}</small></span><button class="visibility-toggle ${item.visible ? 'is-visible' : ''}" data-action="toggle-object-visibility" data-object-id="${escapeHtml(item.id)}" data-object-kind="${item.kind}">${item.visible ? 'Visível' : 'Mostrar'}</button>${item.kind==='custom'?`<button class="icon-button" data-action="remove-scene-custom" data-object-id="${escapeHtml(item.id)}" aria-label="Excluir objeto">${icon('trash',14)}</button>`:''}</div>`).join('')}</div>` };
@@ -142,10 +154,11 @@ function renderPanel() {
 function renderModal() {
   if (!view.modal) return '';
   const modal = view.modal;
+  if(['backup-export','backup-decrypt'].includes(modal.type))return renderBackupDialog(modal.type);
   if(modal.type==='photo-import')return renderPhotoImport(getNotebook(modal.bookId),view);
   if (modal.type === 'notebook') {
     const book = modal.id ? getNotebook(modal.id) : null;
-    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card cover-atelier-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">UM NOVO ESPAÇO</span><h2 id="modal-title">${book ? 'Personalizar caderno' : 'Criar caderno'}</h2><p>Escolha uma identidade para esse conjunto de páginas.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close', 17)}</button></div><form id="notebook-form" data-id="${book ? escapeHtml(book.id) : ''}"><label class="form-field"><span>Nome do caderno</span><input name="title" maxlength="60" required placeholder="Ex.: Meu planejamento" value="${book ? escapeHtml(book.title) : ''}" /></label><label class="form-field"><span>Descrição curta</span><input name="subtitle" maxlength="100" placeholder="O que você quer guardar aqui?" value="${book ? escapeHtml(book.subtitle) : ''}" /></label><div class="form-grid"><label class="form-field"><span>Categoria</span><select name="category"><option value="Pessoal" ${book?.category === 'Pessoal' ? 'selected' : ''}>Pessoal</option><option value="Rotina" ${book?.category === 'Rotina' ? 'selected' : ''}>Rotina</option><option value="Planejamento" ${book?.category === 'Planejamento' ? 'selected' : ''}>Planejamento</option><option value="Memórias" ${book?.category === 'Memórias' ? 'selected' : ''}>Memórias</option><option value="Biblioteca" ${book?.category === 'Biblioteca' ? 'selected' : ''}>Biblioteca</option><option value="Estudos" ${book?.category === 'Estudos' ? 'selected' : ''}>Estudos</option><option value="Criativo" ${book?.category === 'Criativo' ? 'selected' : ''}>Criativo</option></select></label><label class="form-field"><span>Símbolo</span><select name="emoji">${['▤','✎','✿','♡','◒','☾','✧','⌂'].map(symbol => `<option ${book?.emoji === symbol ? 'selected' : ''}>${symbol}</option>`).join('')}</select></label></div>${renderCoverControls(book||{title:'Novo caderno',cover:'#d8b6aa',emoji:'✿',coverStyle:'linen'})}<div class="modal-actions">${book ? `<button class="button button-danger button-small" type="button" data-action="delete-notebook" data-id="${escapeHtml(book.id)}">${icon('trash',14)} Excluir</button>` : ''}<button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">${book ? 'Salvar alterações' : 'Criar caderno'}</button></div></form></section></div>`;
+    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card cover-atelier-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">UM NOVO ESPAÇO</span><h2 id="modal-title">${book ? 'Personalizar caderno' : 'Criar caderno'}</h2><p>Escolha uma identidade para esse conjunto de páginas.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close', 17)}</button></div><form id="notebook-form" data-id="${book ? escapeHtml(book.id) : ''}"><label class="form-field"><span>Nome do caderno</span><input name="title" maxlength="60" required placeholder="Ex.: Meu planejamento" value="${book ? escapeHtml(book.title) : ''}" /></label><label class="form-field"><span>Descrição curta</span><input name="subtitle" maxlength="100" placeholder="O que você quer guardar aqui?" value="${book ? escapeHtml(book.subtitle) : ''}" /></label><div class="form-grid"><label class="form-field"><span>Categoria</span><select name="category"><option value="Pessoal" ${book?.category === 'Pessoal' ? 'selected' : ''}>Pessoal</option><option value="Rotina" ${book?.category === 'Rotina' ? 'selected' : ''}>Rotina</option><option value="Planejamento" ${book?.category === 'Planejamento' ? 'selected' : ''}>Planejamento</option><option value="Memórias" ${book?.category === 'Memórias' ? 'selected' : ''}>Memórias</option><option value="Biblioteca" ${book?.category === 'Biblioteca' ? 'selected' : ''}>Biblioteca</option><option value="Estudos" ${book?.category === 'Estudos' ? 'selected' : ''}>Estudos</option><option value="Criativo" ${book?.category === 'Criativo' ? 'selected' : ''}>Criativo</option></select></label><label class="form-field"><span>Símbolo</span><select name="emoji">${['▤','✎','✿','♡','◒','☾','✧','⌂'].map(symbol => `<option ${book?.emoji === symbol ? 'selected' : ''}>${symbol}</option>`).join('')}</select></label></div>${renderCoverControls(book||{title:'Novo caderno',cover:'#d8b6aa',emoji:'✿',coverStyle:'linen'},getState().life?.assets)}<div class="modal-actions">${book ? `<button class="button button-danger button-small" type="button" data-action="delete-notebook" data-id="${escapeHtml(book.id)}">${icon('trash',14)} Excluir</button>` : ''}<button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">${book ? 'Salvar alterações' : 'Criar caderno'}</button></div></form></section></div>`;
   }
   if (modal.type === 'page') {
     const book = getNotebook(modal.bookId);
@@ -156,7 +169,7 @@ function renderModal() {
   }
   if (modal.type === 'settings') {
     const state = getState();
-    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PREFERÊNCIAS</span><h2>Seu ambiente</h2><p>Ajuste a atmosfera da sua mesa.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div><div class="settings-options"><label class="form-field"><span>Estilo da mesa</span><select id="setting-theme"><option value="rose" ${state.scene.theme==='rose'?'selected':''}>Papelaria Rosé (ilustração original)</option><option value="rose-layered" ${state.scene.theme==='rose-layered'?'selected':''}>Papelaria Rosé (camadas editáveis)</option><option value="classic" ${state.scene.theme==='classic'?'selected':''}>Mesa ilustrada</option></select></label><label class="form-field"><span>Atmosfera</span><select id="setting-tone"><option value="natural" ${state.scene.tone==='natural'?'selected':''}>Luz natural</option><option value="sage" ${state.scene.tone==='sage'?'selected':''}>Verde suave</option><option value="evening" ${state.scene.tone==='evening'?'selected':''}>Fim de tarde</option></select></label><label class="form-field"><span>Madeira da mesa</span><select id="setting-wood"><option value="oak" ${state.scene.wood==='oak'?'selected':''}>Carvalho</option><option value="walnut" ${state.scene.wood==='walnut'?'selected':''}>Nogueira</option><option value="light" ${state.scene.wood==='light'?'selected':''}>Madeira clara</option></select></label><label class="form-field"><span>Parede</span><select id="setting-wall"><option value="warm" ${state.scene.wall==='warm'?'selected':''}>Areia</option><option value="white" ${state.scene.wall==='white'?'selected':''}>Branco quente</option><option value="sage" ${state.scene.wall==='sage'?'selected':''}>Verde sálvia</option></select></label></div><div class="modal-actions"><button class="button button-ghost" data-action="export-backup">${icon('download',15)} Exportar dados</button><button class="button button-primary" data-action="close-modal">Concluir</button></div></section></div>`;
+    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PREFERÊNCIAS</span><h2>Seu ambiente</h2><p>Ajuste a atmosfera da sua mesa.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div><div class="settings-options"><label class="form-field"><span>Estilo da mesa</span><select id="setting-theme"><option value="rose" ${state.scene.theme==='rose'?'selected':''}>Papelaria Rosé (ilustração original)</option><option value="rose-layered" ${state.scene.theme==='rose-layered'?'selected':''}>Papelaria Rosé (camadas editáveis)</option><option value="classic" ${state.scene.theme==='classic'?'selected':''}>Mesa ilustrada</option></select></label><label class="form-field"><span>Atmosfera</span><select id="setting-tone"><option value="natural" ${state.scene.tone==='natural'?'selected':''}>Luz natural</option><option value="sage" ${state.scene.tone==='sage'?'selected':''}>Verde suave</option><option value="evening" ${state.scene.tone==='evening'?'selected':''}>Fim de tarde</option></select></label><label class="form-field"><span>Madeira da mesa</span><select id="setting-wood"><option value="oak" ${state.scene.wood==='oak'?'selected':''}>Carvalho</option><option value="walnut" ${state.scene.wood==='walnut'?'selected':''}>Nogueira</option><option value="light" ${state.scene.wood==='light'?'selected':''}>Madeira clara</option></select></label><label class="form-field"><span>Parede</span><select id="setting-wall"><option value="warm" ${state.scene.wall==='warm'?'selected':''}>Areia</option><option value="white" ${state.scene.wall==='white'?'selected':''}>Branco quente</option><option value="sage" ${state.scene.wall==='sage'?'selected':''}>Verde sálvia</option></select></label></div><label class="tracker-choice"><input type="checkbox" id="setting-reduce-motion" ${state.preferences.reduceMotion?'checked':''}><span>Reduzir animações do ambiente e das folhas</span></label><div class="modal-actions"><button class="button button-ghost" data-action="export-backup">${icon('download',15)} Exportar dados</button><button class="button button-primary" data-action="close-modal">Concluir</button></div></section></div>`;
   }
   if (modal.type === 'tracker-entry') {
     const book = getNotebook(modal.bookId);
@@ -205,7 +218,7 @@ function render() {
     : view.route === 'page' ? renderPageDetail(state)
     : view.route === 'life' ? renderLifeHub(state,view)
     : renderDeskPage(state);
-  app.innerHTML = `<div class="app-shell">
+  app.innerHTML = `<div class="app-shell ${state.preferences.reduceMotion?'app-reduced-motion':''}">
     <aside class="sidebar"><div class="sidebar-brand"><img src="./assets/icon-192.png" alt=""><span>tracker<span class="brand-period">.</span></span></div>
       <div class="sidebar-label">SEU ESPAÇO</div>
       <nav class="side-nav"><button class="nav-item ${view.route==='desk'?'active':''}" data-action="navigate" data-route="desk">${icon('home',18)}<span>Mesa virtual</span></button><button class="nav-item ${['notebooks','notebook','page'].includes(view.route)?'active':''}" data-action="navigate" data-route="notebooks">${icon('books',18)}<span>Meus cadernos</span><span class="nav-count">${state.notebooks.length}</span></button><button class="nav-item ${view.route==='life'?'active':''}" data-action="open-life" data-life-tab="overview">${icon('sparkle',18)}<span>Meu espaço</span></button><button class="nav-item" data-action="open-life" data-life-tab="reading">${icon('library',18)}<span>Biblioteca</span></button><button class="nav-item" data-action="open-life" data-life-tab="board">${icon('image',18)}<span>Mural</span></button><button class="nav-item" data-action="open-life" data-life-tab="reminders">${icon('checkCircle',18)}<span>Lembretes</span></button></nav>
@@ -233,16 +246,16 @@ function openScenePanel(panel){
  view.panel=panel;render();
 }
 function navigate(route) { view.journal=null; view.route = route; view.notebookId = route === 'notebook' ? view.notebookId : null; view.pageId = null; view.panel = null; view.selectedObjectId = null; render(); }
-function openNotebook(id) { view.notebookOpening=true; view.journal=null; view.route = 'notebook'; view.notebookId = id; view.pageId = null; view.panel = null; render(); }
+function openNotebook(id) { view.notebookOpening=true; view.journal=null;view.pageManagement=false; view.route = 'notebook'; view.notebookId = id; view.pageId = null; view.panel = null; render(); }
 function openPage(bookId, pageId, turn='open') {
   view.journal=null; view.route='page'; view.notebookId=bookId; view.pageId=pageId;
   view.panel=null; view.pageTurn=turn; render();
 }
 function pageTurnTarget(delta){if(view.route!=='page'||view.modal||view.panel||view.journal?.editing||![-1,1].includes(delta))return null;const book=getNotebook(view.notebookId),index=book?.pages.findIndex(p=>p.id===view.pageId);const target=index>=0?book.pages[index+delta]:null;return target?{book,target}:null;}
-function turnPage(delta,progress=0){const next=pageTurnTarget(delta);if(!next)return false;const snapshot=capturePageTurn(app);openPage(next.book.id,next.target.id,delta>0?'next':'previous');animatePageTurn(app,snapshot,delta,progress);return true;}
+function turnPage(delta,progress=0){const next=pageTurnTarget(delta);if(!next)return false;const snapshot=getState().preferences.reduceMotion?null:capturePageTurn(app);openPage(next.book.id,next.target.id,delta>0?'next':'previous');animatePageTurn(app,snapshot,delta,progress);return true;}
 function closeModal() { view.modal = null; render(); }
 function downloadText(filename, text, type = 'application/json') {
-  const blob = new Blob([text], { type }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
+  const blob = new Blob([text], { type }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function addCustomObject(emoji, label, art) {
   const current = getState();
@@ -260,6 +273,13 @@ function handleAction(button) {
   if(action?.startsWith('journal-')){handleJournalAction(button);return;}
   const id = button.dataset.id;
   if (action === 'navigate') navigate(button.dataset.route);
+  else if(action==='library-active'||action==='library-archived'){view.showArchived=action==='library-archived';render();}
+  else if(action==='archive-notebook'){const b=getNotebook(id);if(!b)return;try{store.archiveNotebook(id,!b.archived);view.showArchived=!b.archived;navigate('notebooks');showToast(b.archived?'Caderno restaurado.':'Caderno arquivado. Seus registros continuam guardados.');}catch(e){showToast(e.message);}}
+  else if(action==='duplicate-notebook'){try{const b=store.duplicateNotebookModel(id,nextNotebookPlacement(activeScene(getState())));openNotebook(b.id);showToast('Modelo duplicado sem registros diários.');}catch(e){showToast(e.message);}}
+  else if(action==='page-management'){view.pageManagement=!view.pageManagement;render();}
+  else if(action==='move-page'){try{store.movePage(view.notebookId,id,Number(button.dataset.delta));render();}catch(e){showToast(e.message);}}
+  else if(action==='duplicate-page'){try{store.duplicatePageModel(view.notebookId,id);showToast('Modelo da página duplicado sem registros.');}catch(e){showToast(e.message);}}
+  else if(action==='delete-page'){if(typeof window.confirm==='function'&&!window.confirm('Excluir esta página e seus registros?'))return;try{store.deletePage(view.notebookId,id);showToast('Página excluída.');}catch(e){showToast(e.message);}}
   else if(action==='open-life')openLife(button.dataset.lifeTab);
   else if(action==='enable-layered'){try{store.updateScene({theme:'rose-layered',camera:normalizeSceneCamera()});showToast('Mesa em camadas ativada. Você pode voltar à original quando quiser.');}catch(e){showToast(e.message);}}
   else if(action==='scene-camera'){const scene=getState().scene;try{store.updateScene({camera:cameraFromAction(scene.camera,button.dataset.camera,scene.theme==='rose-layered')});}catch(e){showToast(e.message);}}
@@ -284,12 +304,14 @@ function handleAction(button) {
   else if (action === 'open-library') openLife('reading');
   else if (action === 'add-room-object') { view.modal = { type: 'add-object' }; render(); }
   else if (action === 'insert-object') addCustomObject(button.dataset.emoji, button.dataset.label, button.dataset.art);
-  else if(action==='arrange-scene-books'){const scene=getState().scene;store.updateScene({objects:arrangeSceneBooks(scene)});view.selectedObjectId=null;render();showToast('Cadernos organizados.');}
+  else if(action==='arrange-scene-books'){const scene=getState().scene;store.updateScene({objects:{...scene.objects,...arrangeSceneBooks(activeScene(getState()))}});view.selectedObjectId=null;render();showToast('Cadernos organizados.');}
   else if (action === 'reset-scene') { const baseline = createBaselineScene(); store.updateScene({ objects: baseline }); view.selectedObjectId = null; render(); showToast('Posições restauradas.'); }
   else if (action === 'object-deselect') { view.selectedObjectId = null; render(); }
   else if (action === 'object-smaller' || action === 'object-bigger' || action === 'object-rotate' || action === 'object-hide') updateSelectedObject(action);
   else if (action === 'open-settings') { view.modal = { type: 'settings' }; render(); }
-  else if (action === 'export-backup') { downloadText(`tracker-mesa-viva-backup-${new Date().toISOString().slice(0,10)}.json`, store.exportJSON()); showToast('Backup exportado.'); }
+  else if(action==='export-life-calendar'){try{const kind=button.dataset.calendarKind,result=exportLifeCalendar(getState().life.board,kind);if(!result.count){showToast('Nenhuma data futura cadastrada para exportar.');return;}downloadText('tracker-'+(kind==='birthdays'?'aniversarios':'lembretes')+'.ics',result.text,'text/calendar;charset=utf-8');showToast('Agenda exportada. Importe e confira os avisos no calendário escolhido.');}catch(e){showToast(e.message);}}
+  else if(action==='export-backup'){view.modal={type:'backup-export'};render();}
+  else if(action==='export-plain-backup'){downloadText(`tracker-mesa-viva-backup-${new Date().toISOString().slice(0,10)}.json`,store.exportJSON());closeModal();showToast('Backup comum exportado.');}
   else if (action === 'import-backup') { document.querySelector('#backup-file')?.click(); }
   else if (action === 'delete-notebook') { const book = getNotebook(id); if (book && window.confirm(`Excluir o caderno \"${book.title}\" e suas páginas?`)) { store.deleteNotebook(id); view.modal = null; view.route = 'notebooks'; view.notebookId = null; render(); showToast('Caderno excluído.'); } }
   else if (action === 'show-toast') showToast(button.dataset.message || 'Em desenvolvimento.');
@@ -354,17 +376,39 @@ app.addEventListener('click', (event) => {
   }
 });
 
+app.addEventListener('submit',async event=>{
+  const backupForm=event.target;
+  if(!['backup-encrypt-form','backup-decrypt-form'].includes(backupForm?.id))return;
+  event.preventDefault();const owner=view.modal;if(!owner)return;
+  const fd=new FormData(backupForm),password=String(fd.get('password')||''),status=backupForm.querySelector('[data-backup-status]'),button=backupForm.querySelector('button[type=submit]');
+  if(backupForm.id==='backup-encrypt-form'&&password!==fd.get('confirmation')){status.textContent='As duas senhas não coincidem.';return;}
+  button.disabled=true;status.textContent=backupForm.id==='backup-encrypt-form'?'Protegendo o backup neste aparelho…':'Abrindo e verificando o arquivo…';
+  try{
+    if(backupForm.id==='backup-encrypt-form'){
+      const envelope=await encryptBackup(store.exportJSON(),password);
+      if(view.modal!==owner)return;
+      downloadText(`tracker-protegido-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(envelope,null,2));closeModal();showToast('Backup protegido exportado.');
+    }else{
+      const plaintext=await decryptBackup(owner.envelope,password);if(view.modal!==owner)return;
+      const parsed=JSON.parse(plaintext);if(!Array.isArray(parsed?.notebooks)||!parsed.scene||typeof parsed.scene!=='object'||Array.isArray(parsed.scene))throw Error('O arquivo aberto não é um backup válido do Tracker.');
+      if(typeof window.confirm==='function'&&!window.confirm('Substituir os dados desta versão pelo backup aberto?')){status.textContent='Restauração cancelada. Seus dados não mudaram.';return;}
+      store.importJSON(plaintext);view.modal=null;render();showToast('Backup protegido restaurado.');
+    }
+  }catch(error){if(view.modal===owner)status.textContent=error.message||'Não foi possível concluir. Seus registros foram preservados.';else showToast(error.message||'Não foi possível concluir.');}
+  finally{backupForm.reset();button.disabled=false;}
+});
+
 app.addEventListener('submit', (event) => {
   if (event.target.id === 'notebook-form') {
     event.preventDefault(); const form = new FormData(event.target); const id = event.target.dataset.id;
     const data = { title: form.get('title'), subtitle: form.get('subtitle'), category: form.get('category'), emoji: form.get('emoji'), ...coverFromForm(form), coverStyle: form.get('coverStyle') || 'linen' };
     try { if (id) { store.updateNotebook(id, data); showToast('Caderno atualizado.'); }
-    else { const book = store.addNotebook(data); const state = getState(); const object = { id: `object-${book.id}`, type: 'notebook', notebookId: book.id, ...nextNotebookPlacement(state.scene) }; store.updateScene({ objects: { ...state.scene.objects, [object.id]: object } }); showToast('Novo caderno criado.'); } } catch(error){showToast(error.message||'Não foi possível salvar a capa.');return;}
+    else { store.addNotebook(data,nextNotebookPlacement(activeScene(getState())));showToast('Novo caderno criado.'); } } catch(error){showToast(error.message||'Não foi possível salvar a capa.');return;}
     view.modal = null; render();
   }
   if (event.target.id === 'page-form') {
     event.preventDefault(); const form = new FormData(event.target); const bookId = event.target.dataset.bookId;
-    const page = store.addPage(bookId, { title: form.get('title'), type: form.get('type'), symbol: form.get('pageSymbol'), subtitle: typeMeta[form.get('type')]?.desc || '' });
+    let page;try{page = store.addPage(bookId, { title: form.get('title'), type: form.get('type'), symbol: form.get('pageSymbol'), subtitle: typeMeta[form.get('type')]?.desc || '' });}catch(e){showToast(e.message);return;}
     view.modal = null; openPage(bookId, page.id); showToast('Página criada.');
   }
   if (event.target.id === 'tracker-entry-form') {
@@ -394,12 +438,19 @@ app.addEventListener('change', async (event) => {
   if(target.matches?.('[data-scene-plant]')){try{store.updateSceneObject('plant',{art:safePlantArt(target.value)});showToast('Planta atualizada.');}catch(e){showToast(e.message);}return;}
   if(target.dataset?.sceneOption){const patch=sceneOptionPatch(target.dataset.sceneOption,target.value);if(patch){store.updateScene(patch);showToast('Ambiente atualizado.');}return;}
   if (target.name === 'legendIds' && target.form?.id === 'tracker-entry-form') target.form.dataset.choicesChanged = 'true';
-  if (target.id === 'backup-file' && target.files?.[0]) {
-    try { const text=await target.files[0].text();if(typeof window.confirm==='function'&&!window.confirm('Substituir os dados desta versão pelo backup escolhido? A versão estável não será alterada.')){target.value='';return;}store.importJSON(text); showToast('Backup restaurado com sucesso.'); }
-    catch (error) { showToast(error.message || 'Não foi possível restaurar o backup.'); }
-    target.value = '';
+  if(target.id==='backup-file'&&target.files?.[0]){
+    const file=target.files[0];target.value='';
+    try{
+      if(file.size>MAX_ENCRYPTED_BACKUP_BYTES)throw Error('O arquivo de backup é grande demais.');
+      const text=await file.text(),parsed=JSON.parse(text);
+      if(isEncryptedBackup(parsed)){const envelope=validateEncryptedBackup(parsed);view.modal={type:'backup-decrypt',envelope};render();return;}
+      if(!Array.isArray(parsed?.notebooks)||!parsed.scene||typeof parsed.scene!=='object'||Array.isArray(parsed.scene)||parsed.ciphertext||parsed.kdf)throw Error('Arquivo de backup inválido.');
+      if(typeof window.confirm==='function'&&!window.confirm('Substituir os dados desta versão pelo backup escolhido? A versão estável não será alterada.'))return;
+      store.importJSON(text);showToast('Backup restaurado com sucesso.');
+    }catch(error){showToast(error.message||'Não foi possível restaurar o backup.');}
     return;
   }
+  if(target.id==='setting-reduce-motion'){try{store.updatePreferences({reduceMotion:target.checked});showToast('Preferência de movimento atualizada.');}catch(e){showToast(e.message);}return;}
   if(target.id==='setting-theme'){
     try{store.updateScene({theme:['rose','rose-layered','classic'].includes(target.value)?target.value:'rose'});showToast('Estilo da mesa atualizado.');}catch(e){showToast(e.message);}return;
   }
@@ -428,14 +479,21 @@ app.addEventListener('input', (event) => {
   }, 450);
 });
 
-attachCoverAtelier(app);
-function updateLife(section,next){
- const background=section==='weather'&&view.route!=='desk'&&!(view.route==='life'&&view.lifeTab==='weather');
+attachCoverAtelier(app,{getAssets:()=>getState().life?.assets,saveLibraryAsset});
+function updateLife(section,next,{quiet=false}={}){
+ const background=quiet||section==='weather'&&(!!view.modal||view.isDragging||(view.route!=='desk'&&!(view.route==='life'&&view.lifeTab==='weather')));
  view.quietLifeUpdate=background;try{return store.updateLife(section,next);}finally{view.quietLifeUpdate=false;}
+}
+async function saveLibraryAsset(src,{name,kind='image',quiet=false}={}){
+ const prepared=await prepareAssetImage(src,{cutout:false});
+ const current=normalizeAssets(getState().life?.assets);
+ if(current.items.some(a=>a.src===prepared.src&&a.kind===kind))return;
+ updateLife('assets',putAsset(current,{...prepared,name:String(name||'Meu elemento').slice(0,80),kind}),{quiet});
 }
 const lifeContext={getState,updateLife,render,showToast};
 if(typeof app.querySelector==='function')attachPhotoImport(app,{getState,showToast,closeModal,createImportedTracker(bookId,payload){const page=store.createImportedTracker(bookId,payload);view.modal=null;openPage(bookId,page.id);return page;}});
-attachBoard(app,lifeContext);attachFinance(app,lifeContext);attachCycle(app,lifeContext);attachPersonal(app,lifeContext);
+attachDrawing(app,{...lifeContext,saveDrawing(asset){const current=normalizeAssets(getState().life?.assets);return updateLife('assets',putAsset(current,{...asset,kind:'sticker',tags:['desenho']}),{quiet:true});}});
+attachAssets(app,lifeContext);attachBoard(app,lifeContext);attachFinance(app,lifeContext);attachCycle(app,lifeContext);attachPersonal(app,lifeContext);
 if(typeof app.querySelector==='function')attachWeather(app,lifeContext);
 let homeDate=new Date().toDateString();
 if(typeof app.querySelector==='function'){
@@ -443,7 +501,7 @@ if(typeof app.querySelector==='function'){
  window.addEventListener('focus',refreshDay);setInterval(refreshDay,60000);
 }
 
-const handleJournalAction = createJournalEditor(app,{store,getPage,getNotebook,view,render,showToast});
+const handleJournalAction = createJournalEditor(app,{store,getPage,getNotebook,view,render,showToast,saveLibraryAsset});
 
 attachScenePointerInteractions(app, { store, getState, getNotebook, view, showToast, render });
 attachSceneCamera(app,{store,getState,view,render});

@@ -1,0 +1,12 @@
+# Ateliê de desenho livre
+
+Crie adesivos próprios num canvas transparente em vez de enviar desenhos a um gerador. O rascunho e as ações de desenho/desfazer/refazer ficam apenas na memória da sessão; o único passo que guarda a imagem é o botão Guardar nos meus elementos, via callback de biblioteca. Salvar não remove o rascunho. Limpar exige confirmação e é reversível. Nova folha descarta o histórico somente depois de uma confirmação separada. Não há chamadas de rede, upload externo, análise de imagens ou acesso às fotos pessoais.
+
+- [MDN: Using Pointer Events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events/Using_Pointer_Events): mouse, dedo ou caneta usando os mesmos eventos, captura de ponteiro, controle por dispositivo e pressão da caneta.
+- [MDN: Canvas globalCompositeOperation](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/globalCompositeOperation): pincel source-over e borracha destination-out para manter transparência real.
+- [MDN: getImageData](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/getImageData): ler canal alfa apenas dos pixels locais para recortar a área desenhada.
+- [MDN: Canvas toDataURL](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toDataURL): WebP ou PNG, reduzindo dimensão e qualidade sem preencher o fundo, até 145 mil caracteres por elemento.
+
+A folha lógica tem 720×560 pixels e escala visual responsiva. O fundo xadrez é CSS; não entra no adesivo. A exportação recorta a região não transparente com pequena margem, preserva o alfa e envia a proporção real à biblioteca de elementos. Se não houver tinta, a exportação informa que a folha está vazia. Com teclado, as setas movimentam o cursor, Espaço inicia/finaliza a linha e Enter cria um ponto; botões, ajustes e nome possuem controles nativos acessíveis.
+
+Contrato: renderDrawing(view) gera HTML; attachDrawing(app,{getState,updateLife,render,showToast,saveDrawing}) conecta os eventos. O callback saveDrawing({src,ratio,name}) é o único integrador da persistência; pode retornar Promise, false em cancelamento ou lançar erro em caso de limite. O desenho continua em memória em todos os casos. Limites: 160 ações por rascunho e 2.400 pontos por traço, depois pode guardar e escolher nova folha. Testes unitários verificam histórico, alfa, composição, exportação e controle do fluxo de salvamento; desenho com dedo, pressão de caneta e aspecto visual precisam ser vistos no navegador de desenvolvimento.
