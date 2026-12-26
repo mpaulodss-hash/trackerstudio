@@ -1,0 +1,24 @@
+.book-page-leaf.is-page-revealed{animation:none!important;transform:none;opacity:1;}
+.book-page-leaf.is-page-revealed::after{content:'';position:absolute;inset:0;z-index:9;pointer-events:none;background:linear-gradient(90deg,#60452b32,transparent 40%);animation:page-turn-new-shadow .73s ease-out both;}
+.book-page-leaf.is-page-revealed[data-page-turn=previous]::after{background:linear-gradient(270deg,#60452b32,transparent 40%)}
+@keyframes page-turn-new-shadow{from{opacity:.7}to{opacity:0}}
+.leaf-corner{position:absolute;z-index:17;bottom:12px;display:grid;place-items:center;min-width:44px;min-height:44px;border:1px solid #d9c8b1;border-radius:7px 6px 16px 6px;color:#765b49;background:linear-gradient(130deg,#fffdf7,#f0e5d5);box-shadow:2px 4px 9px #654a2f24;font:28px Georgia,serif;cursor:grab;touch-action:pan-y;user-select:none;}
+.leaf-corner-next{right:-5px}.leaf-corner-previous{left:-5px;border-radius:6px 7px 6px 16px}.leaf-corner:active{cursor:grabbing}.leaf-corner:focus-visible{outline:2px solid #9b6c75;outline-offset:2px}.leaf-corner:hover{background:#f7e7dc}
+.book-page-leaf[data-turn-preview] .journal-paper-scroll,.book-page-leaf[data-turn-preview] .page-detail-card{transform:perspective(1400px) rotateY(var(--drag-turn-angle));box-shadow:0 8px 30px rgb(71 47 30 / var(--drag-turn-shadow,.1));}
+.book-page-leaf[data-turn-preview=next] .journal-paper-scroll,.book-page-leaf[data-turn-preview=next] .page-detail-card{transform-origin:left center;}
+.book-page-leaf[data-turn-preview=previous] .journal-paper-scroll,.book-page-leaf[data-turn-preview=previous] .page-detail-card{transform-origin:right center;}
+.page-turn-overlay{position:fixed;z-index:80;perspective:1400px;pointer-events:none;user-select:none;}
+.page-turn-moving-leaf{position:relative;width:100%;height:100%;transform-style:preserve-3d;transform-origin:left center;animation:sheet-turn-next var(--turn-duration,730ms) cubic-bezier(.35,.13,.22,1) both;}
+.page-turn-overlay[data-direction=previous] .page-turn-moving-leaf{transform-origin:right center;animation-name:sheet-turn-previous;}
+.page-turn-front,.page-turn-back{position:absolute;inset:0;overflow:hidden;border-radius:5px 11px 12px 5px;backface-visibility:hidden;pointer-events:none;}
+.page-turn-front{background:#fffaf0;box-shadow:6px 10px 26px #49331e44;transform:translateZ(.35px);padding:0!important;}
+.page-turn-front .page-turn-workspace{height:100%;width:100%;margin:0;}
+.page-turn-front .journal-paper-scroll,.page-turn-front .page-detail-card{width:100%;height:100%;margin:0;box-sizing:border-box;overflow:hidden;}
+.page-turn-front::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:18;background:linear-gradient(100deg,#58412c32 0%,transparent 24%,#fffdf35c 55%,#5a392e37 100%);animation:sheet-fold-light var(--turn-duration,730ms) ease-in-out both;}
+.page-turn-overlay[data-direction=previous] .page-turn-front::after{background:linear-gradient(260deg,#58412c32 0%,transparent 24%,#fffdf35c 55%,#5a392e37 100%);}
+.page-turn-back{transform:rotateY(180deg) translateZ(.35px);background:repeating-linear-gradient(0deg,#fff9ee 0 2px,#f9f1e5 2px 3px);box-shadow:inset -9px 0 16px #af967137,5px 8px 20px #60452c28;}
+@keyframes sheet-turn-next{0%{opacity:1;transform:rotateY(var(--turn-start,0deg)) translateZ(1px)}38%{opacity:1;transform:rotateY(-76deg) translateZ(16px)}68%{opacity:.98;transform:rotateY(-134deg) translateZ(3px)}100%{opacity:0;transform:rotateY(-176deg) translateZ(0)}}
+@keyframes sheet-turn-previous{0%{opacity:1;transform:rotateY(var(--turn-start,0deg)) translateZ(1px)}38%{opacity:1;transform:rotateY(76deg) translateZ(16px)}68%{opacity:.98;transform:rotateY(134deg) translateZ(3px)}100%{opacity:0;transform:rotateY(176deg) translateZ(0)}}
+@keyframes sheet-fold-light{0%{opacity:.25}45%{opacity:1}100%{opacity:.1}}
+@media(max-width:620px){.leaf-corner-next{right:2px}.leaf-corner-previous{left:2px}.leaf-corner{bottom:8px;background:#fff8eddd;min-width:44px;min-height:44px}}
+@media(prefers-reduced-motion:reduce){.page-turn-overlay{display:none!important}.book-page-leaf.is-page-revealed::after{animation:none!important;opacity:0}.book-page-leaf[data-turn-preview] .journal-paper-scroll,.book-page-leaf[data-turn-preview] .page-detail-card{transform:none!important}}

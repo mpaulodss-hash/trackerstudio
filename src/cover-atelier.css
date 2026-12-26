@@ -1,0 +1,47 @@
+/* The atelier is a large, tactile workbench rather than a settings dialog. */
+.modal-card.cover-atelier-modal{width:min(1050px,96vw);max-height:94dvh;padding:25px;background:#fffaf5;color:#503934}
+.cover-atelier-modal #notebook-form>.form-field,.cover-atelier-modal #notebook-form>.form-grid{margin-bottom:10px}
+.cover-atelier-modal .modal-head{margin-bottom:16px}.cover-atelier-modal .modal-head h2{font-family:Georgia,serif;font-weight:500;color:#513b36}
+.cover-atelier-modal #notebook-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.cover-atelier-modal #notebook-form>.form-grid,.cover-atelier,.cover-atelier-modal .modal-actions{grid-column:1/-1}
+.cover-atelier{background:#f7f0e8;border:1px solid #e7d8cc;border-radius:22px;padding:18px;margin:8px 0 14px}
+.atelier-heading h3{font-family:Georgia,serif;font-size:24px;font-weight:500;margin:3px 0;color:#694943}
+.atelier-heading p,.atelier-hint,.atelier-canvas small{color:#806960;font-size:12px;line-height:1.5;margin:4px 0 12px}
+.atelier-workbench{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(230px,1fr);gap:16px}
+.atelier-canvas{min-width:0}.atelier-canvas-top{display:flex;align-items:center;justify-content:space-between;padding:6px 0;color:#806960;font-size:11px;letter-spacing:.08em}
+.atelier-canvas-top button,.atelier-tools button,.atelier-layer-actions button,.atelier-inspector button{background:#fffdf8;color:#75584e;border:1px solid #e5d5c8;min-height:35px;border-radius:8px;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,color .15s}
+.atelier-canvas-top button:disabled{opacity:.35;cursor:default}.atelier-tools button:hover,.atelier-layer-actions button:hover,.atelier-inspector button:hover,.atelier-canvas-top button:hover{background:#f3e5de}
+.atelier-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.atelier-tools button{padding:8px 10px}
+.cover-atelier .rose-cover-preview{position:relative;min-height:0;margin:0 0 8px;overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 20% 12%,#fff7e5c9,transparent 70%),repeating-linear-gradient(1deg,#d7bba121 0 1px,#ac71440a 2px 4px,#ecd6b7 5px 16px),#e7c9a8;padding:14px}
+.cover-atelier .rose-cover-preview .rose-book-shell{width:min(82%,330px);filter:drop-shadow(6px 14px 12px #4b2f1a45)}
+.atelier-inspector{background:#fffaf6;border:1px solid #eadbd3;border-radius:14px;padding:13px;min-width:0}
+.atelier-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:13px}.atelier-tabs button[aria-pressed=true]{background:#bd8d98;color:white;border-color:#bd8d98}
+.atelier-inspector [hidden]{display:none!important}.atelier-inspector .cover-colors{flex-wrap:wrap;gap:7px}.atelier-inspector .cover-colors label i{width:28px;height:28px}
+.atelier-layer-list{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;padding:2px}
+.atelier-layer-row{display:grid;grid-template-columns:1fr auto;gap:3px}.atelier-layer-row button:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.atelier-layer-row.selected button{background:#f4dfe0;border-color:#bd8d98;color:#68444d}
+.atelier-layer-row button:last-child{font-size:11px;min-width:35px}
+#cover-layer-inspector{border-top:1px solid #eedfd5;margin-top:10px;padding-top:10px}
+#cover-layer-inspector h4{font:600 14px Georgia,serif;overflow-wrap:anywhere;margin:3px 0 8px}
+.atelier-layer-actions{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.atelier-layer-actions button{min-width:38px;font-size:16px}.atelier-field{display:flex;flex-direction:column;gap:4px;margin:6px 0;color:#75584e;font-size:11px}.atelier-field input,.atelier-field select{min-width:0;width:100%;min-height:34px;background:white;border:1px solid #e1d1c5;border-radius:7px;color:#513b36;padding:4px 7px;font:inherit;font-size:13px}.atelier-field input[type=color]{padding:2px}
+.atelier-number-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.atelier-status{color:#77584f;font-size:12px;min-height:1em;margin:0}
+.cover-layer-surface{position:absolute;left:9.8%;top:4.6%;width:79.7%;height:77.2%;overflow:hidden;pointer-events:none;border-radius:8% 8% 5% 5%;display:block}
+.cover-layer-surface-edit{pointer-events:auto;overflow:visible;touch-action:none}
+.cover-layer{position:absolute;left:var(--cx);top:var(--cy);width:var(--cw);height:var(--ch);transform:rotate(var(--cr));color:var(--ci);opacity:var(--co);display:flex;align-items:center;justify-content:center;font-size:var(--cs);line-height:1.12;isolation:isolate}
+.cover-layer-surface-edit .cover-layer{pointer-events:auto;cursor:move;touch-action:none;outline:1px dashed transparent}
+.cover-layer-surface-edit .cover-layer:hover{outline-color:#ad8493}
+.cover-layer-surface-edit .cover-layer.is-selected{outline:1.5px solid #925a78;z-index:2}
+.cover-layer-surface-edit .cover-layer.is-hidden{opacity:.22;outline:1px dashed #a79a91}
+.cover-layer>img,.cover-layer>svg{width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 .5px .5px #654b3a50)}
+.cover-layer>img.cover-sticker{filter:drop-shadow(1px 0 #fffdfa) drop-shadow(-1px 0 #fffdfa) drop-shadow(0 1px #fffdfa) drop-shadow(0 -1px #fffdfa) drop-shadow(0 2px 1px #513b3640)}
+.cover-layer-text{max-width:100%;max-height:100%;overflow:hidden;overflow-wrap:anywhere;text-align:center;white-space:pre-wrap;font-size:inherit;text-shadow:0 .3px .4px #fff7e8;pointer-events:none;font-weight:600}
+.cover-shape{background:currentColor;width:100%;height:100%;display:block}.cover-shape-circle{border-radius:50%;aspect-ratio:1;width:auto}.cover-shape-oval{border-radius:50%}.cover-shape-label{border-radius:14%;box-shadow:inset 0 0 0 1px #ffffff66}
+.cover-handle{position:absolute;width:16px;height:16px;border:2px solid #925a78;border-radius:50%;background:#fff9f4;box-shadow:0 1px 4px #49302240;opacity:1;touch-action:none}
+.cover-handle-size{bottom:-8px;right:-8px;cursor:nwse-resize}.cover-handle-rotate{top:-20px;left:calc(50% - 8px);cursor:grab}
+.rose-book-pigment.material-linen{background-image:repeating-linear-gradient(0deg,#ffffff14 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#36241918 0 1px,transparent 1px 3px)}
+.rose-book-pigment.material-leather{background-image:repeating-radial-gradient(ellipse at 36% 16%,#2c211a16 0 1px,#fff6df11 1px 2px,transparent 3px 5px),linear-gradient(115deg,#fff5c33c,transparent,#39201926);background-size:9px 7px,100% 100%}
+.rose-book-pigment.material-velvet{background-image:repeating-linear-gradient(135deg,#2011200b 0 1px,transparent 2px 3px),linear-gradient(130deg,#fff0f341,transparent 60%,#40202d40)}
+.rose-book-pigment.material-denim{background-image:repeating-linear-gradient(45deg,#ffffff42 0 1px,transparent 1px 3px),repeating-linear-gradient(-45deg,#13253640 0 1px,transparent 2px 4px)}
+.rose-book-pigment.material-marbled{background-image:repeating-radial-gradient(ellipse at 0% 15%,#fff5ec80 0 2%,transparent 4% 12%,#705d6933 14% 15%,transparent 17% 22%);background-size:130% 80%}
+@media(max-width:760px){.modal-card.cover-atelier-modal{width:100%;padding:14px}.cover-atelier{padding:10px}.atelier-workbench{grid-template-columns:1fr}.cover-atelier-modal #notebook-form{display:block}.cover-atelier .rose-cover-preview .rose-book-shell{width:min(70%,260px)}.atelier-inspector{padding:10px}.atelier-number-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.atelier-tools button,.atelier-inspector button{transition:none}}

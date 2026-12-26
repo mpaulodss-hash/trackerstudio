@@ -1,5 +1,6 @@
 import { icon, escapeHtml } from '../ui/icons.js';
 import { formatLongDate } from '../core/date.js';
+import {renderSceneTools,sceneBookDepth} from './scene-effects.js';
 import { renderRoseBook } from '../ui/notebook-art.js';
 
 export const HOTSPOT_META = {
@@ -15,7 +16,7 @@ function objectPosition(object) {
 }
 
 function renderBookObject(book, object, selected = false, rose = false) {
-  if(rose)return '<button class="scene-object notebook-object rose-scene-book '+(selected?'is-selected':'')+'" data-scene-object="'+escapeHtml(object.id)+'" data-object-kind="notebook" data-notebook-id="'+escapeHtml(book.id)+'" style="'+objectPosition(object)+'" aria-label="Abrir caderno '+escapeHtml(book.title)+'" title="'+escapeHtml(book.title)+'">'+renderRoseBook(book)+'<span class="notebook-name">'+escapeHtml(book.title)+'</span></button>';
+  if(rose)return '<button class="scene-object notebook-object rose-scene-book '+(selected?'is-selected':'')+'" data-scene-object="'+escapeHtml(object.id)+'" data-object-kind="notebook" data-notebook-id="'+escapeHtml(book.id)+'" style="'+objectPosition(object)+sceneBookDepth(object)+'" aria-label="Abrir caderno '+escapeHtml(book.title)+'" title="'+escapeHtml(book.title)+'">'+renderRoseBook(book)+'<span class="notebook-name">'+escapeHtml(book.title)+'</span></button>';
   return `<button class="scene-object notebook-object ${selected ? 'is-selected' : ''}" data-scene-object="${escapeHtml(object.id)}" data-object-kind="notebook" data-notebook-id="${escapeHtml(book.id)}" style="${objectPosition(object)}--cover:${escapeHtml(book.cover)}" aria-label="Abrir caderno ${escapeHtml(book.title)}" title="${escapeHtml(book.title)}">
     <span class="notebook-pages"></span>
     <span class="notebook-face book-cover--${escapeHtml(book.coverStyle)}"><span class="notebook-motif">${escapeHtml(book.emoji)}</span><strong>${escapeHtml(book.title)}</strong><small>${escapeHtml(book.category)}</small><i class="notebook-elastic"></i></span>
@@ -61,19 +62,20 @@ export function renderScene(state, view, getNotebook) {
   return `<section class="room-card" aria-label="Mesa virtual">
     <div class="room-toolbar">
       <div class="room-breadcrumb"><span class="room-kicker">SEU ESPAÇO</span><span class="room-dot"></span><span class="room-date">${formatLongDate()}</span></div>
-      <div class="room-actions"><span class="save-indicator"><i></i> Salvo neste aparelho</span><button class="button ${view.decorate ? 'button-dark' : 'button-soft'} button-small" data-action="toggle-decorate">${icon('edit', 15)} ${view.decorate ? 'Concluir' : 'Decorar mesa'}</button></div>
+      <div class="room-actions"><span class="save-indicator"><i></i> Salvo neste aparelho</span><button class="button ${view.decorate ? 'button-dark' : 'button-soft'} button-small" data-action="toggle-decorate">${icon('edit', 15)} ${view.decorate ? 'Concluir' : 'Decorar mesa'}</button><button class="button button-soft button-small" data-action="create-notebook">+ Caderno</button></div>
     </div>
     <div class="scene-stage ${rose?'scene-theme-rose':'scene-theme-classic'} tone-${escapeHtml(state.scene.tone)} wall-${escapeHtml(state.scene.wall)} wood-${escapeHtml(state.scene.wood)} ${view.decorate ? 'is-decorating' : ''}" id="scene-stage" aria-label="Cenário interativo da mesa">
       <div class="scene-photo" ${rose?'style="background-image:url(./assets/rose-room.webp)"':''} role="img" aria-label="Mesa de trabalho iluminada, com estante, janela e decoração minimalista"></div>
+      ${rose?'<div class="scene-material-wall" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div><div class="scene-material-wood" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div>':''}
       <div class="scene-soft-overlay"></div>
       <div class="scene-greeting"><span class="greeting-overline">UM ESPAÇO PARA VOCÊ</span><strong>Que bom ter você aqui.</strong><small>Um passo de cada vez.</small></div>
       <button class="scene-weather" data-action="open-panel" data-panel="window"><span class="weather-symbol">☀</span><span><strong>26°</strong><small>Ensolarado</small></span></button>
       ${hotspots}${bookObjects}${custom}
-      <button class="scene-object add-book-object" data-action="create-notebook" style="left:88%;top:${rose?76:61}%" aria-label="Criar novo caderno"><span>${icon('plus', 24)}</span><strong>Novo caderno</strong></button>
       ${view.decorate ? '<div class="scene-edit-hint">Arraste os objetos para reorganizar a mesa</div>' : '<div class="scene-tap-hint">Toque em um objeto para explorar <span>↗</span></div>'}
       ${view.decorate && view.selectedObjectId ? `<div class="selection-toolbar" id="selection-toolbar"><strong>${escapeHtml(selectedLabel)}</strong><button data-action="object-smaller" aria-label="Diminuir objeto">−</button><button data-action="object-bigger" aria-label="Aumentar objeto">+</button><button data-action="object-rotate" aria-label="Girar objeto">${icon('rotate', 14)}</button><button data-action="object-hide" aria-label="Ocultar objeto">${icon('close', 14)}</button><button data-action="object-deselect" aria-label="Desselecionar">${icon('check', 14)}</button></div>` : ''}
     </div>
     ${view.decorate ? `<div class="decoration-dock"><div><strong>Modo de decoração</strong><small>${rose?'Mova seus cadernos e objetos. A arquitetura pertence ao cenário Rosé.':'Personalize a posição do que aparece na sua mesa.'}</small></div><div class="dock-actions"><button class="button button-ghost button-small" data-action="add-room-object">${icon('plus', 15)} Adicionar objeto</button><button class="button button-ghost button-small" data-action="open-panel" data-panel="objects">${icon('layers', 15)} Elementos</button><button class="button button-ghost button-small" data-action="reset-scene">Restaurar posição</button></div></div>` : ''}
+    ${view.decorate ? renderSceneTools(state.scene) : ''}
   </section>
   <section class="below-room-grid">
     <article class="content-card today-card"><div class="card-heading"><div><span class="eyebrow">PEQUENOS REGISTROS</span><h2>Seu dia, até aqui</h2></div><button class="text-action" data-action="navigate" data-route="notebooks">Ver cadernos ${icon('arrow', 13)}</button></div>
@@ -84,3 +86,4 @@ export function renderScene(state, view, getNotebook) {
     </article>
   </section>`;
 }
+

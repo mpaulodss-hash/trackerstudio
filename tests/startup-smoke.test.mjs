@@ -27,7 +27,7 @@ function createDocumentStub() {
 }
 
 test('main app performs an initial render with the expected workspace', async () => {
-  const source = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8').replace(/^import '\.\/(?:styles|journal-editor)\.css';\s*/gm, '');
+  const source = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8').replace(/^import '\.\/[a-z-]+\.css';\s*/gm, '');
   fs.writeFileSync(mainPath, source);
   const stubs = createDocumentStub();
   const previous = { document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage };
@@ -50,8 +50,8 @@ test('main app performs an initial render with the expected workspace', async ()
     click('open-notebook',{id:'book-habits'});
     assert.match(stubs.app.innerHTML,/rose-cover-stage/);
     click('edit-notebook',{id:'book-habits'});
-    assert.match(stubs.app.innerHTML,/Design da capa Rosé/);
-    assert.match(stubs.app.innerHTML,/Cor do título/);
+    assert.match(stubs.app.innerHTML,/ATELIÊ ROSÉ/);
+    assert.match(stubs.app.innerHTML,/Criar adesivo/);
     click('close-modal');
     click('open-page', { bookId: 'book-habits', pageId: 'page-habits-1' });
     assert.match(stubs.app.innerHTML, /journal-grid/);

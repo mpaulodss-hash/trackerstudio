@@ -2,7 +2,8 @@ import { createTrackerDefinition, normalizeTrackerDefinition, normalizeTrackerEn
 
 import { normalizeJournalLayout, normalizePageSymbol, layoutImageChars, JOURNAL_IMAGE_BUDGET } from '../features/journal-editor.js';
 
-import { normalizeCoverDesign } from '../ui/notebook-art.js';
+import { coverImageChars } from '../ui/cover-layers.js';
+import { COVER_MATERIALS, normalizeCoverDesign } from '../ui/notebook-art.js';
 
 export const STORAGE_KEY = 'tracker-studio:prototype:v1';
 export const SCHEMA_VERSION = 1;
@@ -105,7 +106,7 @@ function cleanNotebook(book) {
     id, title: String(book.title || 'Novo caderno').slice(0, 60), subtitle: String(book.subtitle || '').slice(0, 100),
     emoji: String(book.emoji || '▤').slice(0, 4), category: String(book.category || 'Pessoal').slice(0, 40),
     cover: /^#[0-9a-f]{6}$/i.test(book.cover || '') ? book.cover : '#c9b6a7',
-    coverStyle: ['linen', 'botanical', 'grid', 'paper', 'plain'].includes(book.coverStyle) ? book.coverStyle : 'plain',
+    coverStyle: Object.hasOwn(COVER_MATERIALS,book.coverStyle) ? book.coverStyle : 'plain',
     coverDesign: normalizeCoverDesign(book.coverDesign),
     pages, createdAt: String(book.createdAt || new Date().toISOString())
   };
@@ -191,17 +192,25 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     return getState();
   };
 
+  const checkCoverImages=(design,excludedId)=>{
+    const normalized=normalizeCoverDesign(design);
+    if(coverImageChars(normalized)!==coverImageChars(design))throw new Error('Uma imagem da capa não pôde ser salva.');
+    const other=state.notebooks.reduce((n,b)=>n+(b.id===excludedId?0:coverImageChars(b.coverDesign))+b.pages.reduce((sum,p)=>sum+layoutImageChars(p.journal),0),0);
+    if(coverImageChars(normalized)+other>JOURNAL_IMAGE_BUDGET)throw new Error('Limite de imagens locais atingido. Remova uma imagem ou exporte o backup.');
+  };
   return {
     getState,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     addNotebook(input) {
+      checkCoverImages(input.coverDesign);
       const book = cleanNotebook({ ...input, id: input.id || makeId('book'), pages: input.pages || [], createdAt: new Date().toISOString() });
-      commit({ ...state, notebooks: [...state.notebooks, book] });
+      commit({ ...state, notebooks: [...state.notebooks, book] }, true);
       return book;
     },
     updateNotebook(id, patch) {
+      if(Object.hasOwn(patch,'coverDesign'))checkCoverImages(patch.coverDesign,id);
       const notebooks = state.notebooks.map(book => book.id === id ? cleanNotebook({ ...book, ...patch }) : book);
-      commit({ ...state, notebooks });
+      commit({ ...state, notebooks }, true);
     },
     deleteNotebook(id) {
       commit({ ...state, notebooks: state.notebooks.filter(book => book.id !== id), scene: { ...state.scene, objects: Object.fromEntries(Object.entries(state.scene.objects).filter(([, object]) => object.notebookId !== id)) } });
@@ -216,7 +225,7 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
       const existing = state.notebooks.find(book => book.id === notebookId)?.pages.find(page => page.id === pageId);
       if (!existing || existing.type !== 'tracker') throw new Error('Página não encontrada.');
       const rawImages = layoutImageChars(layout);
-      const otherImages = state.notebooks.reduce((n,book) => n + book.pages.reduce((sum,page) => sum + (book.id === notebookId && page.id === pageId ? 0 : layoutImageChars(page.journal)),0),0);
+      const otherImages = state.notebooks.reduce((n,book) => n + coverImageChars(book.coverDesign) + book.pages.reduce((sum,page) => sum + (book.id === notebookId && page.id === pageId ? 0 : layoutImageChars(page.journal)),0),0);
       if (rawImages + otherImages > JOURNAL_IMAGE_BUDGET) throw new Error('Limite de imagens locais atingido. Remova uma imagem antes de importar outra.');
       const journal = normalizeJournalLayout(layout);
       if (layoutImageChars(journal) !== rawImages) throw new Error('Uma imagem não pôde ser salva. Escolha outro arquivo.');
@@ -284,3 +293,5 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     reset() { return commit(createDefaultState()); }
   };
 }
+
+
