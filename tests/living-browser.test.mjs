@@ -35,7 +35,7 @@ async function assertMuralFits(page){
 async function testImage(page){
  return Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=420;c.height=600;const x=c.getContext('2d');x.fillStyle='#fff8ed';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#79574d';x.lineWidth=2;for(let i=0;i<=13;i++){x.beginPath();x.moveTo(25+i*26,85);x.lineTo(25+i*26,85+32*14);x.stroke();}for(let i=0;i<=32;i++){x.beginPath();x.moveTo(25,85+i*14);x.lineTo(25+13*26,85+i*14);x.stroke();}return c.toDataURL('image/png').split(',')[1];}),'base64');
 }
-test('browser integration: isolated real app, mural/tasks/birthdays/finances/weather/reading/cycle, camera, import and covers on desktop/mobile', {skip:!enabled,timeout:150000},async()=>{
+test('browser integration: isolated real app, mural/tasks/birthdays/finances/weather/reading/cycle, camera, import and covers on desktop/mobile', {skip:!enabled,timeout:210000},async()=>{
  const {chromium}=await import('playwright');
  const build=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{cwd,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
  const child=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4187','--strictPort'],{cwd,stdio:'ignore'});
@@ -58,6 +58,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('[data-scene-world]').waitFor();assert.equal(await page.locator('.lb-wall-board').count(),1);
   await assertMuralFits(page);
   assert.equal(await page.evaluate(()=>document.querySelector('[data-room-phase]').dataset.roomPhase),await page.evaluate(()=>[...document.querySelector('.weather-window-frame').classList].find(x=>x.startsWith('phase-')).slice(6)));
+  await page.waitForFunction(()=>[...document.querySelectorAll('.scene-world .room-pictorial-image')].length>=5&&[...document.querySelectorAll('.scene-world .room-pictorial-image')].every(img=>img.complete&&img.naturalWidth>0));
   await captureReview(page,'02-mesa-viva-desktop');
   let state=await getState(page);assert.equal(state.scene.theme,'rose-layered');const original=state.scene.objects;
   await page.evaluate(()=>{window.__auditWorld=document.querySelector('[data-scene-world]');});
@@ -69,7 +70,9 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const beforeNudge=(await getState(page)).scene.camera;await page.locator('[data-camera="right"]').click();assert.ok((await getState(page)).scene.camera.x>beforeNudge.x);
   assert.deepEqual((await getState(page)).scene.objects,original);
   await page.locator('[data-camera="desk"]').click();
-  await page.locator('[data-action="toggle-decorate"]').click();await page.locator('[data-scene-plant]').selectOption('flower-tulip');assert.equal((await getState(page)).scene.objects.plant.art,'flower-tulip');
+  await page.locator('[data-action="toggle-decorate"]').click();
+  for(const kit of ['clean','medieval','magic','rose']){await page.locator('[data-action="room-kit"][data-kit="'+kit+'"]').click();assert.equal((await getState(page)).scene.kit,kit);assert.deepEqual((await getState(page)).scene.objects,original);await page.waitForFunction(()=>document.querySelector('.layered-room-shell [data-raster-ready="true"]'));if(kit!=='rose')await captureReview(page,'02-kit-'+kit);}
+  await page.locator('[data-scene-plant]').selectOption('flower-tulip');assert.equal((await getState(page)).scene.objects.plant.art,'flower-tulip');
   await page.locator('[data-action="toggle-decorate"]').click();
   // Navigate directly from the magnetic-wall post-it, not solely the menu.
   await page.locator('[data-camera="board"]').click();await page.locator('.lb-wall-check').click();
@@ -94,6 +97,11 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('[data-drawing-action="undo"]').click();await page.locator('[data-drawing-action="redo"]').click();
   await page.locator('[data-drawing-name]').fill('Desenho sintético');await page.locator('[data-drawing-action="save"]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.assets.items.length===2);
   assert.equal((await getState(page)).life.assets.items.find(a=>a.name==='Desenho sintético').kind,'sticker');
+  // Copy one existing personal asset into the decorated room, without altering its source.
+  await page.locator('.side-nav [data-route="desk"]').click();await page.locator('[data-camera="desk"]').click();await page.locator('[data-action="toggle-decorate"]').click();await page.locator('[data-action="add-room-object"]').click();
+  await page.locator('[data-room-asset-picker] details').nth(1).locator('summary').click();await page.locator('[data-room-asset-action="choose"]').first().click();
+  assert.ok((await getState(page)).scene.customObjects.some(o=>o.image?.src.startsWith('data:image/')));assert.equal((await getState(page)).life.assets.items.length,2);
+  await page.locator('[data-action="toggle-decorate"]').click();
 
 
   // Finances: recurring bill and manual settlement; user has no real payment data.
@@ -107,6 +115,10 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await openTab(page,'weather');await page.locator('[data-weather-action="landscape"][data-value="magic"]').click();assert.equal((await getState(page)).life.weather.landscape,'magic');
   await page.locator('#weather-place').fill('Cidade teste');await page.locator('#weather-search button[type="submit"]').click();await page.locator('[data-weather-action="choose"]').first().click();
   await page.waitForFunction(()=>!!JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.weather.cache);assert.match(await page.locator('.weather-sun-grid').innerText(),/06:10/);
+  // Explicit test-only geolocation permission with synthetic coordinates. No real GPS.
+  await context.grantPermissions(['geolocation'],{origin});await context.setGeolocation({latitude:12.34567,longitude:45.67891});await page.locator('[data-weather-action="locate"]').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.weather.location?.source==='approximate');
+  const geo=(await getState(page)).life.weather;assert.equal(geo.location.latitude,12.3);assert.equal(geo.location.longitude,45.7);assert.equal(geo.autoRefresh,true);
   // Cycle is off until explicit activation; no desk visibility unless separately enabled.
   await openTab(page,'cycle');assert.match(await page.locator('.cycle-page').innerText(),/desativado/);await page.locator('[data-cycle-action="enable"]').click();
   assert.equal((await getState(page)).life.cycle.enabled,true);assert.equal((await getState(page)).life.cycle.showDesk,false);
@@ -143,6 +155,13 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   assert.ok(customized.coverDesign.layers.some(l=>l.text==='Capa sintética'));assert.ok(customized.coverDesign.layers.some(l=>l.kind==='image'));assert.equal(customized.coverDesign.binding.type,'spiral');
   await page.locator('[data-action="archive-notebook"]').click();await page.locator('[data-action="library-archived"]').click();
   await page.locator('.library-book-card[data-id="book-habits"]').click();await page.locator('[data-action="archive-notebook"]').click();assert.equal((await getState(page)).notebooks.find(b=>b.id==='book-habits').archived,false);
+  // Chosen room style is a freely editable starting point for a NEW notebook.
+  await page.locator('.side-nav [data-route="desk"]').click();await page.locator('[data-action="toggle-decorate"]').click();await page.locator('[data-action="room-kit"][data-kit="magic"]').click();await page.locator('[data-action="toggle-decorate"]').click();
+  await page.locator('.page-heading [data-action="create-notebook"]').click();await page.locator('#notebook-form [name="title"]').fill('Caderno mágico sintético');assert.equal(await page.locator('#notebook-form [name="coverStyle"]').inputValue(),'velvet');await captureReview(page,'06-kit-notebook-magic');
+  await page.locator('#notebook-form button[type="submit"]').click();
+  const magic=(await getState(page)).notebooks.find(b=>b.title==='Caderno mágico sintético');assert.equal(magic.styleKit,'magic');assert.equal(magic.coverStyle,'velvet');assert.ok(magic.coverDesign.layers.length>=2);
+  await page.locator('.side-nav [data-route="notebooks"]').click();await page.locator('.library-book-card[data-id="'+magic.id+'"]').click();await page.locator('[data-action="create-page"]').first().click();await page.locator('#page-form [name="title"]').fill('Página mágica');await page.locator('#page-form button[type="submit"]').click();
+  const magicPage=(await getState(page)).notebooks.find(b=>b.id===magic.id).pages[0];assert.equal(magicPage.journal.background,'#f6f0fa');assert.deepEqual(magicPage.trackerEntries,{});
 
   // Actual Web Crypto export and authenticated restore; never a real user's password or backup.
   await page.locator('.topbar [data-action="export-backup"]').click();
@@ -165,12 +184,12 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   assert.deepEqual(errors,[]);
   // Build serves a local-only app shell. After first load, use the cached app while offline.
   await page.waitForFunction(()=>!!navigator.serviceWorker?.controller,null,{timeout:15000});
-  await context.setOffline(true);await page.reload();await page.locator('[data-scene-world]').waitFor();assert.equal((await getState(page)).life.board.reminders[0].done,true);await context.setOffline(false);
+  await context.setOffline(true);await page.reload();await page.locator('[data-scene-world]').waitFor();assert.equal((await getState(page)).life.board.reminders[0].done,true);await page.waitForFunction(()=>document.querySelector('.layered-room-shell [data-raster-ready="true"]'));await context.setOffline(false);
   // Emulate a phone-sized viewport without writing any real user records.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
   if(visualReview)await mobile.clock.setFixedTime(new Date('2026-12-26T01:30:00Z'));
   await mobile.goto(origin);await mobile.locator('[data-action="enable-layered"]').click();await mobile.locator('.scene-camera-controls').waitFor();
-  await assertMuralFits(mobile);await captureReview(mobile,'07-mesa-viva-mobile');
+  await assertMuralFits(mobile);await mobile.waitForFunction(()=>document.querySelector('.layered-room-shell [data-raster-ready="true"]'));await captureReview(mobile,'07-mesa-viva-mobile');
   const pan=mobile.locator('[data-camera="right"]');const panBox=await pan.boundingBox();assert.ok(panBox.width>=44&&panBox.height>=44,'mobile pan touch target');await pan.tap();assert.ok((await getState(mobile)).scene.camera.x>50);
   await mobile.locator('.mobile-nav [data-life-tab="overview"]').click();await mobile.locator('.life-tabs [data-life-tab="finance"]').click();await mobile.locator('.life-finance').waitFor();
   assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+5),'mobile horizontal overflow');

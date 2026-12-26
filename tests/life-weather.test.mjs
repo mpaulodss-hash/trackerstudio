@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeWeather,normalizeWeatherResults,normalizeForecast,weatherAt,weatherURLs,renderWindowWeather,renderWeather,paintRoomTime} from '../src/features/life-weather.js';
+import {normalizeWeather,normalizeWeatherResults,normalizeForecast,weatherAt,weatherURLs,renderWindowWeather,renderWeather,paintRoomTime,approximateWeatherLocation,locateWeather,paintLocalCalendar} from '../src/features/life-weather.js';
 const location={id:1,name:'Campinas',region:'São Paulo',country:'Brasil',latitude:-22.9,longitude:-47.1,timezone:'America/Sao_Paulo'};
 const fetched=new Date('2026-12-26T15:10:00Z');
 const response={
@@ -64,4 +64,55 @@ test('ambient phase and actual wall-clock hands update in place',()=>{
   assert.deepEqual(calls,[['hour','transform','rotate(307.5 80 80)'],['minute','transform','rotate(90 80 80)']]);
   paintRoomTime(root,'invalid',new Date());assert.equal(stage.dataset.roomPhase,'night');
   assert.equal(paintRoomTime({querySelector:()=>null},'day'),false);
+});
+
+test('approximate geolocation discards exact coordinates and private metadata before storage and URL',()=>{
+  const l=approximateWeatherLocation({latitude:-22.923456,longitude:-47.162345,accuracy:5,altitude:777});
+  assert.equal(l.latitude,-22.9);assert.equal(l.longitude,-47.2);assert.equal(l.source,'approximate');
+  assert.doesNotMatch(JSON.stringify(l),/923456|162345|accuracy|altitude/);
+  const restored=normalizeWeather({location:{...l,latitude:-22.923456,longitude:-47.162345,name:'Address',timezone:'America/Sao_Paulo'}});
+  assert.deepEqual(restored.location,l);
+  assert.equal(new URL(weatherURLs('',restored.location).forecast).searchParams.get('latitude'),'-22.9');
+  assert.equal(approximateWeatherLocation({latitude:150,longitude:1}),null);
+});
+test('browser permission request is single shot, coarse and rejects denied permission',async()=>{
+  let requested=0,options;
+  const l=await locateWeather({getCurrentPosition(ok,error,opts){requested++;options=opts;ok({coords:{latitude:10.1234,longitude:-40.1234}});}});
+  assert.equal(requested,1);assert.equal(options.enableHighAccuracy,false);assert.equal(options.timeout,12000);
+  assert.equal(l.latitude,10.1);assert.equal(l.longitude,-40.1);
+  await assert.rejects(locateWeather({getCurrentPosition(ok,error){error({code:1});}}),/Permissão não concedida/);
+  await assert.rejects(locateWeather(null),/busca manual/);
+});
+test('calendar follows local day without weather location and updates across midnight',()=>{
+  const dateText={dataset:{localDate:'uppercase'},textContent:''};
+  const month={},day={},full={},days={innerHTML:'',querySelector:()=>null};
+  const panel={dataset:{},querySelector:s=>s==='span'?month:s==='strong'?day:full};
+  const root={querySelectorAll:()=>[dateText],querySelector:s=>s==='.calendar-panel-date'?panel:days};
+  paintLocalCalendar(root,new Date(2026,11,31,23,59));
+  assert.equal(day.textContent,'31');assert.equal(month.textContent,'dezembro');assert.match(days.innerHTML,/<span class="today">31/);
+  paintLocalCalendar(root,new Date(2027,0,1,0,1));
+  assert.equal(day.textContent,'1');assert.equal(month.textContent,'janeiro');assert.match(days.innerHTML,/<span class="today">1/);assert.match(dateText.textContent,/JANEIRO/);
+});
+test('weather screen explicitly explains permission and recurring approximate forecast',()=>{
+  const html=renderWeather(normalizeWeather());
+  assert.match(html,/data-weather-action="locate"/);assert.match(html,/0,1°/);assert.match(html,/permissão|permissão/);assert.match(html,/cada hora/);
+  assert.equal(normalizeWeather().autoRefresh,false);
+});
+test('pictorial vistas use local whitelisted daytime/night assets and vector fallback',()=>{
+  const day=renderWindowWeather({...section,landscape:'city'},{now:fetched});
+  assert.match(day,/href="\.\/assets\/room-view-city\.webp"/);
+  assert.doesNotMatch(day,/room-view-city-night/);
+  assert.match(day,/weather-pictorial-haze/);
+  const night=renderWindowWeather({...section,landscape:'magic'},{now:new Date('2026-12-27T03:10:00Z')});
+  assert.match(night,/room-view-magic\.webp/);
+  assert.match(night,/room-view-magic-night\.webp/);
+  const invalid=renderWindowWeather({landscape:'../evil'},{now:fetched});
+  assert.match(invalid,/room-view-field\.webp/);
+  assert.doesNotMatch(invalid,/evil\.webp/);
+});
+test('all wall-clock hands are updated when raster and vector clocks coexist',()=>{
+  const calls=[],hour={setAttribute:(k,v)=>calls.push(v)},minute={setAttribute:(k,v)=>calls.push(v)};
+  const stage={dataset:{roomPhase:'day'},querySelectorAll:s=>s.includes('hour')?[hour,hour]:[minute,minute]};
+  paintRoomTime({querySelector:()=>stage},'day',new Date(2026,11,26,22,15));
+  assert.deepEqual(calls,['rotate(307.5 80 80)','rotate(307.5 80 80)','rotate(90 80 80)','rotate(90 80 80)']);
 });

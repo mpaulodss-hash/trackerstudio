@@ -1,4 +1,5 @@
 import {escapeHtml as esc} from './icons.js';
+import {applyNotebookKitToForm} from './notebook-kit-presets.js';
 import {COVER_FONTS,coverFromForm,renderRoseBook} from './notebook-art.js';
 import {normalizeAssets,renderAssetPicker} from '../features/life-assets.js';
 import {normalizeCoverLayers,newCoverLayer,coverLayerStyle,makeCoverImage,COVER_LAYER_MAX,clamp} from './cover-layers.js';
@@ -50,6 +51,7 @@ export function attachCoverAtelier(app,{getAssets=()=>null,saveLibraryAsset}={})
     if(b.dataset.coverSelect){select(f,b.dataset.coverSelect);return;}
     if(b.dataset.coverVisibility){remember(f);set(f,getLayers(f).map(o=>o.id===b.dataset.coverVisibility?{...o,hidden:!o.hidden}:o));paint(f);return;}
     const c=b.dataset.coverCommand, l=chosen(f), layers=getLayers(f);
+    if(c==='apply-kit'){if(applyNotebookKitToForm(f,f.elements.notebookKitChoice?.value)){paint(f);say(f,'Materiais e acabamento ajustados. As camadas continuam editáveis.');}return;}
     if(c.startsWith('tab-')){tab=c.slice(4);paint(f);return;}
     if(c==='undo'||c==='redo'){const from=c==='undo'?past:future,to=c==='undo'?future:past;if(from.length){to.push(state(f));f.elements.coverLayers.value=from.pop();paint(f);}return;}
     if(c==='add-title'){append(f,'title',{x:15,y:36,w:70,h:24});return;}

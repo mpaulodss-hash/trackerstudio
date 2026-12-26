@@ -14,6 +14,10 @@ import './book-binding.css';
 import './life-assets.css';
 import './backup-dialog.css';
 import './life-drawing.css';
+import './room-pictorial.css';
+import './room-assets.css';
+import './scene-ambient.css';
+import './weather-pictorial.css';
 import { createStore, makeId } from './core/store.js';
 import {nativeBridge,nativeFileExport} from './core/native-files.js';
 import {encryptBackup,decryptBackup,isEncryptedBackup,validateEncryptedBackup,MAX_ENCRYPTED_BACKUP_BYTES} from './core/encrypted-backup.js';
@@ -28,6 +32,10 @@ import { icon, escapeHtml } from './ui/icons.js';
 import {arrangeSceneBooks,nextNotebookPlacement,sceneOptionPatch} from './scene/scene-effects.js';
 import {normalizeSceneCamera,cameraFromAction,attachSceneCamera,applyCameraToView} from './scene/scene-camera.js';
 import {safeDecorArt,safePlantArt,renderCatalogPicker} from './scene/rose-layered-art.js';
+import {roomKitPatch,attachRoomRaster} from './scene/room-kits.js';
+import {renderRoomAssetPicker,attachRoomAssets} from './scene/custom-room-assets.js';
+import {attachAmbientMotion} from './scene/ambient-motion.js';
+import {createNotebookKitDefaults,normalizeNotebookKit,renderNotebookKitPicker} from './ui/notebook-kit-presets.js';
 import { renderScene, HOTSPOT_META } from './scene/scene-view.js';
 import { NOTEBOOK_PAGE_TYPES as typeMeta } from './features/notebook-types.js';
 import { attachScenePointerInteractions } from './scene/scene-interactions.js';
@@ -82,7 +90,7 @@ function coverMarkup(book, compact = false, theme='rose') {
 
 function renderDeskPage(state) {
   return `<div class="page-heading">
-    <div><span class="eyebrow">${formatLongDate().toLocaleUpperCase('pt-BR')}</span><h1>Seu cantinho, <em>do seu jeito.</em></h1><p>Organize seus dias, guarde ideias e cuide dos seus planos.</p></div>
+    <div><span class="eyebrow" data-local-date="uppercase">${formatLongDate().toLocaleUpperCase('pt-BR')}</span><h1>Seu cantinho, <em>do seu jeito.</em></h1><p>Organize seus dias, guarde ideias e cuide dos seus planos.</p></div>
     <button class="button button-primary" data-action="create-notebook">${icon('plus', 17)} Criar caderno</button>
   </div>${state.scene.theme!=='rose-layered'?'<div class="life-scene-invite"><div><strong>Conheça a nova mesa em camadas.</strong><small>Janela viva, mural magnético, estante e decoração independentes.</small></div><button class="button button-soft button-small" data-action="enable-layered">Experimentar cenário</button></div>':''}${renderScene(state,view,getNotebook,{shelf:()=>renderShelfBooks(state.life?.reading),wall:()=>renderWallBoard(state.life?.board,{compact:true}),window:()=>renderWindowWeather(state.life?.weather,{compact:true}),homeExtras:()=>renderLivingHome(state)})}`;
 }
@@ -164,14 +172,16 @@ function renderModal() {
   if(modal.type==='photo-import')return renderPhotoImport(getNotebook(modal.bookId),view);
   if (modal.type === 'notebook') {
     const book = modal.id ? getNotebook(modal.id) : null;
-    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card cover-atelier-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">UM NOVO ESPAÇO</span><h2 id="modal-title">${book ? 'Personalizar caderno' : 'Criar caderno'}</h2><p>Escolha uma identidade para esse conjunto de páginas.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close', 17)}</button></div><form id="notebook-form" data-id="${book ? escapeHtml(book.id) : ''}"><label class="form-field"><span>Nome do caderno</span><input name="title" maxlength="60" required placeholder="Ex.: Meu planejamento" value="${book ? escapeHtml(book.title) : ''}" /></label><label class="form-field"><span>Descrição curta</span><input name="subtitle" maxlength="100" placeholder="O que você quer guardar aqui?" value="${book ? escapeHtml(book.subtitle) : ''}" /></label><div class="form-grid"><label class="form-field"><span>Categoria</span><select name="category"><option value="Pessoal" ${book?.category === 'Pessoal' ? 'selected' : ''}>Pessoal</option><option value="Rotina" ${book?.category === 'Rotina' ? 'selected' : ''}>Rotina</option><option value="Planejamento" ${book?.category === 'Planejamento' ? 'selected' : ''}>Planejamento</option><option value="Memórias" ${book?.category === 'Memórias' ? 'selected' : ''}>Memórias</option><option value="Biblioteca" ${book?.category === 'Biblioteca' ? 'selected' : ''}>Biblioteca</option><option value="Estudos" ${book?.category === 'Estudos' ? 'selected' : ''}>Estudos</option><option value="Criativo" ${book?.category === 'Criativo' ? 'selected' : ''}>Criativo</option></select></label><label class="form-field"><span>Símbolo</span><select name="emoji">${['▤','✎','✿','♡','◒','☾','✧','⌂'].map(symbol => `<option ${book?.emoji === symbol ? 'selected' : ''}>${symbol}</option>`).join('')}</select></label></div>${renderCoverControls(book||{title:'Novo caderno',cover:'#d8b6aa',emoji:'✿',coverStyle:'linen'},getState().life?.assets)}<div class="modal-actions">${book ? `<button class="button button-danger button-small" type="button" data-action="delete-notebook" data-id="${escapeHtml(book.id)}">${icon('trash',14)} Excluir</button>` : ''}<button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">${book ? 'Salvar alterações' : 'Criar caderno'}</button></div></form></section></div>`;
+    const scene=getState().scene,initialKit=scene.theme==='classic'?'illustrated':scene.kit||'rose';
+    const proposed=book||{title:'Novo caderno',...createNotebookKitDefaults(initialKit)};
+    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card cover-atelier-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">UM NOVO ESPAÇO</span><h2 id="modal-title">${book ? 'Personalizar caderno' : 'Criar caderno'}</h2><p>Escolha uma identidade para esse conjunto de páginas.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close', 17)}</button></div><form id="notebook-form" data-id="${book ? escapeHtml(book.id) : ''}"><label class="form-field"><span>Nome do caderno</span><input name="title" maxlength="60" required placeholder="Ex.: Meu planejamento" value="${book ? escapeHtml(book.title) : ''}" /></label><label class="form-field"><span>Descrição curta</span><input name="subtitle" maxlength="100" placeholder="O que você quer guardar aqui?" value="${book ? escapeHtml(book.subtitle) : ''}" /></label><div class="form-grid"><label class="form-field"><span>Categoria</span><select name="category"><option value="Pessoal" ${book?.category === 'Pessoal' ? 'selected' : ''}>Pessoal</option><option value="Rotina" ${book?.category === 'Rotina' ? 'selected' : ''}>Rotina</option><option value="Planejamento" ${book?.category === 'Planejamento' ? 'selected' : ''}>Planejamento</option><option value="Memórias" ${book?.category === 'Memórias' ? 'selected' : ''}>Memórias</option><option value="Biblioteca" ${book?.category === 'Biblioteca' ? 'selected' : ''}>Biblioteca</option><option value="Estudos" ${book?.category === 'Estudos' ? 'selected' : ''}>Estudos</option><option value="Criativo" ${book?.category === 'Criativo' ? 'selected' : ''}>Criativo</option></select></label><label class="form-field"><span>Símbolo</span><select name="emoji">${['▤','✎','✿','♡','◒','☾','✧','⌂'].map(symbol => `<option ${proposed.emoji === symbol ? 'selected' : ''}>${symbol}</option>`).join('')}</select></label></div>${renderNotebookKitPicker(proposed.styleKit)}${renderCoverControls(proposed,getState().life?.assets)}<div class="modal-actions">${book ? `<button class="button button-danger button-small" type="button" data-action="delete-notebook" data-id="${escapeHtml(book.id)}">${icon('trash',14)} Excluir</button>` : ''}<button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">${book ? 'Salvar alterações' : 'Criar caderno'}</button></div></form></section></div>`;
   }
   if (modal.type === 'page') {
     const book = getNotebook(modal.bookId);
     return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">${escapeHtml(book?.title || 'CADERNO')}</span><h2 id="modal-title">Adicionar página</h2><p>Escolha que tipo de conteúdo deseja organizar.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close',17)}</button></div><form id="page-form" data-book-id="${escapeHtml(modal.bookId)}"><label class="form-field"><span>Nome da página</span><input name="title" required maxlength="90" placeholder="Ex.: Meu ano em hábitos"></label><label class="form-field"><span>Ícone da página</span><select name="pageSymbol">${symbolOptions('')}</select></label><div class="page-type-picker">${Object.entries(typeMeta).map(([type, meta]) => `<label><input type="radio" name="type" value="${type}" ${type === 'tracker' ? 'checked' : ''}><span>${icon(meta.icon,19)}<strong>${meta.label}</strong><small>${meta.desc}</small></span></label>`).join('')}</div><div class="modal-actions"><button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Criar página</button></div></form></section></div>`;
   }
   if (modal.type === 'add-object') {
-    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PERSONALIZE A MESA</span><h2>Adicionar objeto</h2><p>Escolha um detalhe para compor o ambiente.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div>${renderCatalogPicker()}<div class="modal-actions"><button class="button button-ghost" data-action="close-modal">Fechar</button></div></section></div>`;
+    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PERSONALIZE A MESA</span><h2>Adicionar objeto</h2><p>Escolha um detalhe para compor o ambiente.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div>${renderRoomAssetPicker(getState().life?.assets,getState().scene)}<div class="modal-actions"><button class="button button-ghost" data-action="close-modal">Fechar</button></div></section></div>`;
   }
   if (modal.type === 'settings') {
     const state = getState();
@@ -310,6 +320,7 @@ function handleAction(button) {
   else if(action==='duplicate-page'){try{store.duplicatePageModel(view.notebookId,id);showToast('Modelo da página duplicado sem registros.');}catch(e){showToast(e.message);}}
   else if(action==='delete-page'){if(typeof window.confirm==='function'&&!window.confirm('Excluir esta página e seus registros?'))return;try{store.deletePage(view.notebookId,id);showToast('Página excluída.');}catch(e){showToast(e.message);}}
   else if(action==='open-life')openLife(button.dataset.lifeTab);
+  else if(action==='room-kit'){const patch=roomKitPatch(button.dataset.kit);if(patch){store.updateScene(patch);showToast('Estilo atualizado sem mover seus objetos.');}}
   else if(action==='enable-layered'){try{store.updateScene({theme:'rose-layered',camera:normalizeSceneCamera()});showToast('Mesa em camadas ativada. Você pode voltar à original quando quiser.');}catch(e){showToast(e.message);}}
   else if(action==='scene-camera'){const scene=getState().scene;commitSceneCamera(cameraFromAction(scene.camera,button.dataset.camera,scene.theme==='rose-layered'));}
   else if (action === 'create-notebook') { view.modal = { type: 'notebook' }; render(); }
@@ -432,7 +443,7 @@ app.addEventListener('submit',async event=>{
 app.addEventListener('submit', (event) => {
   if (event.target.id === 'notebook-form') {
     event.preventDefault(); const form = new FormData(event.target); const id = event.target.dataset.id;
-    const data = { title: form.get('title'), subtitle: form.get('subtitle'), category: form.get('category'), emoji: form.get('emoji'), ...coverFromForm(form), coverStyle: form.get('coverStyle') || 'linen' };
+    const data = { title: form.get('title'), subtitle: form.get('subtitle'), category: form.get('category'), emoji: form.get('emoji'), ...coverFromForm(form), coverStyle: form.get('coverStyle') || 'linen', styleKit:normalizeNotebookKit(form.get('styleKit'),null) };
     try { if (id) { store.updateNotebook(id, data); showToast('Caderno atualizado.'); }
     else { store.addNotebook(data,nextNotebookPlacement(activeScene(getState())));showToast('Novo caderno criado.'); } } catch(error){showToast(error.message||'Não foi possível salvar a capa.');return;}
     view.modal = null; render();
@@ -537,6 +548,7 @@ const handleJournalAction = createJournalEditor(app,{store,getPage,getNotebook,v
 
 attachScenePointerInteractions(app, { store, getState, getNotebook, view, showToast, render });
 attachSceneCamera(app,{store,getState,view,render,commitCamera:commitSceneCamera});
+attachRoomRaster(app);attachAmbientMotion(app);attachRoomAssets(app,{getState,updateScene:patch=>store.updateScene(patch),view,render,showToast});
 
 attachPageTurnGestures(app,{canTurn:d=>Boolean(pageTurnTarget(d)),turn:turnPage});
 

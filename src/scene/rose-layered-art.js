@@ -1,5 +1,6 @@
 
 import { escapeHtml } from '../ui/icons.js';
+import {renderRoomRaster,normalizeRoomKit} from './room-kits.js';
 const items=[
  ['plant-pothos','Jiboia','Plantas','🪴'],['plant-monstera','Costela-de-adão','Plantas','🌿'],['plant-snake','Espada-de-São-Jorge','Plantas','🪴'],['plant-succulent','Suculenta','Plantas','🌱'],
  ['flower-tulip','Tulipas rosadas','Flores','🌷'],['flower-daisy','Margaridas','Flores','🌼'],['flower-lavender','Lavandas','Flores','🪻'],['flower-rose','Rosas delicadas','Flores','🌹'],
@@ -27,7 +28,7 @@ function renderPlant(art,p){
     const points=art==='plant-monstera'?[[59,53,-33,1.05],[112,35,25,1.2],[136,84,41,1],[38,100,-45,.9],[92,98,12,.95]]:[[50,58,-36,.82],[96,31,7,.93],[136,57,34,.83],[31,112,-49,.7],[148,115,50,.74],[80,99,-11,.7],[52,142,-27,.58]];
     foliage=points.map(([x,y])=>'<path d="M90 161Q'+(x+10)+' 102 '+x+' '+(y+12)+'" stroke="#537344" stroke-width="3" fill="none" stroke-linecap="round"/>').join('')+points.map(([x,y,r,s])=>leaf(p,x,y,r,s,art==='plant-monstera'?'monstera':'heart')).join('');
   }
-  return svg(defs(p)+foliage+plantPot(p));
+  return svg(defs(p)+'<g class="ambient-foliage">'+foliage+'</g>'+plantPot(p));
 }
 function blossom(art,p,x,y,s){
   let petal='';
@@ -39,7 +40,7 @@ function blossom(art,p,x,y,s){
 }
 function renderFlowers(art,p){
   const stems=[[47,67,.85],[90,30,1.08],[136,61,.95],[68,100,.72],[118,96,.7]];
-  return svg(defs(p)+stems.map(([x,y])=>'<path d="M90 166Q'+(x+8)+' 113 '+x+' '+y+'" fill="none" stroke="#67825b" stroke-width="3.5" stroke-linecap="round"/>').join('')+leaf(p,58,118,-38,.65,'long')+leaf(p,120,124,38,.61,'long')+stems.map(([x,y,s])=>blossom(art,p,x,y,s)).join('')+plantPot(p,true));
+  return svg(defs(p)+'<g class="ambient-foliage">'+stems.map(([x,y])=>'<path d="M90 166Q'+(x+8)+' 113 '+x+' '+y+'" fill="none" stroke="#67825b" stroke-width="3.5" stroke-linecap="round"/>').join('')+leaf(p,58,118,-38,.65,'long')+leaf(p,120,124,38,.61,'long')+stems.map(([x,y,s])=>blossom(art,p,x,y,s)).join('')+'</g>'+plantPot(p,true));
 }
 function decorOther(art,p){
  const paper=fill(p,'paper'),wood=fill(p,'wood'),pot=fill(p,'pot'),pink=fill(p,'pink'),sh=fill(p,'shadow');
@@ -53,7 +54,7 @@ function decorOther(art,p){
  // Ceramic vase intentionally empty; flowers are independent choices.
  return svg(defs(p)+shadow+'<path d="M75 34H105L111 64Q143 87 132 148Q127 189 90 193Q53 189 48 148Q37 87 69 64Z" fill="'+pot+'" stroke="#ae8874"/><ellipse cx="90" cy="34" rx="16" ry="5" fill="#775f50"/><path d="M64 92Q54 132 68 166" fill="none" stroke="#f9e4cd" stroke-width="6" opacity=".5"/>');
 }
-export function renderDecorArt(art,id='art'){
+function renderDecorFallback(art,id='art'){
   art=safeDecorArt(art);if(!art)return '';
   if(art==='rose-bow'||art==='rose-floral')return '<img src="./assets/'+art+'.svg" alt="" draggable="false">';
   const p=key(id)+'-'+art;
@@ -61,6 +62,7 @@ export function renderDecorArt(art,id='art'){
   if(art.startsWith('flower-'))return renderFlowers(art,p);
   return decorOther(art,p);
 }
+export function renderDecorArt(art,id='art',kit=null){const fallback=renderDecorFallback(art,id);return kit?renderRoomRaster(normalizeRoomKit(kit),safeDecorArt(art),fallback):fallback;}
 // Stable procedural timber strokes: irregular spacing, natural taper and a few subtle knots.
 function deskGrain(){
   let seed=817;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -72,7 +74,7 @@ function deskGrain(){
   const knots=[[380,512,1],[1025,585,1.48],[1310,474,.76]].map(([x,y,scale])=>'<g transform="translate('+x+' '+y+') scale('+scale+' 1)" opacity=".21" fill="none" stroke="#805633"><path d="M-88 0C-55-20-21-12 3-5S42 8 88 0M-62 0Q-24-14 0-5T64 0M-37 0Q-9-9 13 0T37 0" stroke-width="1.2"/><ellipse cx="0" cy="0" rx="16" ry="3" stroke-width=".8"/></g>').join('');
   return strokes+knots;
 }
-export function renderLayeredRoom(){
+function renderRoomFallback(){
   return `<div class="layered-room-shell" aria-hidden="true"><svg viewBox="0 0 1500 720" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="room-wall" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7e6d3"/><stop offset=".42" stop-color="var(--layer-wall,#eadcc9)"/><stop offset="1" stop-color="#b89d88"/></linearGradient>
@@ -109,7 +111,8 @@ export function renderLayeredRoom(){
   <path d="M0 702H1500" stroke="#7e5638" opacity=".4" stroke-width="1"/>
   </svg></div>`;
 }
-export function renderLayeredProp(kind,object={}){
+export function renderLayeredRoom(kit='rose'){const fallback=renderRoomFallback();const inner=fallback.replace(/^<div[^>]*>/,'').replace(/<\/div>$/,'');return '<div class="layered-room-shell" aria-hidden="true">'+renderRoomRaster(normalizeRoomKit(kit),'base',inner)+'</div>';}
+function renderLayeredFallback(kind,object={}){
   const p=key(object.id||kind)+'-fixture'; const wood=fill(p,'wood'),paper=fill(p,'paper'),shadow=fill(p,'shadow');
   if(kind==='plant')return renderDecorArt(safePlantArt(object.art),object.id||'plant');
   if(kind==='shelf')return svg(defs(p)+'<defs><linearGradient id="'+p+'-shelf-back" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a98b6c"/><stop offset=".4" stop-color="#d2b796"/><stop offset="1" stop-color="#b79876"/></linearGradient><linearGradient id="'+p+'-shelf-shadow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#503a27" stop-opacity=".4"/><stop offset="1" stop-color="#503a27" stop-opacity="0"/></linearGradient></defs>'+ellipse(140,328,130,11,shadow)+'<rect x="20" y="9" width="242" height="319" rx="7" fill="'+wood+'" stroke="#805d42" stroke-width="1.5"/><rect x="36" y="24" width="210" height="286" rx="3" fill="#9b7555"/><rect x="46" y="30" width="191" height="274" fill="'+fill(p,'shelf-back')+'"/><path d="M36 24L46 30V304L36 310ZM246 24L237 30V304L246 310Z" fill="#9e7756"/>'+[102,199,295].map(y=>'<rect x="46" y="'+(y+11)+'" width="191" height="12" fill="'+fill(p,'shelf-shadow')+'"/><path d="M35 '+y+'L47 '+(y-6)+'H235L247 '+y+'V'+(y+11)+'H35Z" fill="'+wood+'" stroke="#8d6848" stroke-width="1.2"/><path d="M37 '+(y+1)+'H245" stroke="#f2d6aa" stroke-width="1.1"/>').join('')+'<path d="M23 14H258M23 320H258M26 20V314M254 20V314" stroke="#f7d8ae" stroke-opacity=".6" fill="none"/><path d="M54 42V91M65 125V179M232 215V281" stroke="#9b7654" stroke-opacity=".25" fill="none"/></svg>'.replace('</svg>',''),'0 0 280 340');
@@ -118,9 +121,10 @@ export function renderLayeredProp(kind,object={}){
   const now=new Date(),min=now.getMinutes(),hour=now.getHours()%12+min/60;
   return svg(defs(p)+ellipse(80,153,73,7,shadow)+'<circle cx="80" cy="80" r="73" fill="'+wood+'" stroke="#a38265" stroke-width="1.5"/><circle cx="80" cy="80" r="64" fill="'+paper+'" stroke="#bfaa8f"/>'+Array.from({length:12},(_,i)=>'<path d="M80 22v'+(i%3===0?9:5)+'" transform="rotate('+(i*30)+' 80 80)" stroke="#917d65" stroke-width="'+(i%3===0?2.3:1.4)+'" stroke-linecap="round"/>').join('')+'<path data-room-clock-hour d="M80 80V45" transform="rotate('+hour*30+' 80 80)" stroke="#66735d" stroke-width="5" stroke-linecap="round"/><path data-room-clock-minute d="M80 80V33" transform="rotate('+min*6+' 80 80)" stroke="#a47867" stroke-width="3" stroke-linecap="round"/><circle cx="80" cy="80" r="5" fill="#9b8066"/>','0 0 160 160');
 }
+export function renderLayeredProp(kind,object={},kit='rose'){const art=renderRoomRaster(normalizeRoomKit(kit),kind==='plant'?safePlantArt(object.art):kind,renderLayeredFallback(kind,object));if(kind!=='clock'||!art.includes('data-room-raster="clock"'))return art;const now=new Date(),min=now.getMinutes(),hour=now.getHours()%12+min/60;return art+'<span class="room-pictorial-clock-hands" aria-hidden="true"><svg viewBox="0 0 160 160"><path data-room-clock-hour d="M80 80V45" transform="rotate('+hour*30+' 80 80)" stroke="#58473c" stroke-width="5" stroke-linecap="round"/><path data-room-clock-minute d="M80 80V33" transform="rotate('+min*6+' 80 80)" stroke="#76574e" stroke-width="3" stroke-linecap="round"/><circle cx="80" cy="80" r="4" fill="#725344"/></svg></span>';}
 export const DEFAULT_LAYERED_DECOR=Object.freeze([
  {art:'book-upright',x:11,y:19,scale:.69,rotation:-4},{art:'book-upright',x:17,y:19,scale:.72,rotation:3},{art:'book-stack',x:13,y:36,scale:.68,rotation:0},{art:'plant-succulent',x:18,y:36,scale:.68,rotation:0},{art:'vase-ceramic',x:12,y:52,scale:.67,rotation:1},{art:'pencil-holder',x:23,y:75,scale:.72,rotation:0},{art:'mug',x:90,y:81,scale:.69,rotation:6}
 ].map((o,i)=>Object.freeze({...o,id:'layered-decor-'+(i+1),type:'custom',scope:'layered',label:DECOR_CATALOG.find(c=>c.art===o.art).label,emoji:DECOR_CATALOG.find(c=>c.art===o.art).emoji,visible:true})));
-export function renderCatalogPicker(){
- return ['Plantas','Flores','Estante','Decoração'].map(category=>'<section class="scene-catalog-group"><h3>'+category+'</h3><div class="object-picker scene-catalog-picker">'+DECOR_CATALOG.filter(i=>i.category===category).map(i=>'<button type="button" data-action="insert-object" data-emoji="'+escapeHtml(i.emoji)+'" data-label="'+escapeHtml(i.label)+'" data-art="'+i.art+'"><span class="scene-catalog-preview">'+renderDecorArt(i.art,'catalog-'+i.art)+'</span><strong>'+escapeHtml(i.label)+'</strong></button>').join('')+'</div></section>').join('');
+export function renderCatalogPicker(kit=null){
+ return ['Plantas','Flores','Estante','Decoração'].map(category=>'<section class="scene-catalog-group"><h3>'+category+'</h3><div class="object-picker scene-catalog-picker">'+DECOR_CATALOG.filter(i=>i.category===category).map(i=>'<button type="button" data-action="insert-object" data-emoji="'+escapeHtml(i.emoji)+'" data-label="'+escapeHtml(i.label)+'" data-art="'+i.art+'"><span class="scene-catalog-preview">'+renderDecorArt(i.art,'catalog-'+i.art,kit)+'</span><strong>'+escapeHtml(i.label)+'</strong></button>').join('')+'</div></section>').join('');
 }

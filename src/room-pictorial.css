@@ -1,0 +1,72 @@
+/* Room kit changes appearance, never the scene-world or the draggable geometry. */
+.room-pictorial-art,.room-pictorial-fallback{display:block;width:100%;height:100%;position:relative;pointer-events:none}
+.room-pictorial-image{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none;user-select:none}
+.room-pictorial-art[data-raster-ready="true"]>.room-pictorial-fallback{visibility:hidden}
+.room-pictorial-art[data-raster-ready="true"]>.room-pictorial-image{opacity:1}
+.layered-room-shell .room-pictorial-image{object-fit:fill}
+.scene-theme-layered .layered-fixture .prop-art:has(.room-pictorial-art[data-raster-ready="true"]){filter:none}
+.scene-theme-layered .is-drawn-object .custom-object-art:has(.room-pictorial-art[data-raster-ready="true"]) img{filter:drop-shadow(-1px 3px 3px #49322421)}
+.scene-catalog-preview .room-pictorial-art{width:60px;height:64px}
+.scene-catalog-preview .room-pictorial-art img{object-fit:contain}
+.scene-stage[data-room-kit="clean"].wall-warm{--layer-wall:#f1eee6}
+.scene-stage[data-room-kit="clean"].wood-oak{--layer-wood:#dec5a3}
+.scene-stage[data-room-kit="medieval"].wall-warm{--layer-wall:#b7ac96}
+.scene-stage[data-room-kit="medieval"].wood-oak{--layer-wood:#896647}
+.scene-stage[data-room-kit="magic"].wall-warm{--layer-wall:#a79ab1}
+.scene-stage[data-room-kit="magic"].wood-oak{--layer-wood:#785c58}
+.scene-stage[data-room-kit="clean"] .layered-room-shell{filter:var(--tone-filter) saturate(.65) brightness(1.06)}
+.scene-stage[data-room-kit="medieval"] .layered-room-shell{filter:var(--tone-filter) sepia(.22) saturate(.8) brightness(.92)}
+.scene-stage[data-room-kit="magic"] .layered-room-shell{filter:var(--tone-filter) saturate(.78) brightness(.86)}
+.scene-stage[data-room-kit="clean"] .prop-art,.scene-stage[data-room-kit="clean"] .custom-object-art{filter:saturate(.73) brightness(1.06) drop-shadow(-3px 6px 5px #6254492b)}
+.scene-stage[data-room-kit="medieval"] .prop-art,.scene-stage[data-room-kit="medieval"] .custom-object-art{filter:sepia(.32) saturate(.85) brightness(.87) drop-shadow(-3px 6px 5px #4b352c48)}
+.scene-stage[data-room-kit="magic"] .prop-art,.scene-stage[data-room-kit="magic"] .custom-object-art{filter:hue-rotate(-18deg) saturate(.83) brightness(.94) drop-shadow(-3px 6px 5px #35304e45)}
+.scene-stage[data-room-kit="magic"] .scene-world::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 72% 20%,#fff2e513,transparent 65%),linear-gradient(110deg,#5b43681c,transparent 40%,#3a35521a);mix-blend-mode:multiply}
+.room-kit-picker{grid-column:1/-1;display:grid;gap:9px;padding:12px 0}
+.room-kit-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.room-kit-heading strong{font:600 16px Georgia,serif;color:#624b41}
+.room-kit-heading small{font-size:11px;color:#7e695d}
+.room-kit-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.room-kit-option{min-width:0;display:grid;gap:5px;align-content:start;background:#fffaf6;border:1px solid #e1d1c5;border-radius:12px;padding:9px;text-align:left;color:#654c40;cursor:pointer}
+.room-kit-option:hover,.room-kit-option:focus-visible{outline:2px solid #b4878f;outline-offset:2px}
+.room-kit-option[aria-pressed="true"]{background:#f7e6e4;border-color:#ad7788;box-shadow:0 2px 8px #82506414}
+.room-kit-swatches{display:flex;align-items:center;gap:3px}
+.room-kit-swatches i{display:block;flex:1;height:24px;background:var(--kit-swatch);border-radius:4px;box-shadow:inset 0 0 0 1px #61442d19}
+.room-kit-option strong{font:600 13px Georgia,serif}
+.room-kit-option small{font:400 10px/1.4 system-ui,sans-serif;color:#816e66}
+@media(max-width:750px){.room-kit-options{grid-template-columns:repeat(2,minmax(0,1fr))}.room-kit-option{padding:11px}}
+@media(prefers-reduced-motion:reduce){.room-pictorial-art,.room-kit-option{transition:none!important}}
+
+.room-pictorial-clock-hands{display:none;position:absolute;inset:0;pointer-events:none}.prop-art:has(.room-pictorial-art[data-raster-ready="true"])>.room-pictorial-clock-hands{display:block}.room-pictorial-clock-hands svg{width:100%;height:100%;display:block}
+
+/* Color treatment is separated at the shared wall/table boundary, not painted into user fixtures. */
+.layered-room-shell:has(.room-pictorial-art[data-raster-ready="true"])::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;background:linear-gradient(to bottom,var(--raster-wall-tint,transparent) 0 61.8%,var(--raster-wood-tint,transparent) 61.8% 100%)}
+.scene-stage.wall-sage{--raster-wall-tint:#a1b69b42}.scene-stage.wall-white{--raster-wall-tint:#eae6e21c}.scene-stage.wood-walnut{--raster-wood-tint:#7953334d}.scene-stage.wood-light{--raster-wood-tint:#efd7b622}
+.scene-stage[data-room-kit="medieval"].wall-warm{--raster-wall-tint:#c2b29345}.scene-stage[data-room-kit="medieval"].wood-oak{--raster-wood-tint:#68492e4f}
+.scene-stage[data-room-kit="magic"].wall-warm{--raster-wall-tint:#77729655}.scene-stage[data-room-kit="magic"].wood-oak{--raster-wood-tint:#71546f4d}
+
+
+/* The generated front plates align with their separately editable functional surfaces. */
+.scene-theme-layered .layered-fixture.prop-window .room-pictorial-image,
+.scene-theme-layered .layered-fixture.prop-wall .room-pictorial-image,
+.scene-theme-layered .layered-fixture.prop-shelf .room-pictorial-image{object-fit:fill}
+.scene-theme-layered .layered-fixture .prop-art:has(.room-pictorial-art[data-raster-ready="true"]){filter:drop-shadow(-4px 6px 5px #503a2b46)}
+.scene-theme-layered[data-room-kit="medieval"] .prop-art:has(.room-pictorial-art[data-raster-ready="true"]){filter:sepia(.25) brightness(.81) drop-shadow(-4px 6px 5px #503a2b46)}
+.scene-theme-layered[data-room-kit="clean"] .prop-art:has(.room-pictorial-art[data-raster-ready="true"]){filter:saturate(.75) brightness(1.08) drop-shadow(-4px 6px 5px #503a2b36)}
+.scene-theme-layered[data-room-kit="magic"] .prop-art:has(.room-pictorial-art[data-raster-ready="true"]){filter:saturate(.78) brightness(.88) drop-shadow(-4px 6px 5px #32244855)}
+.scene-theme-layered .layered-fixture-content--window.scene-window-live{position:absolute;inset:0;overflow:hidden}
+.scene-theme-layered .layered-fixture-content--window.scene-window-live>.weather-window.compact{inset:11% 11% 11%}
+.layered-fixture-content--window.scene-window-live .weather-window-caption{bottom:0}
+.layered-fixture-content--window.scene-window-live .weather-window.compact>small{bottom:0;z-index:3}
+.scene-theme-layered .room-pictorial-art .room-pictorial-image{opacity:0;}
+.scene-theme-layered .room-pictorial-art[data-raster-ready="true"] .room-pictorial-image{opacity:1;}
+.scene-theme-layered .custom-object-art .room-pictorial-image{object-position:center bottom;}
+.scene-theme-layered[data-room-kit="medieval"].wood-oak{--raster-wood-tint:transparent}
+.scene-theme-layered[data-room-kit="medieval"].wall-warm{--raster-wall-tint:transparent}
+.scene-theme-layered[data-room-kit="magic"].wood-oak{--raster-wood-tint:transparent}
+.scene-theme-layered[data-room-kit="magic"].wall-warm{--raster-wall-tint:transparent}
+.layered-room-shell:has(.room-pictorial-art[data-raster-ready="true"]){filter:var(--tone-filter)}
+.scene-stage[data-room-phase="night"] .layered-room-shell:has(.room-pictorial-art[data-raster-ready="true"]){filter:var(--tone-filter) brightness(.78) saturate(.79)}
+.scene-stage[data-room-phase="dusk"] .layered-room-shell:has(.room-pictorial-art[data-raster-ready="true"]){filter:var(--tone-filter) brightness(.9) sepia(.10)}
+.scene-stage[data-room-phase="dawn"] .layered-room-shell:has(.room-pictorial-art[data-raster-ready="true"]){filter:var(--tone-filter) brightness(.94)}
+.notebook-kit-picker{padding:12px 14px;background:#f7ede5;border:1px solid #e6d3c4;border-radius:12px}
+.notebook-kit-picker button{align-self:flex-start}

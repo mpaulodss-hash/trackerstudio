@@ -1,0 +1,40 @@
+
+/* Light overlays remain decorative; the room's existing artwork, controls and hit areas are untouched. */
+.ambient-room-light{position:absolute;inset:0;z-index:7;pointer-events:none!important;overflow:hidden;isolation:isolate;--ambient-sun:#ffe3ac;--ambient-desk:#ffdb9a;--ambient-strength:.20;--ambient-desk-strength:.11;--ambient-air:#cdd8e5;opacity:1}
+.ambient-room-light[data-ambient-phase="dawn"]{--ambient-sun:#ffd6be;--ambient-desk:#efc09d;--ambient-strength:.17;--ambient-desk-strength:.09}
+.ambient-room-light[data-ambient-phase="dusk"]{--ambient-sun:#efb0a5;--ambient-desk:#e3a499;--ambient-strength:.14;--ambient-desk-strength:.07}
+.ambient-room-light[data-ambient-phase="night"]{--ambient-sun:#b6c5e5;--ambient-desk:#b4c4e6;--ambient-strength:.065;--ambient-desk-strength:.035}
+.ambient-room-light[data-ambient-weather="cloud"]{--ambient-strength:.10;--ambient-desk-strength:.055}
+.ambient-room-light:is([data-ambient-weather="fog"],[data-ambient-weather="rain"],[data-ambient-weather="snow"],[data-ambient-weather="storm"]){--ambient-sun:#ccd8e4;--ambient-desk:#d3d8e4;--ambient-strength:.07;--ambient-desk-strength:.04}
+.ambient-room-light[data-ambient-phase="night"][data-ambient-weather]{--ambient-strength:.055;--ambient-desk-strength:.025}
+.ambient-room-light[data-ambient-window-hidden="1"]{display:none}
+.ambient-room-light i{position:absolute;inset:0;pointer-events:none;transition:opacity 1s ease;display:block}
+.ambient-window-glow{background:radial-gradient(ellipse 34% 42% at var(--ambient-x,56%) var(--ambient-y,30%),var(--ambient-sun) 0%,transparent 100%);opacity:var(--ambient-strength)}
+.ambient-desk-reflection{background:radial-gradient(ellipse 29% 20% at var(--ambient-x,56%) 76%,var(--ambient-desk) 0%,transparent 100%);opacity:var(--ambient-desk-strength)}
+/* Modulation is slow and low contrast. No flashes, fast brightness changes, or whole-room animation. */
+.ambient-room-light[data-ambient-weather="clear"]:not([data-ambient-phase="night"]) .ambient-window-glow{animation:ambient-soft-light 21s ease-in-out infinite alternate}
+.ambient-room-light[data-ambient-weather="clear"]:not([data-ambient-phase="night"]) .ambient-desk-reflection{animation:ambient-desk-light 21s ease-in-out infinite alternate}
+@keyframes ambient-soft-light{0%,100%{opacity:var(--ambient-strength)}50%{opacity:calc(var(--ambient-strength)*.82)}}
+@keyframes ambient-desk-light{0%,100%{opacity:var(--ambient-desk-strength)}50%{opacity:calc(var(--ambient-desk-strength)*.8)}}
+/* Art groups: transforms are applied only to an inner visual group, never an editable fixture/object. */
+.weather-window .ambient-clouds{animation:ambient-cloud-sail 26s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.weather-window .ambient-stars{animation:ambient-star-glimmer 9s ease-in-out infinite alternate}
+.weather-window .ambient-rain{animation:ambient-rain-fall 2.1s linear infinite}
+.weather-window .ambient-snow{animation:ambient-snow-fall 5.2s ease-in-out infinite}
+.weather-window .ambient-wave{animation:ambient-wave-drift 6s ease-in-out infinite alternate}
+.scene-theme-layered:not(.is-decorating) .scene-object:not(.is-selected) .ambient-foliage{transform-box:fill-box;transform-origin:50% 100%;animation:ambient-foliage-sway 8s ease-in-out infinite alternate}
+.scene-theme-layered:not(.is-decorating) .scene-object:not(.is-selected) .ambient-flame{transform-box:fill-box;transform-origin:50% 95%;animation:ambient-flame-breathe 3.6s ease-in-out infinite alternate}
+@keyframes ambient-cloud-sail{from{transform:translateX(-3px)}to{transform:translateX(9px)}}
+@keyframes ambient-star-glimmer{from{opacity:.68}to{opacity:.90}}
+@keyframes ambient-rain-fall{0%{transform:translate(-1px,-9px);opacity:.20}35%,70%{opacity:.67}100%{transform:translate(-4px,9px);opacity:.20}}
+@keyframes ambient-snow-fall{0%{transform:translate(-2px,-4px);opacity:.35}45%{opacity:.75}100%{transform:translate(5px,7px);opacity:.35}}
+@keyframes ambient-wave-drift{from{transform:translateY(-1px);opacity:.70}to{transform:translateY(1.5px);opacity:.83}}
+@keyframes ambient-foliage-sway{from{transform:rotate(-.9deg)}to{transform:rotate(.9deg)}}
+@keyframes ambient-flame-breathe{from{transform:scale(.93,.98);opacity:.88}to{transform:scale(1.04,1.02);opacity:1}}
+/* Pausing invisible windows avoids a separate animation timer and preserves positions. */
+.ambient-page-hidden :is(.ambient-clouds,.ambient-stars,.ambient-rain,.ambient-snow,.ambient-wave,.weather-particles,.ambient-foliage,.ambient-flame,.ambient-room-light i),
+.scene-stage.is-decorating :is(.ambient-clouds,.ambient-stars,.ambient-rain,.ambient-snow,.ambient-wave,.weather-particles,.ambient-foliage,.ambient-flame,.ambient-room-light i),
+.scene-world.is-camera-dragging :is(.ambient-clouds,.ambient-stars,.ambient-rain,.ambient-snow,.ambient-wave,.weather-particles,.ambient-foliage,.ambient-flame,.ambient-room-light i){animation-play-state:paused!important}
+.app-reduced-motion :is(.ambient-clouds,.ambient-stars,.ambient-rain,.ambient-snow,.ambient-wave,.weather-particles,.ambient-foliage,.ambient-flame,.ambient-room-light i),
+[data-ambient-off="1"] :is(.ambient-clouds,.ambient-stars,.ambient-rain,.ambient-snow,.ambient-wave,.weather-particles,.ambient-foliage,.ambient-flame,.ambient-room-light i,.ambient-window-glow,.ambient-desk-reflection){animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){:is(.ambient-clouds,.ambient-stars,.ambient-rain,.ambient-snow,.ambient-wave,.weather-particles,.ambient-foliage,.ambient-flame,.ambient-room-light i){animation:none!important;transition:none!important}}
