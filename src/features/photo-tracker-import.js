@@ -144,7 +144,7 @@ export function suggestPhotoLegend(geometry,count=1){
   const free=[
     {x:g.x+g.w+2,y:Math.max(2,g.y,t.y+t.h+1),w:98-(g.x+g.w+2),h:96-g.y},
     {x:2,y:Math.max(2,g.y,t.y+t.h+1),w:g.x-4,h:96-g.y},
-    {x:Math.max(2,g.x),y:g.y+g.h+1.5,w:Math.min(96,g.w),h:98-(g.y+g.h+1.5)},
+    {x:Math.max(2,g.x),y:g.y+g.h+1,w:Math.min(96,g.w),h:99-(g.y+g.h+1)},
     {x:Math.max(2,g.x),y:t.y+t.h+1.5,w:Math.min(96,g.w),h:g.y-(t.y+t.h+3)}
   ];
   if(!photoRectsOverlap(l,g)&&!photoRectsOverlap(l,t)&&l.h>=height)return l;

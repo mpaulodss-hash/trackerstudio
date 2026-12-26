@@ -85,6 +85,8 @@ test('wide photograph grid relocates suggested legend into a free margin without
  assert.ok(next);assert.ok(next.y>=88);assert.equal(photoRectsOverlap(geometry.grid,next),false);
  assert.equal(photoRectsOverlap(geometry.title,next),false);assert.equal(JSON.stringify(geometry.grid),before);
  assert.equal(suggestPhotoLegend(geometry,8),null,'do not pretend eight categories fit in a narrow margin');
+ const realCanvas={...geometry,grid:{x:6,y:14.2,w:80.4,h:74.6}};
+ const fitted=suggestPhotoLegend(realCanvas,1);assert.ok(fitted);assert.ok(fitted.y>=88.8);assert.ok(fitted.y+fitted.h<=99.1);
 });
 test('photo import starts with clean paper and an explicit option to keep the reference',()=>{
  const html=renderPhotoImport({id:'b',title:'Teste'},{});
