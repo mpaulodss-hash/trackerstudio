@@ -69,3 +69,16 @@
 .scene-catalog-preview svg,.scene-catalog-preview img{width:60px;height:64px;object-fit:contain;display:block;}
 @media(max-width:620px){.scene-camera-controls{gap:6px;padding:7px 8px;justify-content:center;}.scene-camera-controls button{min-height:41px;padding:7px 10px;font-size:11px;}.scene-camera-controls small{width:100%;text-align:center;font-size:10px;}.scene-stage.scene-theme-layered{min-height:350px;}.scene-theme-layered .scene-world .rose-scene-book{width:10.5%;}.scene-theme-layered .scene-tap-hint{white-space:normal;max-width:86%;text-align:center;}.scene-theme-layered .layered-fixture-content{font-size:8px;}}
 @media(prefers-reduced-motion:reduce){.scene-world,.layered-room-shell{transition:none!important;}}
+
+
+/* Camera affordances remain outside the room and preserve the uninterrupted paper-like scene. */
+.scene-camera-navigation{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.scene-camera-pan{display:flex;align-items:center;gap:3px;}
+.scene-camera-pan button{padding:5px 8px;min-width:36px;font-size:17px;line-height:1;}
+.scene-camera-presets button[aria-pressed="true"]{background:#e9d3c8;border-color:#ad8275;color:#573d35;}
+.scene-camera-controls button:disabled{opacity:.43;cursor:default;outline:none;}
+@media(max-width:620px){
+  .scene-camera-navigation{justify-content:center;gap:7px;}
+  .scene-camera-pan button,.scene-camera-zoom button{min-width:44px;min-height:44px;padding:4px;}
+  .scene-camera-pan button{font-size:17px;}
+}

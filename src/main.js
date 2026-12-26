@@ -26,7 +26,7 @@ import {exportLifeCalendar} from './features/life-calendar-export.js';
 import { formatLongDate, formatShortDate } from './core/date.js';
 import { icon, escapeHtml } from './ui/icons.js';
 import {arrangeSceneBooks,nextNotebookPlacement,sceneOptionPatch} from './scene/scene-effects.js';
-import {normalizeSceneCamera,cameraFromAction,attachSceneCamera} from './scene/scene-camera.js';
+import {normalizeSceneCamera,cameraFromAction,attachSceneCamera,applyCameraToView} from './scene/scene-camera.js';
 import {safeDecorArt,safePlantArt,renderCatalogPicker} from './scene/rose-layered-art.js';
 import { renderScene, HOTSPOT_META } from './scene/scene-view.js';
 import { NOTEBOOK_PAGE_TYPES as typeMeta } from './features/notebook-types.js';
@@ -282,6 +282,20 @@ function addCustomObject(emoji, label, art) {
   showToast(`${label} adicionado à mesa.`);
 }
 
+// Keep the room mounted during camera transactions, so presets pan smoothly and retain focus.
+function commitSceneCamera(camera){
+  const previous=view.isDragging;
+  try{
+    view.isDragging=true;
+    store.updateScene({camera});
+  }catch(e){
+    applyCameraToView(app,getState().scene.camera);
+    showToast(e.message);
+    return;
+  }finally{view.isDragging=previous;}
+  if(!applyCameraToView(app,getState().scene.camera))render();
+}
+
 function handleAction(button) {
   const action = button.dataset.action;
   if(action?.startsWith('journal-')){handleJournalAction(button);return;}
@@ -296,7 +310,7 @@ function handleAction(button) {
   else if(action==='delete-page'){if(typeof window.confirm==='function'&&!window.confirm('Excluir esta página e seus registros?'))return;try{store.deletePage(view.notebookId,id);showToast('Página excluída.');}catch(e){showToast(e.message);}}
   else if(action==='open-life')openLife(button.dataset.lifeTab);
   else if(action==='enable-layered'){try{store.updateScene({theme:'rose-layered',camera:normalizeSceneCamera()});showToast('Mesa em camadas ativada. Você pode voltar à original quando quiser.');}catch(e){showToast(e.message);}}
-  else if(action==='scene-camera'){const scene=getState().scene;try{store.updateScene({camera:cameraFromAction(scene.camera,button.dataset.camera,scene.theme==='rose-layered')});}catch(e){showToast(e.message);}}
+  else if(action==='scene-camera'){const scene=getState().scene;commitSceneCamera(cameraFromAction(scene.camera,button.dataset.camera,scene.theme==='rose-layered'));}
   else if (action === 'create-notebook') { view.modal = { type: 'notebook' }; render(); }
   else if (action === 'open-notebook') openNotebook(id);
   else if (action === 'edit-notebook') { view.modal = { type: 'notebook', id }; render(); }
@@ -521,7 +535,7 @@ if(typeof app.querySelector==='function'){
 const handleJournalAction = createJournalEditor(app,{store,getPage,getNotebook,view,render,showToast,saveLibraryAsset});
 
 attachScenePointerInteractions(app, { store, getState, getNotebook, view, showToast, render });
-attachSceneCamera(app,{store,getState,view,render});
+attachSceneCamera(app,{store,getState,view,render,commitCamera:commitSceneCamera});
 
 attachPageTurnGestures(app,{canTurn:d=>Boolean(pageTurnTarget(d)),turn:turnPage});
 

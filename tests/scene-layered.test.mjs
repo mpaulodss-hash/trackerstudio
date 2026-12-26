@@ -1,7 +1,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeSceneCamera,cameraFromAction,cameraFromDrag,cameraStyle} from '../src/scene/scene-camera.js';
+import {normalizeSceneCamera,cameraFromAction,cameraFromDrag,cameraStyle,cameraControlState,renderCameraControls,applyCameraToView} from '../src/scene/scene-camera.js';
 import {DECOR_CATALOG,PLANT_ARTS,safeDecorArt,safePlantArt,DEFAULT_LAYERED_DECOR,renderDecorArt,renderLayeredProp,renderLayeredRoom,renderCatalogPicker} from '../src/scene/rose-layered-art.js';
 import {renderScene} from '../src/scene/scene-view.js';
 import {positionFromPointer} from '../src/scene/scene-interactions.js';
@@ -57,4 +57,32 @@ test('layered scene has a separate world and real fixture adapters; photo remain
   assert.match(photo,/rose-room.webp/);assert.doesNotMatch(photo,/layered-decor-1|data-scene-world/);
   const edit=renderScene(state,{decorate:true},()=>null,adapters);
   assert.match(edit,/data-scene-plant/);assert.doesNotMatch(edit,/data-panel="shelf"|Tempo real/);
+});
+
+
+test('camera nudges clamp at edges and show clear pressed, unavailable and zoom states',()=>{
+  let c=normalizeSceneCamera();
+  assert.equal(cameraControlState(c,'desk').pressed,true);
+  assert.equal(cameraControlState(c,'up').disabled,true);
+  assert.equal(cameraControlState(c,'out').disabled,true);
+  c=cameraFromAction(c,'in');
+  assert.equal(cameraControlState(c,'up').disabled,false);
+  assert.ok(cameraFromAction(c,'up').y<c.y);
+  assert.ok(cameraFromAction(c,'right').x>c.x);
+  for(let i=0;i<20;i++)c=cameraFromAction(c,'right');
+  assert.equal(cameraControlState(c,'right').disabled,true);
+  assert.match(renderCameraControls(normalizeSceneCamera()),/data-camera="desk"[^>]*aria-pressed="true"/);
+  assert.match(renderCameraControls(c),/data-camera="right"[^>]*disabled/);
+});
+
+test('camera applies CSS variables and controls without replacing the scene or its contents',()=>{
+  const styles={},attrs={'aria-pressed':'false'},world={style:{setProperty:(k,v)=>styles[k]=v}};
+  const output={textContent:'100%'};
+  const preset={dataset:{camera:'shelf'},hasAttribute:k=>k in attrs,setAttribute:(k,v)=>attrs[k]=v};
+  const out={dataset:{camera:'out'},hasAttribute:()=>false};
+  const root={querySelector:s=>s.includes('world')?world:output,querySelectorAll:()=>[preset,out]};
+  assert.equal(applyCameraToView(root,cameraFromAction({},'shelf')),true);
+  assert.equal(styles['--camera-zoom'],'1.45');assert.equal(output.textContent,'145%');
+  assert.equal(attrs['aria-pressed'],'true');assert.equal(out.disabled,false);
+  assert.equal(applyCameraToView({querySelector:()=>null},{}),false);
 });

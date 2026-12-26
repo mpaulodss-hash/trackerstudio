@@ -41,7 +41,12 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('[data-action="enable-layered"]').click();
   await page.locator('[data-scene-world]').waitFor();assert.equal(await page.locator('.lb-wall-board').count(),1);
   let state=await getState(page);assert.equal(state.scene.theme,'rose-layered');const original=state.scene.objects;
+  await page.evaluate(()=>{window.__auditWorld=document.querySelector('[data-scene-world]');});
   await page.locator('[data-camera="shelf"]').click();assert.ok((await getState(page)).scene.camera.x<50);
+  assert.equal(await page.evaluate(()=>window.__auditWorld===document.querySelector('[data-scene-world]')),true,'camera preserves the room DOM for smooth transitions');
+  assert.equal(await page.locator('[data-camera="shelf"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>document.activeElement?.dataset.camera),'shelf');
+  const beforeNudge=(await getState(page)).scene.camera;await page.locator('[data-camera="right"]').click();assert.ok((await getState(page)).scene.camera.x>beforeNudge.x);
   assert.deepEqual((await getState(page)).scene.objects,original);
   await page.locator('[data-camera="desk"]').click();
   await page.locator('[data-action="toggle-decorate"]').click();await page.locator('[data-scene-plant]').selectOption('flower-tulip');assert.equal((await getState(page)).scene.objects.plant.art,'flower-tulip');
@@ -135,6 +140,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   // Emulate a phone-sized viewport without writing any real user records.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   await mobile.goto(origin);await mobile.locator('[data-action="enable-layered"]').click();await mobile.locator('.scene-camera-controls').waitFor();
+  const pan=mobile.locator('[data-camera="right"]');const panBox=await pan.boundingBox();assert.ok(panBox.width>=44&&panBox.height>=44,'mobile pan touch target');await pan.tap();assert.ok((await getState(mobile)).scene.camera.x>50);
   await mobile.locator('.mobile-nav [data-life-tab="overview"]').click();await mobile.locator('.life-tabs [data-life-tab="finance"]').click();await mobile.locator('.life-finance').waitFor();
   assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+5),'mobile horizontal overflow');
   await mobile.close();await context.close();

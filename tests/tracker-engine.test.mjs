@@ -44,7 +44,7 @@ test('definition normalization protects colors, labels, ids and option count', (
       emoji: '🌷'.repeat(10),
       color: 'not-a-color'
     }))
-  }, new Date('2026-01-01T00:00:00Z'));
+  }, new Date(2026, 0, 1, 12));
   assert.equal(definition.year, 2026);
   assert.equal(definition.allowMultiple, false);
   assert.equal(definition.legends.length, 8);
@@ -101,3 +101,4 @@ test('entry collection rejects invalid dates and counts a selected year', () => 
   assert.equal(countTrackerDays(entries, 2026), 1);
   assert.equal(countTrackerDays(entries), 2);
 });
+
