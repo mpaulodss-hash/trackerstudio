@@ -1,0 +1,41 @@
+.photo-import-modal{width:min(1050px,96vw)!important;max-height:92dvh;overflow:auto;background:#fffdf8;color:#473d39}
+.photo-import-modal .modal-head{align-items:flex-start}.photo-import-modal .modal-head p{max-width:55ch}
+.photo-import-layout{display:grid;grid-template-columns:minmax(240px,.77fr) minmax(0,1fr);gap:clamp(16px,3vw,30px)}
+.photo-import-preview{align-self:start;min-width:0;position:sticky;top:0}
+.photo-file-label{display:flex;flex-direction:column;gap:8px;font-size:.84rem;font-weight:700;color:#634f49}
+.photo-file-label input{display:block;width:100%;min-width:0;padding:9px;background:#f7eee9;border:1px solid #e5d0c8;border-radius:9px;font:inherit;font-size:.82rem;color:#6e504d}
+.photo-file-label input::file-selector-button{border:0;background:#b97983;color:white;border-radius:7px;padding:7px 10px;margin-right:8px;cursor:pointer;font:inherit}
+.photo-import-tip{font-size:.78rem;line-height:1.5;color:#756760;margin:6px 0 10px}
+.photo-import-stage{position:relative;width:100%;max-width:440px;aspect-ratio:7/10;margin:12px auto;background:#fffdf7;overflow:hidden;isolation:isolate;border-radius:5px 9px 9px 5px;box-shadow:2px 5px 16px #6e413821,0 0 0 1px #e6d9cd;background-image:radial-gradient(#d9cfc4 0.65px,transparent .8px);background-size:12px 12px}
+.photo-import-reference{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:1;pointer-events:none;user-select:none}
+.photo-import-empty{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;flex-direction:column;text-align:center;color:#8c7770;background:#fffdf7d6;padding:17px;gap:8px;pointer-events:none}
+.photo-import-empty>span{font-size:2rem;color:#be9393}.photo-import-empty strong{font-family:Georgia,serif;font-size:1.2rem}.photo-import-empty small{font-size:.8rem}
+.photo-import-overlay{position:absolute;box-sizing:border-box;border:1.5px dashed #b16f82;background:#edc2cc32;touch-action:none;cursor:move}
+.photo-import-overlay-grid{border-color:#597f70;background-color:#bcc9a925;background-image:linear-gradient(to right,#50715d9e 1px,transparent 1px),linear-gradient(to bottom,#50715d9e 1px,transparent 1px);background-size:calc(100% / 13) calc(100% / 32)}
+.photo-import-overlay-legend{border-color:#9c8058;background-color:#e6cb8a30}.photo-import-overlay-title{background-color:#e6b2b530}
+.photo-import-overlay.is-selected{z-index:2;outline:2px solid #aa6678;outline-offset:1px;box-shadow:0 0 0 3px #fff9}
+.photo-overlay-label{position:absolute;left:0;top:0;transform:translateY(-100%);border-radius:4px 4px 0 0;background:#a16878;color:#fff;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(8px,1.2vw,11px);padding:2px 5px;pointer-events:none}
+.photo-import-overlay-grid .photo-overlay-label{background:#557765}.photo-import-overlay-legend .photo-overlay-label{background:#97784d}
+.photo-import-overlay:not(.is-selected) .photo-overlay-label{opacity:.75}
+.photo-overlay-handle{position:absolute;right:0;bottom:0;width:18px;height:18px;border:1px solid #fff;background:#ac7181;border-radius:4px 0 0 0;cursor:nwse-resize;touch-action:none}
+.photo-import-overlay:not(.is-selected) .photo-overlay-handle{display:none}
+.photo-import-file{font-size:.75rem;color:#8e7669;overflow-wrap:anywhere;margin:4px 0}.photo-import-status{font-size:.8rem;line-height:1.5;background:#fbefea;color:#775349;border-radius:10px;padding:9px 11px;border:1px solid #eacfc7;margin:8px 0}
+.photo-preview-actions{display:flex;flex-wrap:wrap;gap:6px}
+.photo-import-fields{min-width:0;display:grid;gap:14px}
+.photo-import-fields fieldset{display:block;padding:12px 13px;border:1px solid #e9d9cf;border-radius:13px;min-width:0;background:#fffdf9;margin:0}
+.photo-import-fields legend{font-size:.95rem;font-weight:700;letter-spacing:.01em;color:#8f5f66;padding:0 5px}
+.photo-object-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.photo-object-tab{border:1px solid #e1d4c8;border-radius:999px;background:#f8f3ee;color:#6e5b51;padding:8px 12px;font:inherit;font-size:.78rem;cursor:pointer}
+.photo-object-tab.is-selected{background:#b97e89;border-color:#b97e89;color:#fff}
+.photo-geometry-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.photo-import-fields label:not(.photo-import-check){min-width:0}
+.photo-geometry-fields label,.photo-legend-row label{display:flex;flex-direction:column;gap:3px;font-size:.72rem;color:#6d5c53}
+.photo-geometry-fields input,.photo-legend-row input,.photo-legend-row select{width:100%;min-width:0;background:#fffdf8;border:1px solid #e1d2c9;border-radius:7px;color:#483c36;padding:7px 6px;font:inherit;font-size:.82rem;box-sizing:border-box}
+.photo-legend-row{display:grid;grid-template-columns:auto minmax(110px,2fr) minmax(42px,.5fr) minmax(44px,.7fr) minmax(110px,1.3fr) auto;align-items:end;gap:5px;padding:9px 0;border-bottom:1px solid #f0e6dc}
+.photo-legend-index{margin-bottom:9px;font-size:.72rem;color:#917669}.photo-legend-row input[type=color]{height:34px;padding:3px}.photo-remove-legend{align-self:end;margin-bottom:2px;background:#f8eae8;color:#ad6f78;border:1px solid #e9ceca;border-radius:6px;min-width:27px;height:30px;cursor:pointer;font-size:1rem}
+.photo-import-check{display:flex;align-items:flex-start;gap:8px;font-size:.8rem;line-height:1.5;color:#65564e;margin:9px 0}
+.photo-import-check input{accent-color:#aa7182;margin:3px 0 0;flex-shrink:0}
+.photo-import-confirm{background:#f6eee3;border:1px solid #e6d7c0;padding:9px;border-radius:9px}
+.photo-import-footer{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:-1px;background:#fffdf9f7;padding:12px 0 3px;border-top:1px solid #efe3da;margin-top:14px;z-index:3}
+.photo-import-footer .photo-import-tip{margin-right:auto}.photo-import-modal button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.photo-import-modal{max-height:94dvh}.photo-import-layout{grid-template-columns:1fr}.photo-import-preview{position:static}.photo-import-stage{max-width:320px}.photo-legend-row{grid-template-columns:auto 1fr 52px 60px auto}.photo-legend-row label:nth-of-type(4){grid-column:2/5}.photo-remove-legend{grid-column:5;grid-row:1}.photo-overlay-handle{width:22px;height:22px}.photo-geometry-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.photo-import-fields fieldset{padding:10px}.photo-import-footer{justify-content:stretch}.photo-import-footer>.button{flex:1}.photo-import-footer .photo-import-tip{flex:1 0 100%;margin:0 0 3px}}
+@media(prefers-reduced-motion:reduce){.photo-import-modal *{animation:none!important;transition:none!important}}

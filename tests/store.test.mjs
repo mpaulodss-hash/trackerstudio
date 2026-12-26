@@ -14,7 +14,7 @@ function memoryStorage() {
 
 test('default state seeds independent notebooks and scene objects', () => {
   const state = createDefaultState(new Date('2026-12-25T12:00:00Z'));
-  assert.equal(state.schemaVersion, 1);
+  assert.equal(state.schemaVersion, 2);
   assert.equal(state.notebooks.length, 4);
   assert.ok(state.notebooks.every(book => Array.isArray(book.pages)));
   assert.ok(state.scene.objects.window);
@@ -87,3 +87,4 @@ test('custom scene objects are normalized to safe ranges', () => {
   assert.equal(object.rotation, 360);
   assert.equal(object.visible, true);
 });
+

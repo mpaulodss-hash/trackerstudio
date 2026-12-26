@@ -31,7 +31,8 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     const stage = document.querySelector('#scene-stage');
     if (!stage) return;
     event.preventDefault();
-    const rect = stage.getBoundingClientRect();
+    const coordinateSpace=element.closest('[data-scene-world]')||stage;
+    const rect = coordinateSpace.getBoundingClientRect();
     const x = parseFloat(element.style.left) || 0;
     const y = parseFloat(element.style.top) || 0;
     view.selectedObjectId = element.dataset.sceneObject;
@@ -78,12 +79,26 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     render();
   };
 
+  const onKeyDown=(event)=>{
+    if(!view.decorate||!['Enter',' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
+    const element=event.target?.closest?.('[data-scene-object]');if(!element)return;
+    const state=getState(),id=element.dataset.sceneObject,object=state.scene.objects[id]||state.scene.customObjects.find(o=>o.id===id);if(!object)return;
+    event.preventDefault();view.selectedObjectId=id;
+    if(event.key==='Enter'||event.key===' '){document.querySelectorAll('.scene-object.is-selected').forEach(n=>n.classList.remove('is-selected'));element.classList.add('is-selected');selectionToolbar();return;}
+    const step=event.shiftKey?5:1,x=clamp(object.x+(event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0),3,97),y=clamp(object.y+(event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0),4,96);
+    if(state.scene.objects[id])store.updateSceneObject(id,{x,y});else store.updateScene({customObjects:state.scene.customObjects.map(o=>o.id===id?{...o,x,y}:o)});
+    render();
+    // Reclaim the same focused object after render without using untrusted selector syntax.
+    [...app.querySelectorAll('[data-scene-object]')].find(n=>n.dataset.sceneObject===id)?.focus?.();
+  };
+  app.addEventListener('keydown',onKeyDown);
   app.addEventListener('pointerdown', onDown);
   app.addEventListener('pointermove', onMove);
   app.addEventListener('pointerup', onUp);
   app.addEventListener('pointercancel', onCancel);
 
   return () => {
+    app.removeEventListener('keydown',onKeyDown);
     app.removeEventListener('pointerdown', onDown);
     app.removeEventListener('pointermove', onMove);
     app.removeEventListener('pointerup', onUp);
@@ -91,3 +106,4 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     drag = null;
   };
 }
+

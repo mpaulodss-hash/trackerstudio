@@ -1,0 +1,37 @@
+# Mesa Viva — evolução experimental do Tracker Studio
+
+## Marco preservado
+
+- `snapshot/rose-atelier-v1` e `feature/journal-page-editor` preservam o commit `4e86ea4c9168ad3328e264bb400aa3a38252c02e`.
+- Toda esta evolução está isolada em `feature/living-desk`. Não foi feito merge em main.
+- A chave local da versão experimental é distinta de v1. Na primeira abertura, se houver dados da versão estável, o app cria uma cópia. Mudanças nas duas versões não se sincronizam. Exportações JSON da Mesa Viva devem ser restauradas nesta versão, e contêm dados pessoais em texto legível: guarde o arquivo com privacidade.
+
+## Experiência
+
+A mesa original de Papelaria Rosé continua disponível. **Experimentar cenário** abre a alternativa panorâmica com ilustração original em camadas. Janela, estante, mural, plantas, relógio, livros e adornos têm posições independentes. A câmera (zoom, foco na estante/mesa/janela/mural, arraste de fundo) não muda as posições dos objetos. A decoração pode ser escolhida, ocultada, girada, movida ou redimensionada. Aplique uma planta ou flor ao elemento junto à janela, ou coloque itens livres na cena. Em modo decoração, os elementos de conteúdo deixam de disputar o gesto com o arraste.
+
+Os atalhos físicos e o menu Meu espaço chegam às mesmas áreas e aos mesmos registros:
+- Mural magnético: vision board, fotos favoritas, bilhetes com posição e inclinação, cor e moldura.
+- Checklist: criação, edição, conclusão, reabertura, filtros, datas opcionais e avisos dentro do app.
+- Aniversários: cadastro de dia/mês/ano opcional, vínculos com cores e aviso de quem faz aniversário no dia; não há push quando o app está fechado.
+- Caderno de finanças: contas mensais e pontuais, registros por competência, pagamentos parciais, saldo por método, métodos personalizáveis, planejamento; não conecta banco nem paga contas.
+- Biblioteca: leituras, status, páginas, avaliações, notas, cor da lombada, seleção voluntária de volumes para a estante.
+- Intenções: metas flexíveis e arquiváveis, unidade e progresso no ritmo do usuário.
+- Janela viva: escolha entre cidade, campo, praia e magia; iluminação por hora local e, quando houver previsão, horários solares da cidade escolhida. A API é opcional: busca apenas por cidade solicitada, sem GPS. A previsão é guardada com data da consulta e não aparece como atual quando desatualizada. Consulte os termos não comerciais da Open-Meteo antes de distribuição.
+- Ciclo: recurso opcional, desligado por padrão, início manual ou vinculação explícita de tracker/legendas; estimativas somente quando há histórico suficiente e consentimento. Resumo na mesa também é opt-in. Não confirma ovulação, diagnostica, nem serve como contracepção.
+- Importação assistida de foto: abre a partir do caderno, sugere geometria de grade anual regular, permite ajuste manual de título, grade e legendas e foto de referência removível. Nenhum dado diário é inferido.
+
+## Orientação da pesquisa
+
+- [Canva, organização por camadas](https://www.canva.com/help/layer-group-align/) e [Goodnotes, capas](https://support.goodnotes.com/hc/en-us/articles/7353696186511-Change-a-notebook-cover-in-Goodnotes).
+- [MDN, SVG viewBox](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/viewBox), [transform](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/transform), [Pointer Events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events), [touch-action](https://developer.mozilla.org/en-US/docs/Web/CSS/touch-action): ilustrações e câmera escaláveis sem motor externo.
+- Pesquisas específicas de UX, orçamento, saúde, meteorologia, geometria das fotos e respectivas fontes: BOARD-DESIGN.md, FINANCE-DESIGN.md, CYCLE-DESIGN.md, WEATHER-DESIGN.md, PHOTO-TRACKER-IMPORT.md.
+- [MDN, Service Worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API): cache do aplicativo compilado, sem guardar requisições externas nem expor registros. A versão de desenvolvimento segue o servidor Vite; o cache offline só é instalado no build de produção servido por origem segura.
+
+Princípios: conforto, criação livre, nenhuma meta compulsória, ausência de valores demonstrativos fingindo ser dados reais, preservação e exportação de registros, consentimento para dados íntimos e para consultas externas.
+
+## Verificação e limites
+
+Use `npm test` e `npm run build`. A suíte browser em CI, com Chrome já instalado no runner e Playwright fixado, usa apenas dados sintéticos, valida navegação e armazenamento, e simula a resposta meteorológica (sem acessar a localização do usuário). O teste de navegador pode ser iniciado localmente com `npm run test:browser` caso o Chrome esteja instalado. O build de produção, não a aba dev, registra o service worker.
+
+A previsão real depende da conexão e da disponibilidade do provedor. O recorte de fotos permanece assistido; não é OCR nem reconhecimento semântico de legendas e registros. O cenário original é uma imagem composta, e a nova ilustração vetorial panorâmica tem elementos separados. A experiência ainda é protótipo web/PWA, não um APK Android nativo finalizado. Próximos passos: biblioteca reutilizável de stickers, novas encadernações, acessibilidade e testes em Android real, refinamento da arte/curl de papel, backup seguro e eventual empacotamento APK.

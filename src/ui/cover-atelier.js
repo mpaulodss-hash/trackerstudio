@@ -16,7 +16,7 @@ export function attachCoverAtelier(app) {
   const set=(f,layers)=>{f.elements.coverLayers.value=JSON.stringify(normalizeCoverLayers(layers)||[]);};
   function select(f,id){selected=id;tab='layers';paint(f);}
   const action=(name,title,content)=>'<button type="button" title="'+title+'" aria-label="'+title+'" data-cover-command="'+name+'">'+content+'</button>';
-  const field=(name,title,value,min,max,step=1)=>'<label class="atelier-field"><span>'+title+'</span><input type="number" data-layer-field="'+name+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></label>';
+  const field=(name,title,value,min,max,step=1)=>'<label class="atelier-field"><span>'+title+'</span><input type="number" data-layer-field="'+name+'" min="'+min+'" max="'+max+'" step="any" value="'+Number(Number(value).toFixed(2))+'"></label>';
   const options=(map,key)=>Object.entries(map).map(([k,v])=>'<option value="'+k+'"'+(key===k?' selected':'')+'>'+esc(v)+'</option>').join('');
   function paint(f,{preview=true,inspector=true}={}){
     ensure(f);

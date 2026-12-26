@@ -4,9 +4,13 @@ import { normalizeJournalLayout, normalizePageSymbol, layoutImageChars, JOURNAL_
 
 import { coverImageChars } from '../ui/cover-layers.js';
 import { COVER_MATERIALS, normalizeCoverDesign } from '../ui/notebook-art.js';
+import {LIFE_NORMALIZERS,normalizeLife,lifeImageChars} from './life-state.js';
+import {normalizeSceneCamera} from '../scene/scene-camera.js';
+import {safeDecorArt,safePlantArt,DEFAULT_LAYERED_DECOR} from '../scene/rose-layered-art.js';
 
-export const STORAGE_KEY = 'tracker-studio:prototype:v1';
-export const SCHEMA_VERSION = 1;
+export const LEGACY_STORAGE_KEY = 'tracker-studio:prototype:v1';
+export const STORAGE_KEY = 'tracker-studio:living-desk:v2';
+export const SCHEMA_VERSION = 2;
 
 export function makeId(prefix = 'id') {
   const token = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
@@ -63,23 +67,11 @@ export function createDefaultState(now = new Date()) {
     scene: {
       theme: 'rose', tone: 'natural', wood: 'oak', wall: 'warm', showHints: true,
       objects: sceneObjects,
-      customObjects: []
+      customObjects: [], camera:normalizeSceneCamera(), layeredDecorInitialized:false
     },
     preferences: { reduceMotion: false, compact: false },
-    sampleData: {
-      trackers: [
-        { id: 'cycle', label: 'Ciclo', emoji: '◉', value: 'Dia 12', color: '#d69a9b' },
-        { id: 'workout', label: 'Treino', emoji: '↗', value: 'Concluído', color: '#91a58e' },
-        { id: 'sleep', label: 'Sono', emoji: '☾', value: '7h 30min', color: '#8f9bb0' },
-        { id: 'reading', label: 'Leitura', emoji: '▤', value: '30 min', color: '#b8a17e' },
-        { id: 'mood', label: 'Humor', emoji: '♡', value: 'Tranquilo', color: '#d9b78f' }
-      ],
-      upcoming: [
-        { id: 'up-1', date: 'Amanhã', title: 'Revisão de estudos', color: '#8f9bb0' },
-        { id: 'up-2', date: 'Sexta', title: 'Atualizar meu diário', color: '#d69a9b' },
-        { id: 'up-3', date: 'Domingo', title: 'Planejar a semana', color: '#91a58e' }
-      ]
-    },
+    life: normalizeLife(),
+    sampleData: {trackers:[],upcoming:[]},
     createdAt: stamp,
     updatedAt: stamp
   };
@@ -126,7 +118,7 @@ export function normalizeState(raw, now = new Date()) {
       id: key, type: base.type, ...(base.notebookId ? { notebookId: base.notebookId } : {}),
       x: clamp(input.x, 0, 100, base.x), y: migrateUntouched?base.y:clamp(input.y, 0, 100, base.y),
       scale: clamp(input.scale, 0.65, 1.5, 1), rotation: clamp(input.rotation, -360, 360, base.rotation),
-      visible: input.visible !== false
+      visible: input.visible !== false, ...(key==='plant'?{art:safePlantArt(input.art)}:{})
     };
   }
   // User-created notebook objects are stored separately from the fixed room hotspots.
@@ -140,26 +132,32 @@ export function normalizeState(raw, now = new Date()) {
       visible: input.visible !== false
     };
   }
+  const theme=['rose','rose-layered','classic'].includes(raw.scene?.theme)?raw.scene.theme:'rose';
+  const incomingCustom=Array.isArray(raw.scene?.customObjects)?raw.scene.customObjects.filter(v=>v&&typeof v==='object'):[];
+  const layeredDecorInitialized=raw.scene?.layeredDecorInitialized===true||theme==='rose-layered';
+  const initialDecor=theme==='rose-layered'&&!raw.scene?.layeredDecorInitialized?DEFAULT_LAYERED_DECOR.filter(o=>!incomingCustom.some(c=>c.id===o.id)):[];
   return {
     schemaVersion: SCHEMA_VERSION,
     notebooks,
     scene: {
-      theme: raw.scene?.theme === 'classic' ? 'classic' : 'rose',
+      theme, camera:normalizeSceneCamera(raw.scene?.camera,true),layeredDecorInitialized,
       tone: ['natural', 'sage', 'evening'].includes(raw.scene?.tone) ? raw.scene.tone : 'natural',
       wood: ['oak', 'walnut', 'light'].includes(raw.scene?.wood) ? raw.scene.wood : 'oak',
       wall: ['warm', 'white', 'sage'].includes(raw.scene?.wall) ? raw.scene.wall : 'warm',
       showHints: raw.scene?.showHints !== false,
       objects: allowedObjects,
-      customObjects: Array.isArray(raw.scene?.customObjects) ? raw.scene.customObjects.filter(item => item && typeof item === 'object').slice(0, 30).map(item => ({
+      customObjects: [...incomingCustom,...initialDecor].slice(0, 30).map(item => ({
         id: String(item.id || makeId('object')).slice(0, 80), type: 'custom',
-        label: String(item.label || 'Objeto').slice(0, 40), emoji: String(item.emoji || '✿').slice(0, 8), ...( ['rose-bow','rose-floral'].includes(item.art)?{art:item.art}:{}),
+        label: String(item.label || 'Objeto').slice(0, 40), emoji: String(item.emoji || '✿').slice(0, 8), ...(safeDecorArt(item.art)?{art:safeDecorArt(item.art)}:{}),...(item.scope==='layered'?{scope:'layered'}:{}),
         x: clamp(item.x, 0, 100, 50), y: clamp(item.y, 0, 100, 50),
         scale: clamp(item.scale, 0.65, 1.5, 1), rotation: clamp(item.rotation, -360, 360, 0),
         visible: item.visible !== false
-      })) : []
+      }))
     },
     preferences: { reduceMotion: !!raw.preferences?.reduceMotion, compact: !!raw.preferences?.compact },
-    sampleData: raw.sampleData && typeof raw.sampleData === 'object' ? raw.sampleData : fallback.sampleData,
+    life:normalizeLife(raw.life),
+    // Demo values never become private factual records during migration.
+    sampleData:{trackers:[],upcoming:[]},
     createdAt: String(raw.createdAt || fallback.createdAt), updatedAt: String(raw.updatedAt || fallback.updatedAt)
   };
 }
@@ -174,7 +172,10 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
   const listeners = new Set();
   try {
     const saved = storage?.getItem(key);
-    state = normalizeState(saved ? JSON.parse(saved) : createDefaultState());
+    const legacy = !saved && key===STORAGE_KEY ? storage?.getItem(LEGACY_STORAGE_KEY) : null;
+    state = normalizeState(saved ? JSON.parse(saved) : legacy ? JSON.parse(legacy) : createDefaultState());
+    // The experimental version uses an isolated key. Opening the stable build cannot erase new data.
+    if(legacy){try{storage?.setItem(key,JSON.stringify(state));}catch(error){console.warn('Tracker migration could not persist yet',error);}}
   } catch {
     state = normalizeState(createDefaultState());
   }
@@ -195,11 +196,31 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
   const checkCoverImages=(design,excludedId)=>{
     const normalized=normalizeCoverDesign(design);
     if(coverImageChars(normalized)!==coverImageChars(design))throw new Error('Uma imagem da capa não pôde ser salva.');
-    const other=state.notebooks.reduce((n,b)=>n+(b.id===excludedId?0:coverImageChars(b.coverDesign))+b.pages.reduce((sum,p)=>sum+layoutImageChars(p.journal),0),0);
+    const other=lifeImageChars(state.life)+state.notebooks.reduce((n,b)=>n+(b.id===excludedId?0:coverImageChars(b.coverDesign))+b.pages.reduce((sum,p)=>sum+layoutImageChars(p.journal),0),0);
     if(coverImageChars(normalized)+other>JOURNAL_IMAGE_BUDGET)throw new Error('Limite de imagens locais atingido. Remova uma imagem ou exporte o backup.');
+  };
+  const allNotebookImages=(notebooks=state.notebooks)=>notebooks.reduce((n,b)=>n+coverImageChars(b.coverDesign)+b.pages.reduce((sum,p)=>sum+layoutImageChars(p.journal),0),0);
+  const checkImageBudget=(notebooks,life)=>{
+    if(allNotebookImages(notebooks)+lifeImageChars(life)>JOURNAL_IMAGE_BUDGET)throw new Error('Limite de imagens locais atingido. Remova uma imagem ou exporte um backup.');
   };
   return {
     getState,
+    updateLife(section,input) {
+      if(!Object.hasOwn(LIFE_NORMALIZERS,section))throw new Error('Área de organização desconhecida.');
+      const normalized=LIFE_NORMALIZERS[section](input);
+      if(section==='board'&&lifeImageChars({board:normalized})!==lifeImageChars({board:input}))throw new Error('Uma imagem do mural não pôde ser salva. Escolha um arquivo menor.');
+      const life={...state.life,[section]:normalized};checkImageBudget(state.notebooks,life);
+      return commit({...state,life},true);
+    },
+    createImportedTracker(notebookId,{title,layout,tracker}={}) {
+      const book=state.notebooks.find(b=>b.id===notebookId);
+      if(!book)throw new Error('Caderno não encontrado.');
+      if(book.pages.length>=500)throw new Error('Este caderno atingiu o limite de páginas.');
+      const journal=normalizeJournalLayout(layout);
+      if(layoutImageChars(journal)!==layoutImageChars(layout))throw new Error('Não foi possível guardar a foto de referência.');
+      const page={id:makeId('page'),title:String(title||'Tracker importado').slice(0,90),subtitle:'Importado de uma foto · registre seus dias manualmente',type:'tracker',updatedAt:new Date().toISOString(),entries:{},tracker:normalizeTrackerDefinition(tracker||createTrackerDefinition()),trackerEntries:{},journal};
+      const notebooks=state.notebooks.map(b=>b.id===notebookId?{...b,pages:[...b.pages,page]}:b);checkImageBudget(notebooks,state.life);commit({...state,notebooks},true);return page;
+    },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     addNotebook(input) {
       checkCoverImages(input.coverDesign);
@@ -225,7 +246,7 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
       const existing = state.notebooks.find(book => book.id === notebookId)?.pages.find(page => page.id === pageId);
       if (!existing || existing.type !== 'tracker') throw new Error('Página não encontrada.');
       const rawImages = layoutImageChars(layout);
-      const otherImages = state.notebooks.reduce((n,book) => n + coverImageChars(book.coverDesign) + book.pages.reduce((sum,page) => sum + (book.id === notebookId && page.id === pageId ? 0 : layoutImageChars(page.journal)),0),0);
+      const otherImages = lifeImageChars(state.life)+state.notebooks.reduce((n,book) => n + coverImageChars(book.coverDesign) + book.pages.reduce((sum,page) => sum + (book.id === notebookId && page.id === pageId ? 0 : layoutImageChars(page.journal)),0),0);
       if (rawImages + otherImages > JOURNAL_IMAGE_BUDGET) throw new Error('Limite de imagens locais atingido. Remova uma imagem antes de importar outra.');
       const journal = normalizeJournalLayout(layout);
       if (layoutImageChars(journal) !== rawImages) throw new Error('Uma imagem não pôde ser salva. Escolha outro arquivo.');
@@ -281,14 +302,14 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     updateSceneObject(id, patch) {
       const current = state.scene.objects[id];
       if (!current) return;
-      commit({ ...state, scene: { ...state.scene, objects: { ...state.scene.objects, [id]: { ...current, ...patch } } } });
+      commit({ ...state, scene: { ...state.scene, objects: { ...state.scene.objects, [id]: { ...current, ...patch } } } },true);
     },
-    updateScene(patch) { commit({ ...state, scene: { ...state.scene, ...patch } }); },
+    updateScene(patch) { commit({ ...state, scene: { ...state.scene, ...patch } },true); },
     exportJSON() { return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2); },
     importJSON(text) {
       const parsed = JSON.parse(text);
       if (!parsed || !Array.isArray(parsed.notebooks) || !parsed.scene) throw new Error('Arquivo de backup inválido.');
-      return commit(normalizeState(parsed));
+      const normalized=normalizeState(parsed);checkImageBudget(normalized.notebooks,normalized.life);return commit(normalized,true);
     },
     reset() { return commit(createDefaultState()); }
   };

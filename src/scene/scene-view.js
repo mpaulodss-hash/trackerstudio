@@ -1,12 +1,14 @@
 import { icon, escapeHtml } from '../ui/icons.js';
 import { formatLongDate } from '../core/date.js';
 import {renderSceneTools,sceneBookDepth} from './scene-effects.js';
+import {cameraStyle,renderCameraControls} from './scene-camera.js';
+import {renderLayeredRoom,renderLayeredProp,renderDecorArt,safeDecorArt} from './rose-layered-art.js';
 import { renderRoseBook } from '../ui/notebook-art.js';
 
 export const HOTSPOT_META = {
   window: { label: 'Janela', icon: 'cloudSun', helper: 'Clima e paisagem' },
   shelf: { label: 'Estante', icon: 'library', helper: 'Sua biblioteca' },
-  wall: { label: 'Parede', icon: 'image', helper: 'Fotos e inspirações' },
+  wall: { label: 'Mural', icon: 'image', helper: 'Fotos e inspirações' },
   plant: { label: 'Decoração', icon: 'leaf', helper: 'Objetos do ambiente' },
   clock: { label: 'Calendário', icon: 'calendar', helper: 'Datas e compromissos' }
 };
@@ -42,21 +44,30 @@ function renderHotspot(id, object, decorate, selected = false, rose = false) {
   </button>`;
 }
 
-function renderCustomObject(object, selected = false) {
-  if (!object.visible) return '';
-  const art=['rose-bow','rose-floral'].includes(object.art)?'<img src="./assets/'+object.art+'.svg" alt="" draggable="false">':escapeHtml(object.emoji||'✿');
-  return `<button class="scene-object custom-scene-object ${selected ? 'is-selected' : ''}" data-scene-object="${escapeHtml(object.id)}" data-object-kind="custom" style="${objectPosition(object)}" aria-label="${escapeHtml(object.label)}" title="${escapeHtml(object.label)}"><span class="custom-object-art">${art}</span><small>${escapeHtml(object.label)}</small></button>`;
-}
 
-export function renderScene(state, view, getNotebook) {
+function renderLayeredHotspot(id,object,decorate,selected,adapters){
+  const meta=HOTSPOT_META[id];if(!meta||!object?.visible)return '';
+  const internal=!decorate&&typeof adapters[id]==='function'?adapters[id](): '';
+  return '<div class="scene-object scene-hotspot layered-fixture prop-'+id+(selected?' is-selected':'')+(decorate?' is-editable':'')+'" data-scene-object="'+id+'" data-object-kind="hotspot" style="'+objectPosition(object)+'" aria-label="'+escapeHtml(meta.label)+'" '+(decorate?'tabindex="0"':'')+'><span class="prop-art">'+renderLayeredProp(id,object)+'</span>'+(!decorate?'<button type="button" class="layered-prop-hit" data-action="open-panel" data-panel="'+id+'" aria-label="Abrir '+escapeHtml(meta.label)+'"><span class="hotspot-label">'+escapeHtml(meta.label)+'</span></button>':'<span class="hotspot-label">'+escapeHtml(meta.label)+'</span>')+(internal?'<div class="layered-fixture-content layered-fixture-content--'+id+'">'+internal+'</div>':'')+'</div>';
+}
+function renderCustomObject(object, selected = false, layered=false) {
+  if (!object.visible || object.scope==='layered'&&!layered) return '';
+  const art=safeDecorArt(object.art);
+  const markup=art?renderDecorArt(art,object.id):escapeHtml(object.emoji||'✿');
+  const className=art.startsWith('plant-')||art.startsWith('flower-')?'is-decor-plant':art.startsWith('book-')?'is-decor-book':'is-decor-small';
+  return '<button class="scene-object custom-scene-object '+(art?'is-drawn-object ':'')+className+' '+(selected?'is-selected':'')+'" data-scene-object="'+escapeHtml(object.id)+'" data-object-kind="custom" style="'+objectPosition(object)+'" aria-label="'+escapeHtml(object.label)+'" title="'+escapeHtml(object.label)+'"><span class="custom-object-art">'+markup+'</span><small>'+escapeHtml(object.label)+'</small></button>';
+}
+export function renderScene(state, view, getNotebook, adapters={}) {
   const objects = state.scene.objects;
   const rose = state.scene.theme !== 'classic';
+  const layered=state.scene.theme==='rose-layered';
+  const photo=rose&&!layered;
   const bookObjects = state.notebooks.map(book => {
     const object = Object.values(objects).find(item => item.notebookId === book.id);
     return object && object.visible ? renderBookObject(book, object, view.selectedObjectId === object.id, rose) : '';
   }).join('');
-  const hotspots = Object.entries(HOTSPOT_META).map(([id]) => renderHotspot(id, objects[id], view.decorate, view.selectedObjectId === id, rose)).join('');
-  const custom = state.scene.customObjects.map(object => renderCustomObject(object, view.selectedObjectId === object.id)).join('');
+  const hotspots = Object.entries(HOTSPOT_META).map(([id]) => layered?renderLayeredHotspot(id,objects[id],view.decorate,view.selectedObjectId===id,adapters):renderHotspot(id, objects[id], view.decorate, view.selectedObjectId === id, photo)).join('');
+  const custom = state.scene.customObjects.map(object => renderCustomObject(object, view.selectedObjectId === object.id, layered)).join('');
   const selected = view.selectedObjectId ? (objects[view.selectedObjectId] || state.scene.customObjects.find(object => object.id === view.selectedObjectId)) : null;
   const selectedLabel = selected?.notebookId ? getNotebook(selected.notebookId)?.title : HOTSPOT_META[view.selectedObjectId]?.label || state.scene.customObjects.find(item => item.id === view.selectedObjectId)?.label || 'Objeto';
   return `<section class="room-card" aria-label="Mesa virtual">
@@ -64,26 +75,20 @@ export function renderScene(state, view, getNotebook) {
       <div class="room-breadcrumb"><span class="room-kicker">SEU ESPAÇO</span><span class="room-dot"></span><span class="room-date">${formatLongDate()}</span></div>
       <div class="room-actions"><span class="save-indicator"><i></i> Salvo neste aparelho</span><button class="button ${view.decorate ? 'button-dark' : 'button-soft'} button-small" data-action="toggle-decorate">${icon('edit', 15)} ${view.decorate ? 'Concluir' : 'Decorar mesa'}</button><button class="button button-soft button-small" data-action="create-notebook">+ Caderno</button></div>
     </div>
-    <div class="scene-stage ${rose?'scene-theme-rose':'scene-theme-classic'} tone-${escapeHtml(state.scene.tone)} wall-${escapeHtml(state.scene.wall)} wood-${escapeHtml(state.scene.wood)} ${view.decorate ? 'is-decorating' : ''}" id="scene-stage" aria-label="Cenário interativo da mesa">
-      <div class="scene-photo" ${rose?'style="background-image:url(./assets/rose-room.webp)"':''} role="img" aria-label="Mesa de trabalho iluminada, com estante, janela e decoração minimalista"></div>
-      ${rose?'<div class="scene-material-wall" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div><div class="scene-material-wood" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div>':''}
-      <div class="scene-soft-overlay"></div>
+    ${layered?renderCameraControls(state.scene.camera,true):''}
+    <div class="scene-stage ${rose?'scene-theme-rose':'scene-theme-classic'} ${layered?'scene-theme-layered':''} tone-${escapeHtml(state.scene.tone)} wall-${escapeHtml(state.scene.wall)} wood-${escapeHtml(state.scene.wood)} ${view.decorate ? 'is-decorating' : ''}" id="scene-stage" aria-label="Cenário interativo da mesa">
+      ${layered?'<div class="scene-world" data-scene-world style="'+cameraStyle(state.scene.camera,true)+'">'+renderLayeredRoom():'<div class="scene-photo" '+(photo?'style="background-image:url(./assets/rose-room.webp)"':'')+' role="img" aria-label="Mesa de trabalho iluminada, com estante, janela e decoração minimalista"></div>'}
+      ${photo?'<div class="scene-material-wall" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div><div class="scene-material-wood" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div>':''}
+      ${!layered?'<div class="scene-soft-overlay"></div>':''}
+      ${layered?hotspots+bookObjects+custom+'</div>':''}
       <div class="scene-greeting"><span class="greeting-overline">UM ESPAÇO PARA VOCÊ</span><strong>Que bom ter você aqui.</strong><small>Um passo de cada vez.</small></div>
-      <button class="scene-weather" data-action="open-panel" data-panel="window"><span class="weather-symbol">☀</span><span><strong>26°</strong><small>Ensolarado</small></span></button>
-      ${hotspots}${bookObjects}${custom}
-      ${view.decorate ? '<div class="scene-edit-hint">Arraste os objetos para reorganizar a mesa</div>' : '<div class="scene-tap-hint">Toque em um objeto para explorar <span>↗</span></div>'}
+      <button class="scene-weather scene-window-shortcut" data-action="open-panel" data-panel="window"><span class="weather-symbol">☀</span><span><strong>Janela</strong><small>Tempo e paisagem</small></span></button>
+      ${!layered?hotspots+bookObjects+custom:''}
+      ${view.decorate ? '<div class="scene-edit-hint">Arraste os objetos para reorganizar a mesa</div>' : layered?'<div class="scene-tap-hint">Deslize o fundo para explorar · toque nos elementos <span>↗</span></div>':'<div class="scene-tap-hint">Toque em um objeto para explorar <span>↗</span></div>'}
       ${view.decorate && view.selectedObjectId ? `<div class="selection-toolbar" id="selection-toolbar"><strong>${escapeHtml(selectedLabel)}</strong><button data-action="object-smaller" aria-label="Diminuir objeto">−</button><button data-action="object-bigger" aria-label="Aumentar objeto">+</button><button data-action="object-rotate" aria-label="Girar objeto">${icon('rotate', 14)}</button><button data-action="object-hide" aria-label="Ocultar objeto">${icon('close', 14)}</button><button data-action="object-deselect" aria-label="Desselecionar">${icon('check', 14)}</button></div>` : ''}
     </div>
-    ${view.decorate ? `<div class="decoration-dock"><div><strong>Modo de decoração</strong><small>${rose?'Mova seus cadernos e objetos. A arquitetura pertence ao cenário Rosé.':'Personalize a posição do que aparece na sua mesa.'}</small></div><div class="dock-actions"><button class="button button-ghost button-small" data-action="add-room-object">${icon('plus', 15)} Adicionar objeto</button><button class="button button-ghost button-small" data-action="open-panel" data-panel="objects">${icon('layers', 15)} Elementos</button><button class="button button-ghost button-small" data-action="reset-scene">Restaurar posição</button></div></div>` : ''}
+    ${view.decorate ? `<div class="decoration-dock"><div><strong>Modo de decoração</strong><small>${photo?'Mova cadernos e adornos. A arquitetura faz parte desta imagem.':layered?'Selecione, mova e redimensione cada objeto. A câmera é independente.':'Personalize a posição do que aparece na sua mesa.'}</small></div><div class="dock-actions"><button class="button button-ghost button-small" data-action="add-room-object">${icon('plus', 15)} Adicionar objeto</button><button class="button button-ghost button-small" data-action="open-panel" data-panel="objects">${icon('layers', 15)} Elementos</button><button class="button button-ghost button-small" data-action="reset-scene">Restaurar posição</button></div></div>` : ''}
     ${view.decorate ? renderSceneTools(state.scene) : ''}
   </section>
-  <section class="below-room-grid">
-    <article class="content-card today-card"><div class="card-heading"><div><span class="eyebrow">PEQUENOS REGISTROS</span><h2>Seu dia, até aqui</h2></div><button class="text-action" data-action="navigate" data-route="notebooks">Ver cadernos ${icon('arrow', 13)}</button></div>
-      <div class="today-trackers">${state.sampleData.trackers.map(item => `<button class="today-tracker" data-action="open-tracker" data-tracker="${escapeHtml(item.id)}"><span class="tracker-dot" style="--dot:${escapeHtml(item.color)}">${escapeHtml(item.emoji)}</span><span class="tracker-label">${escapeHtml(item.label)}</span><strong>${escapeHtml(item.value)}</strong></button>`).join('')}</div>
-    </article>
-    <article class="content-card agenda-card"><div class="card-heading"><div><span class="eyebrow">NA SUA AGENDA</span><h2>Próximos momentos</h2></div><button class="icon-plain" data-action="open-panel" data-panel="clock" aria-label="Abrir calendário">${icon('calendar', 18)}</button></div>
-      <div class="agenda-list">${state.sampleData.upcoming.map(item => `<div class="agenda-item"><span class="agenda-pin" style="--pin:${escapeHtml(item.color)}"></span><span class="agenda-date">${escapeHtml(item.date)}</span><strong>${escapeHtml(item.title)}</strong></div>`).join('')}</div>
-    </article>
-  </section>`;
+  ${typeof adapters.homeExtras==='function'?adapters.homeExtras():''}`;
 }
-
