@@ -2,7 +2,7 @@ import {escapeHtml as esc} from '../ui/icons.js';
 import {normalizeAssets,prepareAssetImage,ASSET_MAX_CHARS} from '../features/life-assets.js';
 import {renderCatalogPicker} from './rose-layered-art.js';
 import {fixtureFrameImageChars} from './fixture-styles.js';
-import {sceneCameraFactor,normalizeSceneCamera,cameraFromAction} from './scene-camera.js';
+import {sceneCameraFactor,normalizeSceneCamera,cameraFromAction,scenePointerSpace,inverseCameraDelta} from './scene-camera.js';
 import {normalizePictureDesign,normalizePictureArtwork,pictureFrameRatio,renderPictureFrame,renderPictureEditor,readPictureFields,frameArtworkChars,analyzePictureArtwork} from './picture-frames.js';
 
 const SAFE=/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -144,7 +144,8 @@ export function renderRoomAssetControls(object,assets){
 }
 export function roomDropPlacement(point,rect,fixture){
   if(!rect?.width||!rect?.height)return null;
-  const x=clamp((point.x-rect.left)/rect.width*100,0,100,53),y=clamp((point.y-rect.top)/rect.height*100,0,100,43);
+  const d=inverseCameraDelta(point.x-(rect.left+rect.width/2),point.y-(rect.top+rect.height/2),rect.angle);
+  const x=clamp(50+d.x/rect.width*100,0,100,53),y=clamp(50+d.y/rect.height*100,0,100,43);
   const surface={shelf:'shelf',wall:'mural',window:'window'}[fixture]||(y>=62?'desk':'wall');
   return {x,y,surface,camera:false};
 }
@@ -196,7 +197,7 @@ export function attachRoomAssets(app,{getState,updateScene,view,render,showToast
   function cameraPatch(scene,object,preset){
     if(scene.theme!=='rose-layered'||!object)return {};
     const factor=sceneCameraFactor(app);
-    const camera=normalizeSceneCamera({...cameraFromAction(scene.camera,preset||'desk',true,factor),x:object.x,y:object.y},true,factor);
+    const camera=normalizeSceneCamera({...cameraFromAction(scene.camera,preset||'desk',true,factor,scene.objects),x:object.x,y:object.y},true,factor);
     return {camera};
   }
   const place=(asset,options)=>{
@@ -343,7 +344,7 @@ export function attachRoomAssets(app,{getState,updateScene,view,render,showToast
     if(files.length!==1){showToast('Arraste uma imagem de cada vez para o ambiente.');return;}
     const file=files[0],world=stage.querySelector('[data-scene-world]')||stage;
     const fixture=event.target.closest?.('[data-object-kind="hotspot"]')?.dataset.sceneObject;
-    const options=roomDropPlacement({x:event.clientX,y:event.clientY},world.getBoundingClientRect(),fixture);
+    const options=roomDropPlacement({x:event.clientX,y:event.clientY},scenePointerSpace(world),fixture);
     if(!options)return;
     dropBusy=true;showToast('Preparando a imagem para o ambiente…');
     try{

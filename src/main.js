@@ -24,6 +24,7 @@ import './theme-onboarding.css';
 import './theme-decor.css';
 import './catalog-controls.css';
 import './extra-decor.css';
+import './polish-decor.css';
 import './book-placement.css';
 import { createStore, makeId } from './core/store.js';
 import {nativeBridge,nativeFileExport} from './core/native-files.js';
@@ -44,6 +45,7 @@ import {renderThemeOnboarding,attachThemeOnboarding,shouldShowThemeOnboarding} f
 import {attachFixtureStyles} from './scene/fixture-styles.js';
 import {themeDecorItem} from './scene/theme-decor.js';
 import {extraDecorItem} from './scene/extra-decor.js';
+import {polishDecorItem} from './scene/polish-decor.js';
 import {attachCatalogControls} from './scene/catalog-controls.js';
 import {suggestedDecorPlacement} from './scene/placement-suggestions.js';
 import {renderBookPlacementPanel,attachBookPlacement,resetNotebookPositions} from './scene/book-placement.js';
@@ -73,7 +75,7 @@ import {renderPhotoImport,attachPhotoImport} from './features/photo-tracker-impo
 
 const store = createStore();
 const app = document.querySelector('#app');
-const view = { route: 'desk', lifeTab:'overview',showArchived:false,pageManagement:false, notebookId: null, pageId: null, panel: null, decorate: false, selectedObjectId: null, modal: null, toast: '', toastTimer: null, isDragging: false, pageTurn: null, notebookOpening: false, roomMenu:false, roomCamera:false, roomEditor:true, themeOnboarding:shouldShowThemeOnboarding(store.getState())?'first':null };
+const view = { route: 'desk', lifeTab:'overview',showArchived:false,pageManagement:false, notebookId: null, pageId: null, panel: null, decorate: false, selectedObjectId: null, modal: null, toast: '', toastTimer: null, isDragging: false, pageTurn: null, notebookOpening: false, roomMenu:false, roomCamera:false, roomEditor:true, roomFocus:false, themeOnboarding:shouldShowThemeOnboarding(store.getState())?'first':null };
 
 
 function getState() { return store.getState(); }
@@ -252,7 +254,7 @@ function render() {
     <aside id="room-navigation" class="sidebar" ${view.route==='desk'&&!view.roomMenu?'inert':''}><div class="sidebar-brand"><img src="./assets/icon-192.png" alt=""><span>tracker<span class="brand-period">.</span></span>${view.route==='desk'?'<button class="room-menu-close icon-button" data-action="room-menu-toggle" aria-label="Fechar menu">×</button>':''}</div>
       <div class="sidebar-label">SEU ESPAÇO ${view.route==='desk'?'<small class="room-menu-date" data-local-date>'+formatLongDate()+'</small>':''}</div>
       <nav class="side-nav"><button class="nav-item ${view.route==='desk'?'active':''}" data-action="navigate" data-route="desk">${icon('home',18)}<span>Mesa virtual</span></button><button class="nav-item ${['notebooks','notebook','page'].includes(view.route)?'active':''}" data-action="navigate" data-route="notebooks">${icon('books',18)}<span>Meus cadernos</span><span class="nav-count">${state.notebooks.length}</span></button><button class="nav-item ${view.route==='life'?'active':''}" data-action="open-life" data-life-tab="overview">${icon('sparkle',18)}<span>Meu espaço</span></button><button class="nav-item" data-action="open-life" data-life-tab="reading">${icon('library',18)}<span>Biblioteca</span></button><button class="nav-item" data-action="open-life" data-life-tab="board">${icon('image',18)}<span>Mural</span></button><button class="nav-item" data-action="open-life" data-life-tab="reminders">${icon('checkCircle',18)}<span>Lembretes</span></button></nav>
-      <div class="sidebar-bottom">${view.route==='desk'?`<div class="room-menu-actions"><button class="nav-item" data-book-action="open-organizer">${icon('books',18)} Organizar livros</button><button class="nav-item" data-theme-onboarding-open>${icon('sparkle',18)} Escolher ambiente</button><button class="nav-item" data-action="open-settings">${icon('settings',18)} Ajustes</button><button class="nav-item" data-action="export-backup">${icon('download',18)} Exportar backup</button><button class="nav-item" data-action="import-backup">${icon('upload',18)} Importar backup</button></div>`:''}<div class="storage-card"><span class="storage-icon">${icon('checkCircle',17)}</span><div><strong>Seus dados são seus.</strong><small>Salvos neste aparelho.</small></div></div><button class="profile-button"><span class="profile-avatar">M</span><span><strong>Meu espaço</strong><small>Conta local</small></span>${icon('more',17)}</button></div>
+      <div class="sidebar-bottom">${view.route==='desk'?`<div class="room-menu-actions"><button class="nav-item" data-action="room-focus-toggle">${icon('sparkle',18)} Modo aconchego</button><button class="nav-item" data-book-action="open-organizer">${icon('books',18)} Organizar livros</button><button class="nav-item" data-theme-onboarding-open>${icon('sparkle',18)} Escolher ambiente</button><button class="nav-item" data-action="open-settings">${icon('settings',18)} Ajustes</button><button class="nav-item" data-action="export-backup">${icon('download',18)} Exportar backup</button><button class="nav-item" data-action="import-backup">${icon('upload',18)} Importar backup</button></div>`:''}<div class="storage-card"><span class="storage-icon">${icon('checkCircle',17)}</span><div><strong>Seus dados são seus.</strong><small>Salvos neste aparelho.</small></div></div><button class="profile-button"><span class="profile-avatar">M</span><span><strong>Meu espaço</strong><small>Conta local</small></span>${icon('more',17)}</button></div>
     </aside>
     <main class="main-content"><header class="topbar"><div class="mobile-brand"><img src="./assets/icon-192.png" alt=""><strong>tracker<span>.</span></strong></div><div class="topbar-context"><span>SEU ESPAÇO PESSOAL</span><strong>${view.route==='desk'?'Mesa virtual':view.route==='notebooks'?'Meus cadernos':view.route==='notebook'?'Caderno aberto':view.route==='life'?escapeHtml(LIFE_TABS[lifeTab(view.lifeTab)].title):'Página do caderno'}</strong></div><div class="topbar-actions"><span class="connection-pill"><i></i> Offline-first</span><button class="icon-button" data-action="export-backup" aria-label="Exportar backup" title="Exportar backup">${icon('download',17)}</button><button class="icon-button" data-action="import-backup" aria-label="Importar backup" title="Importar backup">${icon('upload',17)}</button><input type="file" id="backup-file" accept="application/json,.json" hidden><button class="icon-button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon('settings',17)}</button></div></header>
       <div class="page-content">${content}</div>
@@ -267,20 +269,20 @@ function render() {
   const newScroll=app.querySelector?.('.journal-paper-scroll');
   if(savedScroll&&newScroll&&newScroll.dataset.page===savedScroll.page){newScroll.scrollLeft=savedScroll.left;newScroll.scrollTop=savedScroll.top;}
   fitJournalToViewport(app);
-  if(view.route==='desk'&&state.scene.theme==='rose-layered')applyCameraToView(app,state.scene.camera);
+  if(view.route==='desk'&&state.scene.theme==='rose-layered')applyCameraToView(app,state.scene.camera,true,state.scene.objects);
 }
 
 function openLife(tab='overview') {
   if(view.journal?.editing&&typeof window.confirm==='function'&&!window.confirm('Sair da edição atual da página?'))return;
-  view.roomMenu=false;view.journal=null;view.route='life';view.lifeTab=lifeTab(tab);view.notebookId=null;view.pageId=null;view.panel=null;view.modal=null;view.decorate=false;view.selectedObjectId=null;render();
+  view.roomFocus=false;view.roomMenu=false;view.journal=null;view.route='life';view.lifeTab=lifeTab(tab);view.notebookId=null;view.pageId=null;view.panel=null;view.modal=null;view.decorate=false;view.selectedObjectId=null;render();
 }
 function openScenePanel(panel){
  const tab={window:'weather',shelf:'reading',wall:'board'}[panel];
  if(tab){openLife(tab);return;}
  view.panel=panel;render();
 }
-function navigate(route) { view.roomMenu=false;view.journal=null; view.route = route; view.notebookId = route === 'notebook' ? view.notebookId : null; view.pageId = null; view.panel = null; view.selectedObjectId = null; render(); }
-function openNotebook(id) { view.roomMenu=false;view.notebookOpening=true; view.journal=null;view.pageManagement=false; view.route = 'notebook'; view.notebookId = id; view.pageId = null; view.panel = null; render(); }
+function navigate(route) { view.roomFocus=false;view.roomMenu=false;view.journal=null; view.route = route; view.notebookId = route === 'notebook' ? view.notebookId : null; view.pageId = null; view.panel = null; view.selectedObjectId = null; render(); }
+function openNotebook(id) { view.roomFocus=false;view.roomMenu=false;view.notebookOpening=true; view.journal=null;view.pageManagement=false; view.route = 'notebook'; view.notebookId = id; view.pageId = null; view.panel = null; render(); }
 function openPage(bookId, pageId, turn='open') {
   view.journal=null; view.route='page'; view.notebookId=bookId; view.pageId=pageId;
   view.panel=null; view.pageTurn=turn; render();
@@ -302,12 +304,12 @@ function downloadText(filename, text, type = 'application/json') {
 function addCustomObject(emoji, label, art) {
   const current = getState();
   if(current.scene.customObjects.length>=ROOM_OBJECT_LIMIT){showToast('Limite de objetos atingido. Oculte ou remova um adorno existente.');return;}
-  const meta=themeDecorItem(art)||extraDecorItem(art)||{anchor:art?.startsWith('book-')?'shelf':'desk'},placed=suggestedDecorPlacement(current.scene,meta,art,{width:app.querySelector('.scene-world')?.offsetWidth,height:app.querySelector('.scene-world')?.offsetHeight}),surface=placed.surface;
+  const meta=themeDecorItem(art)||extraDecorItem(art)||polishDecorItem(art)||{anchor:art?.startsWith('book-')?'shelf':'desk'},placed=suggestedDecorPlacement(current.scene,meta,art,{width:app.querySelector('.scene-world')?.offsetWidth,height:app.querySelector('.scene-world')?.offsetHeight}),surface=placed.surface;
   const raw={id:makeId('object'),type:'custom',emoji,label,...(safeDecorArt(art)?{art:safeDecorArt(art)}:{}),x:placed.x,y:placed.y,scale:placed.scale,rotation:0,visible:true,anchor:{surface}};
   const object=attachRoomObject(current.scene,raw,surface);
   view.decorate=true;view.panel=null;view.roomEditor=true;view.roomEditTab='selected';
   const factor=sceneCameraFactor(app),preset={shelf:'shelf',mural:'board',window:'window'}[surface];
-  const camera=current.scene.theme==='rose-layered'&&preset?cameraFromAction(current.scene.camera,preset,true,factor):current.scene.camera;
+  const camera=current.scene.theme==='rose-layered'&&preset?cameraFromAction(current.scene.camera,preset,true,factor,current.scene.objects):current.scene.camera;
   try{store.updateScene({customObjects:[...current.scene.customObjects,object],camera});}catch(e){showToast(e.message);return;}
   view.selectedObjectId = object.id;
   view.modal = null;
@@ -322,18 +324,19 @@ function commitSceneCamera(camera){
     view.isDragging=true;
     store.updateScene({camera});
   }catch(e){
-    applyCameraToView(app,getState().scene.camera);
+    applyCameraToView(app,getState().scene.camera,true,getState().scene.objects);
     showToast(e.message);
     return;
   }finally{view.isDragging=previous;}
-  if(!applyCameraToView(app,getState().scene.camera))render();
+  if(!applyCameraToView(app,getState().scene.camera,true,getState().scene.objects))render();
 }
 
 function handleAction(button) {
   const action = button.dataset.action;
   if(action?.startsWith('journal-')){handleJournalAction(button);return;}
   const id = button.dataset.id;
-  if (action === 'room-menu-toggle') {view.roomMenu=!view.roomMenu;render();app.querySelector(view.roomMenu?'.room-menu-close':'.room-menu-trigger')?.focus?.();}
+  if(action==='room-focus-toggle'){view.roomFocus=!view.roomFocus;view.roomMenu=false;view.roomCamera=false;view.decorate=false;view.selectedObjectId=null;render();app.querySelector(view.roomFocus?'.room-focus-exit':'.room-menu-trigger')?.focus?.();}
+  else if (action === 'room-menu-toggle') {view.roomMenu=!view.roomMenu;render();app.querySelector(view.roomMenu?'.room-menu-close':'.room-menu-trigger')?.focus?.();}
   else if(action==='room-camera-toggle'){view.roomCamera=!view.roomCamera;render();app.querySelector('[data-action=room-camera-toggle]')?.focus?.();}
   else if(action==='room-editor-toggle'){view.roomEditor=!view.roomEditor;render();app.querySelector('[data-action=room-editor-toggle]')?.focus?.();}
   else if (action === 'navigate') navigate(button.dataset.route);
@@ -347,7 +350,7 @@ function handleAction(button) {
   else if(action==='open-life')openLife(button.dataset.lifeTab);
   else if(action==='room-kit'){const patch=roomKitPatch(button.dataset.kit);if(patch){store.updateScene(patch);showToast('Estilo atualizado sem mover seus objetos.');}}
   else if(action==='enable-layered'){try{store.updateScene({theme:'rose-layered',camera:normalizeSceneCamera()});showToast('Mesa em camadas ativada. Você pode voltar à original quando quiser.');}catch(e){showToast(e.message);}}
-  else if(action==='scene-camera'){const scene=getState().scene;commitSceneCamera(cameraFromAction(scene.camera,button.dataset.camera,scene.theme==='rose-layered',sceneCameraFactor(app)));}
+  else if(action==='scene-camera'){const scene=getState().scene;commitSceneCamera(cameraFromAction(scene.camera,button.dataset.camera,scene.theme==='rose-layered',sceneCameraFactor(app),scene.objects));}
   else if (action === 'create-notebook') { view.modal = { type: 'notebook' }; render(); }
   else if (action === 'open-notebook') openNotebook(id);
   else if (action === 'edit-notebook') { view.modal = { type: 'notebook', id }; render(); }
@@ -361,7 +364,7 @@ function handleAction(button) {
     const scene=getState().scene,id=button.dataset.objectId,object=scene.objects[id]||scene.customObjects.find(o=>o.id===id);if(!object)return;
     view.decorate=true;view.roomEditor=true;view.panel=null;view.selectedObjectId=id;
     if(scene.theme==='rose-layered'){const factor=sceneCameraFactor(app),preset={shelf:'shelf',window:'window',wall:'board'}[id];
-      store.updateScene({camera:preset?cameraFromAction(scene.camera,preset,true,factor):normalizeSceneCamera({...scene.camera,x:object.x,y:object.y},true,factor)});
+      store.updateScene({camera:preset?cameraFromAction(scene.camera,preset,true,factor,scene.objects):normalizeSceneCamera({...scene.camera,overview:false,x:object.x,y:object.y},true,factor)});
     }render();
   }
   else if (action === 'remove-scene-custom') {const scene=getState().scene;if(typeof window.confirm==='function'&&!window.confirm('Remover este adorno do ambiente?'))return;try{store.updateScene({customObjects:scene.customObjects.filter(o=>o.id!==button.dataset.objectId)});showToast('Adorno removido.');}catch(e){showToast(e.message);} }
@@ -584,7 +587,7 @@ const handleJournalAction = createJournalEditor(app,{store,getPage,getNotebook,v
 
 attachScenePointerInteractions(app, { store, getState, getNotebook, view, showToast, render });
 attachSceneCamera(app,{store,getState,view,render,commitCamera:commitSceneCamera});
-window.addEventListener('resize',()=>{if(view.route==='desk')applyCameraToView(app,getState().scene.camera);});
+window.addEventListener('resize',()=>{if(view.route==='desk')applyCameraToView(app,getState().scene.camera,true,getState().scene.objects);});
 attachCatalogControls(app);attachBookPlacement(app,{store,getState,view,render,showToast,openNotebook});attachRoomRaster(app);attachThemeOnboarding(app,{store,getState,view,render,showToast});attachFixtureStyles(app,{store,getState,view,render,showToast});attachAmbientMotion(app);attachRoomAssets(app,{getState,updateScene:patch=>store.updateScene(patch),view,render,showToast});
 
 attachPageTurnGestures(app,{canTurn:d=>Boolean(pageTurnTarget(d)),turn:turnPage});
@@ -593,7 +596,7 @@ window.addEventListener('keydown', (event) => {
   if(['ArrowLeft','ArrowRight'].includes(event.key)&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.target?.matches?.('input,textarea,select,button,[contenteditable=true]')){
     if(turnPage(event.key==='ArrowRight'?1:-1)){event.preventDefault();return;}
   }
-  if (event.key === 'Escape') { if (view.modal) closeModal(); else if (view.panel) { view.panel = null; render(); } else if (view.decorate) { view.decorate = false; view.selectedObjectId = null; render(); } }
+  if (event.key === 'Escape') { if (view.modal) closeModal(); else if (view.panel) { view.panel = null; render(); } else if (view.decorate) { view.decorate = false; view.selectedObjectId = null; render(); } else if(view.roomFocus){view.roomFocus=false;render();app.querySelector('.room-menu-trigger')?.focus?.();} }
 });
 
 store.subscribe(() => {

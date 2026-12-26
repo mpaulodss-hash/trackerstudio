@@ -46,7 +46,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
  let browser;
  try{
   await waitServer(child);
-  browser=await chromium.launch({channel:'chrome',headless:true});
+  browser=await chromium.launch({...(process.env.TRACKER_CHROMIUM_PATH?{executablePath:process.env.TRACKER_CHROMIUM_PATH}:{channel:'chrome'}),headless:true});
   const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
   const page=await context.newPage(),errors=[];
   if(visualReview)await page.clock.setFixedTime(new Date('2026-12-26T15:00:00Z'));
@@ -435,6 +435,44 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await captureReview(themed,'11-kit-rose-renovado');
   await themed.reload();assert.equal(await themed.locator('[data-theme-onboarding]').count(),0);
   await themed.close();
+  // Realistic 1366×633 laptop browser area, independent from any personal profile.
+  const laptop=await browser.newPage({viewport:{width:1366,height:633},locale:'pt-BR',timezoneId:'America/Sao_Paulo'});
+  if(visualReview)await laptop.clock.setFixedTime(new Date('2026-12-26T15:00:00Z'));
+  await laptop.goto(origin);await laptop.locator('label.theme-kit-card').filter({has:laptop.locator('input[value="rose"]')}).click();await laptop.locator('[data-theme-onboarding-apply]').click();
+  await laptop.locator('[data-scene-world]').waitFor();
+  const laptopGeometry=await laptop.evaluate(()=>{const stage=document.querySelector('.scene-stage'),world=document.querySelector('[data-scene-world]');return {factor:world.offsetWidth/stage.clientWidth,height:stage.clientHeight};});
+  assert.ok(laptopGeometry.factor>=1.11&&laptopGeometry.factor<=1.16);assert.ok(laptopGeometry.height>=626);
+  const laptopBefore=(await getState(laptop)).scene;
+  await captureReview(laptop,'12-laptop-mesa');
+  await laptop.locator('[data-camera="overview"]').click();assert.equal((await getState(laptop)).scene.camera.overview,true);
+  await laptop.waitForFunction(()=>{const stage=document.querySelector('.scene-stage').getBoundingClientRect(),world=document.querySelector('[data-scene-world]').getBoundingClientRect();return Math.abs(stage.width-world.width)<2;});
+  const fixturesFit=await laptop.evaluate(()=>{const stage=document.querySelector('.scene-stage').getBoundingClientRect();return ['shelf','window'].every(id=>{const b=document.querySelector('[data-scene-object="'+id+'"]').getBoundingClientRect();return b.left>=stage.left-2&&b.right<=stage.right+2;});});
+  assert.ok(fixturesFit,'panoramic view shows the shelf and the window');
+  await captureReview(laptop,'12b-laptop-vista-geral');
+  await laptop.locator('[data-camera="desk"]').click();await laptop.locator('[data-action="room-camera-toggle"]').click();
+  await laptop.locator('[data-camera="tilt-right"]').click();assert.equal((await getState(laptop)).scene.camera.tilt,2);
+  await captureReview(laptop,'12c-laptop-inclinacao');
+  await openMenu(laptop);await laptop.locator('.sidebar-bottom [data-action="room-focus-toggle"]').click();
+  assert.ok(await laptop.locator('.scene-stage.room-focus-mode').count());assert.equal(await laptop.locator('.room-floating-header').isVisible(),false);
+  await captureReview(laptop,'12d-modo-aconchego');
+  await laptop.locator('.room-focus-exit').click();assert.equal(await laptop.locator('.scene-stage.room-focus-mode').count(),0);
+  assert.deepEqual((await getState(laptop)).scene.objects,laptopBefore.objects);assert.deepEqual((await getState(laptop)).scene.customObjects,laptopBefore.customObjects);
+  await laptop.locator('[data-camera="overview"]').click();
+  await laptop.locator('[data-action="toggle-decorate"]').click();
+  await laptop.locator('[data-action="add-room-object"]').click();
+  await laptop.locator('[data-decor-search]').fill('passadeira');
+  await laptop.locator('[data-decor-item][data-art="atelier-linen-mat"]').click();
+  const mat=(await getState(laptop)).scene.customObjects.find(o=>o.art==='atelier-linen-mat');
+  assert.ok(mat&&mat.anchor.surface==='desk');await laptop.locator('[data-scene-object="'+mat.id+'"].polish-decor-base [data-raster-ready="true"]').waitFor();
+  await laptop.locator('[data-action="object-deselect"]').click();
+  await laptop.locator('[data-action="add-room-object"]').click();
+  await laptop.locator('[data-decor-search]').fill('cortina');
+  await laptop.locator('[data-decor-item][data-art="atelier-sheer-curtain"]').click();
+  const curtain=(await getState(laptop)).scene.customObjects.find(o=>o.art==='atelier-sheer-curtain');
+  assert.ok(curtain&&curtain.anchor.surface==='window');await laptop.locator('[data-scene-object="'+curtain.id+'"] [data-raster-ready="true"]').waitFor();
+  await laptop.locator('[data-action="toggle-decorate"]').click();
+  await captureReview(laptop,'12e-laptop-tecidos');
+  await laptop.close();
   // Emulate a phone-sized viewport without writing any real user records.
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
   if(visualReview)await mobile.clock.setFixedTime(new Date('2026-12-26T01:30:00Z'));

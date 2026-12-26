@@ -77,10 +77,10 @@ test('camera nudges clamp at edges and show clear pressed, unavailable and zoom 
 
 test('camera applies CSS variables and controls without replacing the scene or its contents',()=>{
   const styles={},attrs={'aria-pressed':'false'},world={style:{setProperty:(k,v)=>styles[k]=v}};
-  const output={textContent:'100%'};
+  const output={textContent:'100%'},tiltOutput={textContent:'0°'};
   const preset={dataset:{camera:'shelf'},hasAttribute:k=>k in attrs,setAttribute:(k,v)=>attrs[k]=v};
   const out={dataset:{camera:'out'},hasAttribute:()=>false};
-  const root={querySelector:s=>s.includes('world')?world:output,querySelectorAll:()=>[preset,out]};
+  const root={querySelector:s=>s.includes('world')?world:s.includes('tilt')?tiltOutput:output,querySelectorAll:()=>[preset,out]};
   assert.equal(applyCameraToView(root,cameraFromAction({},'shelf')),true);
   assert.equal(styles['--camera-zoom'],'1.45');assert.equal(output.textContent,'145%');
   assert.equal(attrs['aria-pressed'],'true');assert.equal(out.disabled,false);

@@ -1,0 +1,50 @@
+/* True alpha art, preserving original texture and independent placement geometry. */
+.scene-world .custom-scene-object.is-drawn-object.is-polish-decor{
+ width:clamp(28px,var(--polish-decor-width,7%),var(--polish-decor-max,150px));
+ height:auto;aspect-ratio:var(--polish-decor-ratio,1);
+}
+.scene-world .is-polish-decor .custom-object-art,.scene-world .is-polish-decor .room-pictorial-art{
+ width:100%;height:100%;aspect-ratio:inherit;
+}
+.scene-world .is-polish-decor .room-pictorial-image{object-fit:contain;object-position:center}
+.scene-world .custom-scene-object.is-polish-decor.polish-decor-base{
+ /* Above the wall/desktop backplate (−3), beneath bookshelf and books (2–7). */
+ z-index:1;
+}
+.scene-world .custom-scene-object.is-polish-decor.polish-decor-base::before{content:none}
+.scene-world .custom-scene-object.is-polish-decor.polish-decor-base .room-pictorial-image{
+ filter:drop-shadow(0 1px 1px #4d382628)
+}
+/* During editing a selected flat textile is outlined while staying below books.
+   Drag exposed edges or use selected-object position controls. */
+.scene-stage.is-decorating .is-polish-decor.is-selected.polish-decor-base{
+ outline:2px solid #fff1d6;outline-offset:3px;
+}
+.scene-theme-layered .is-polish-decor:is(.polish-decor-glow,.polish-decor-twinkle) .custom-object-art{position:relative}
+/* One subtle glow per light source. Never flash or animate the editable box. */
+.scene-theme-layered:not(.is-decorating) .is-polish-decor.polish-decor-drape:not(.is-selected) .room-pictorial-image{
+ transform-origin:50% var(--polish-decor-pivot,4%);
+ animation:polish-drape-breathe 14s ease-in-out infinite alternate;
+}
+.scene-theme-layered .polish-art-atelier-amber-warmer .custom-object-art::after,
+.scene-theme-layered .polish-art-atelier-book-nook .custom-object-art::after,
+.scene-theme-layered .polish-art-atelier-fairy-lights .custom-object-art::after{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;opacity:.3;
+ animation:polish-warmth-breathe 13s ease-in-out infinite alternate;
+}
+.scene-theme-layered .polish-art-atelier-amber-warmer .custom-object-art::after{
+ background:radial-gradient(ellipse 29% 30% at 63% 47%,#ffe0a478,transparent 92%);
+}
+.scene-theme-layered .polish-art-atelier-book-nook .custom-object-art::after{
+ background:radial-gradient(ellipse 26% 23% at 74% 35%,#ffe3ac60,transparent 86%);
+ animation-delay:-5s;
+}
+.scene-theme-layered .polish-art-atelier-fairy-lights .custom-object-art::after{
+ background:radial-gradient(circle at 13% 39%,#ffde8280,transparent 4%),radial-gradient(circle at 28% 61%,#ffe6a677,transparent 4%),radial-gradient(circle at 49% 72%,#ffdc9780,transparent 4%),radial-gradient(circle at 70% 60%,#ffe4a47a,transparent 4%),radial-gradient(circle at 87% 35%,#ffdd8c77,transparent 4%);
+ animation-delay:-8s;
+}
+@keyframes polish-drape-breathe{0%{transform:rotate(-.35deg)}50%{transform:rotate(.12deg)}100%{transform:rotate(.62deg)}}
+@keyframes polish-warmth-breathe{0%{opacity:.19}100%{opacity:.53}}
+:is(.ambient-page-hidden,.scene-stage.is-decorating,.scene-world.is-camera-dragging,.app-reduced-motion,[data-ambient-off="1"]) .is-polish-decor .room-pictorial-image,
+:is(.ambient-page-hidden,.scene-stage.is-decorating,.scene-world.is-camera-dragging,.app-reduced-motion,[data-ambient-off="1"]) .is-polish-decor .custom-object-art::after{animation:none!important}
+@media(prefers-reduced-motion:reduce){.is-polish-decor .room-pictorial-image,.is-polish-decor .custom-object-art::after{animation:none!important}}

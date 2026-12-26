@@ -4,13 +4,14 @@ import {renderRoomRaster,normalizeRoomKit} from './room-kits.js';
 import {renderAlternateFixture,renderClockVariant,tintFixtureArt,renderMuralFrame} from './fixture-styles.js';
 import {THEME_DECOR_CATALOG,themeDecorItem,themeDecorCategories} from './theme-decor.js';
 import {EXTRA_DECOR_CATALOG,extraDecorItem,extraDecorCategories} from './extra-decor.js';
+import {POLISH_DECOR_CATALOG,polishDecorItem,polishDecorCategories} from './polish-decor.js';
 import {renderCatalogControls} from './catalog-controls.js';
 const items=[
  ['plant-pothos','Jiboia','Plantas','🪴'],['plant-monstera','Costela-de-adão','Plantas','🌿'],['plant-snake','Espada-de-São-Jorge','Plantas','🪴'],['plant-succulent','Suculenta','Plantas','🌱'],
  ['flower-tulip','Tulipas rosadas','Flores','🌷'],['flower-daisy','Margaridas','Flores','🌼'],['flower-lavender','Lavandas','Flores','🪻'],['flower-rose','Rosas delicadas','Flores','🌹'],
  ['book-upright','Livro decorativo','Estante','📔'],['book-stack','Pilha de livros','Estante','📚'],['vase-ceramic','Vaso de cerâmica','Decoração','🏺'],['candle','Vela aromática','Decoração','🕯️'],['mug','Caneca de chá','Decoração','☕'],['pencil-holder','Porta-lápis','Decoração','✎'],['photo-frame','Moldura','Decoração','🖼️'],['rose-bow','Laço Rosé','Decoração','🎀'],['rose-floral','Flores bordadas','Decoração','✿']
 ];
-export const DECOR_CATALOG=Object.freeze([...items.map(([art,label,category,emoji])=>Object.freeze({art,label,category,emoji})),...THEME_DECOR_CATALOG,...EXTRA_DECOR_CATALOG]);
+export const DECOR_CATALOG=Object.freeze([...items.map(([art,label,category,emoji])=>Object.freeze({art,label,category,emoji})),...THEME_DECOR_CATALOG,...EXTRA_DECOR_CATALOG,...POLISH_DECOR_CATALOG]);
 const decorIds=new Set(DECOR_CATALOG.map(i=>i.art));
 export const PLANT_ARTS=Object.freeze(DECOR_CATALOG.filter(i=>['Plantas','Flores','Plantas grandes'].includes(i.category)));
 export function safeDecorArt(input,fallback=''){return decorIds.has(input)?input:decorIds.has(fallback)?fallback:'';}
@@ -60,7 +61,7 @@ function decorOther(art,p){
 }
 function renderDecorFallback(art,id='art'){
   art=safeDecorArt(art);if(!art)return '';
-  const themed=themeDecorItem(art)||extraDecorItem(art);if(themed)return '<img src="./assets/'+themed.file+'" alt="" draggable="false" decoding="sync">';
+  const themed=themeDecorItem(art)||extraDecorItem(art)||polishDecorItem(art);if(themed)return '<img src="./assets/'+themed.file+'" alt="" draggable="false" decoding="sync">';
   if(art==='rose-bow'||art==='rose-floral')return '<img src="./assets/'+art+'.svg" alt="" draggable="false">';
   const p=key(id)+'-'+art;
   if(art.startsWith('plant-'))return renderPlant(art,p);
@@ -131,7 +132,7 @@ export const DEFAULT_LAYERED_DECOR=Object.freeze([
  {art:'book-upright',x:11,y:19,scale:.69,rotation:-4},{art:'book-upright',x:17,y:19,scale:.72,rotation:3},{art:'book-stack',x:13,y:36,scale:.68,rotation:0},{art:'plant-succulent',x:18,y:36,scale:.68,rotation:0},{art:'vase-ceramic',x:12,y:52,scale:.67,rotation:1},{art:'pencil-holder',x:23,y:75,scale:.72,rotation:0},{art:'mug',x:90,y:81,scale:.69,rotation:6}
 ].map((o,i)=>Object.freeze({...o,id:'layered-decor-'+(i+1),type:'custom',scope:'layered',label:DECOR_CATALOG.find(c=>c.art===o.art).label,emoji:DECOR_CATALOG.find(c=>c.art===o.art).emoji,visible:true})));
 export function renderCatalogPicker(kit=null){
- const categories=[...new Set(['Plantas','Flores','Estante','Decoração',...themeDecorCategories(),...extraDecorCategories()])];
+ const categories=[...new Set(['Plantas','Flores','Estante','Decoração',...themeDecorCategories(),...extraDecorCategories(),...polishDecorCategories()])];
  const activeCategory=THEME_DECOR_CATALOG.find(item=>item.kit===kit)?.category;
  if(activeCategory)categories.splice(0,0,...categories.splice(categories.indexOf(activeCategory),1));
  return '<div data-decor-catalog>'+renderCatalogControls(categories,DECOR_CATALOG.length)+categories.map(category=>'<section class="scene-catalog-group" data-decor-group><h3>'+escapeHtml(category)+'</h3><div class="object-picker scene-catalog-picker">'+DECOR_CATALOG.filter(i=>i.category===category).map(i=>'<button type="button" data-action="insert-object" data-decor-item data-decor-group="'+escapeHtml(i.category)+'" data-kit="'+escapeHtml(i.kit||'')+'" data-emoji="'+escapeHtml(i.emoji)+'" data-label="'+escapeHtml(i.label)+'" data-art="'+i.art+'" aria-label="Adicionar '+escapeHtml(i.label)+'"><span class="scene-catalog-preview">'+renderDecorArt(i.art,'catalog-'+i.art,kit)+'</span><strong>'+escapeHtml(i.label)+'</strong></button>').join('')+'</div></section>').join('')+'<div class="decor-catalog-empty" data-decor-empty hidden>Nenhum objeto com esse nome. Experimente outra palavra ou coleção.</div></div>';

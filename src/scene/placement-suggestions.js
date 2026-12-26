@@ -5,6 +5,7 @@ export function suggestedDecorPlacement(scene,meta={},art='',viewport={}){
   const objects=Object.values(scene?.objects||{}).filter(o=>o?.visible!==false&&o.type==='notebook');
   const props=(scene?.customObjects||[]).filter(o=>o?.visible!==false);
   const occupied=[...objects,...props].filter(o=>Number.isFinite(o.x)&&Number.isFinite(o.y));
+  if(meta.layer==='base'&&art==='atelier-linen-mat')return {x:cameraX,y:82,surface:'desk',scale:Number(meta.scale)||1};
   let candidates=[];
   if(surface==='shelf'){
     const shelf=scene?.objects?.shelf||{x:14,y:34,scale:1},s=Number(shelf.scale)||1;
@@ -22,7 +23,7 @@ export function suggestedDecorPlacement(scene,meta={},art='',viewport={}){
     const fixtures=['shelf','wall','window','clock'].map(id=>scene?.objects?.[id]).filter(Boolean);
     candidates=candidates.filter(p=>!fixtures.some(f=>f.visible!==false&&Math.abs(p.x-f.x)<8*(f.scale||1)&&Math.abs(p.y-f.y)<12*(f.scale||1)));
   }else if(surface==='mural'||surface==='window'){
-    const f=scene?.objects?.[surface==='mural'?'wall':'window']||{x:50,y:25};candidates=[{x:f.x,y:f.y}];
+    const f=scene?.objects?.[surface==='mural'?'wall':'window']||{x:50,y:25};candidates=[{x:f.x-(art==='atelier-sheer-curtain'?7*(f.scale||1):0),y:f.y}];
   }else{
     candidates=[68,80,89].flatMap(y=>[-18,-12,-6,0,6,12,18].map(dx=>({x:clamp(cameraX+dx,6,94),y})));
   }

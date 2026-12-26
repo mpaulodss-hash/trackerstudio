@@ -3,14 +3,16 @@ import { HOTSPOT_META } from './scene-view.js';
 import {hasFixtureStyles,renderFixtureControls,changeFixtureVariant} from './fixture-styles.js';
 import {moveRoomObject,roomAnchorTarget,normalizeRoomPlacement} from './custom-room-assets.js';
 import {shelfNotebookFollowers,normalizeNotebookPlacements} from './book-placement.js';
+import {scenePointerSpace,inverseCameraDelta} from './scene-camera.js';
 
 function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
 
 export function positionFromPointer(start, pointer, rect) {
   if (!rect?.width || !rect?.height) return { x: start.x, y: start.y };
+  const d=inverseCameraDelta(pointer.x-start.startXPx,pointer.y-start.startYPx,rect.angle);
   return {
-    x: clamp(start.x + ((pointer.x - start.startXPx) / rect.width) * 100, 3, 97),
-    y: clamp(start.y + ((pointer.y - start.startYPx) / rect.height) * 100, 4, 96)
+    x: clamp(start.x + (d.x / rect.width) * 100, 3, 97),
+    y: clamp(start.y + (d.y / rect.height) * 100, 4, 96)
   };
 }
 
@@ -35,7 +37,7 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     if (!stage) return;
     event.preventDefault();
     const coordinateSpace=element.closest('[data-scene-world]')||stage;
-    const rect = coordinateSpace.getBoundingClientRect();
+    const rect=coordinateSpace===stage?stage.getBoundingClientRect():scenePointerSpace(coordinateSpace);
     const x = parseFloat(element.style.left) || 0;
     const y = parseFloat(element.style.top) || 0;
     const repeatFixture=view.selectedObjectId===element.dataset.sceneObject&&hasFixtureStyles(element.dataset.sceneObject)&&getState().scene.theme==='rose-layered';
