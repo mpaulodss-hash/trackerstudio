@@ -92,7 +92,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('.fixture-cycle-arrow[data-fixture-cycle="-1"][data-fixture-id="clock"]').click();
   assert.equal((await getState(page)).scene.objects.clock.variant,'classic');
   await page.locator('[data-camera="shelf"]').click();
-  await page.locator('[data-scene-object="shelf"]').click();
+  await page.locator('[data-scene-object="shelf"]').click({position:{x:28,y:28}});
   await page.locator('.fixture-cycle-label[data-fixture-id="shelf"]').click();
   assert.equal((await getState(page)).scene.objects.shelf.variant,'arch');
   await page.locator('[data-scene-object="shelf"] [data-raster-ready="true"]').waitFor();

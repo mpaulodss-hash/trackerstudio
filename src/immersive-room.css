@@ -82,3 +82,10 @@
  .desk-immersive .selection-toolbar .fixture-variant-controls{flex-wrap:wrap}
  .desk-immersive .selection-toolbar .fixture-cycle-arrow{min-width:40px}
 }
+
+/* Keep the wall art unobscured; the current date lives in the menu and calendar. */
+.room-floating-date{display:none}
+.room-menu-date{display:block;margin-top:5px;font-size:10px;font-weight:500;text-transform:capitalize;letter-spacing:0;color:#85766b}
+.object-manager-row .icon-button{flex:0 0 auto}
+.object-manager-row>span{flex:1;min-width:0}
+.object-manager-row{gap:7px}
