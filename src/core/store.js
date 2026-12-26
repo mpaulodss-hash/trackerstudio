@@ -1,3 +1,5 @@
+import { createTrackerDefinition, normalizeTrackerDefinition, normalizeTrackerEntries, normalizeTrackerEntry } from '../features/tracker-engine.js';
+
 export const STORAGE_KEY = 'tracker-studio:prototype:v1';
 export const SCHEMA_VERSION = 1;
 
@@ -87,7 +89,11 @@ function cleanNotebook(book) {
     type: ['tracker', 'diary', 'finance', 'reading', 'goals', 'gallery', 'notes'].includes(page.type) ? page.type : 'notes',
     subtitle: String(page.subtitle || '').slice(0, 150),
     updatedAt: String(page.updatedAt || new Date().toISOString()),
-    entries: page.entries && typeof page.entries === 'object' ? page.entries : {}
+    entries: page.entries && typeof page.entries === 'object' ? page.entries : {},
+    ...(page.type === 'tracker' ? {
+      tracker: normalizeTrackerDefinition(page.tracker || {}, new Date()),
+      trackerEntries: normalizeTrackerEntries(page.trackerEntries || page.entries?.days || {}, normalizeTrackerDefinition(page.tracker || {}, new Date()))
+    } : {})
   })) : [];
   return {
     id, title: String(book.title || 'Novo caderno').slice(0, 60), subtitle: String(book.subtitle || '').slice(0, 100),
@@ -186,10 +192,37 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
       commit({ ...state, notebooks: state.notebooks.filter(book => book.id !== id), scene: { ...state.scene, objects: Object.fromEntries(Object.entries(state.scene.objects).filter(([, object]) => object.notebookId !== id)) } });
     },
     addPage(notebookId, input) {
-      const page = { id: input.id || makeId('page'), title: String(input.title || 'Nova página'), type: input.type || 'notes', subtitle: input.subtitle || '', updatedAt: new Date().toISOString(), entries: {} };
+      const page = { id: input.id || makeId('page'), title: String(input.title || 'Nova página'), type: input.type || 'notes', subtitle: input.subtitle || '', updatedAt: new Date().toISOString(), entries: {}, ...(input.type === 'tracker' ? { tracker: createTrackerDefinition() , trackerEntries: {} } : {}) };
       const notebooks = state.notebooks.map(book => book.id === notebookId ? { ...book, pages: [...book.pages, page] } : book);
       commit({ ...state, notebooks });
       return page;
+    },
+    updateTrackerDefinition(notebookId, pageId, definition) {
+      const notebooks = state.notebooks.map(book => book.id !== notebookId ? book : {
+        ...book,
+        pages: book.pages.map(page => page.id !== pageId || page.type !== 'tracker' ? page : {
+          ...page,
+          tracker: normalizeTrackerDefinition(definition),
+          trackerEntries: normalizeTrackerEntries(page.trackerEntries || {}, normalizeTrackerDefinition(definition)),
+          updatedAt: new Date().toISOString()
+        })
+      });
+      commit({ ...state, notebooks });
+    },
+    setTrackerEntry(notebookId, pageId, date, entry) {
+      const notebooks = state.notebooks.map(book => book.id !== notebookId ? book : {
+        ...book,
+        pages: book.pages.map(page => {
+          if (page.id !== pageId || page.type !== 'tracker') return page;
+          const definition = normalizeTrackerDefinition(page.tracker || {});
+          const trackerEntries = { ...(page.trackerEntries || {}) };
+          const normalized = normalizeTrackerEntry(entry, definition);
+          if (normalized) trackerEntries[date] = normalized;
+          else delete trackerEntries[date];
+          return { ...page, trackerEntries, updatedAt: new Date().toISOString() };
+        })
+      });
+      commit({ ...state, notebooks });
     },
     updateSceneObject(id, patch) {
       const current = state.scene.objects[id];
