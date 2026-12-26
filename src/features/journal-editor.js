@@ -1,0 +1,295 @@
+import { buildDateKey, countTrackerDays, createTrackerDefinition } from './tracker-engine.js';
+import { escapeHtml as esc, icon } from '../ui/icons.js';
+
+export const PAGE_SYMBOLS = [
+  ['', 'Automático'], ['▦', 'Calendário'], ['♡', 'Coração'], ['✿', 'Flor'], ['☾', 'Lua'],
+  ['☀', 'Sol'], ['✧', 'Estrela'], ['✎', 'Lápis'], ['📚', 'Livros'], ['💧', 'Água'],
+  ['🏋️', 'Treino'], ['🎧', 'Música'], ['🌷', 'Tulipa'], ['☕', 'Café'], ['🍃', 'Natureza'],
+  ['💤', 'Sono'], ['🎨', 'Arte'], ['🎯', 'Alvo'], ['💌', 'Memórias'], ['⏳', 'Tempo'],
+  ['💰', 'Finanças'], ['🩷', 'Saúde'], ['🦋', 'Borboleta'], ['✨', 'Brilho']
+];
+export const JOURNAL_FONTS = { lettering: 'Lettering à mão', classic: 'Editorial', serif: 'Clássica', mono: 'Máquina de escrever', sans: 'Minimalista' };
+export const JOURNAL_PAPERS = { dots: 'Pontilhado', blank: 'Liso', grid: 'Quadriculado', ruled: 'Pautado' };
+export const JOURNAL_FILLS = { split: 'Dividido', stripes: 'Listrado', gradient: 'Degradê', single: 'Primeira cor' };
+export const STICKERS = { botanical: 'Raminho botânico', heart: 'Coração', sparkle: 'Estrelas', moon: 'Lua', flower: 'Flor', ribbon: 'Laço' };
+const CORE_IDS = ['title', 'grid', 'legend'];
+const KINDS = new Set([...CORE_IDS, 'text', 'image', 'sticker', 'legend-item']);
+const MAX_OBJECTS = 32, MAX_IMAGE = 160000, MAX_IMAGES_TOTAL = 1600000;
+const HEX = /^#[0-9a-f]{6}$/i;
+const DATA_IMAGE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const clamp = (n, min, max, fallback) => Number.isFinite(Number(n)) ? Math.max(min, Math.min(max, Number(n))) : fallback;
+const color = (s, fallback) => HEX.test(String(s || '')) ? s.toLowerCase() : fallback;
+const member = (s, options, fallback) => Object.hasOwn(options, s) ? s : fallback;
+const txt = (v, limit) => String(v ?? '').slice(0, limit);
+const uid = () => 'item-' + (globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2));
+export const normalizePageSymbol = value => PAGE_SYMBOLS.some(([symbol]) => symbol === value) ? value : '';
+export function renderPageSymbol(page, defaultIcon, size=18) {
+  const symbol = normalizePageSymbol(page?.symbol);
+  return symbol ? '<span class="journal-page-symbol" aria-hidden="true">' + esc(symbol) + '</span>' : icon(page?.type === 'tracker' ? 'calendar' : defaultIcon, size);
+}
+export const symbolOptions = selected => PAGE_SYMBOLS.map(([symbol, label]) => '<option value="' + esc(symbol) + '"' + (normalizePageSymbol(selected) === symbol ? ' selected' : '') + '>' + esc(symbol ? symbol + '  ' + label : label) + '</option>').join('');
+
+export function defaultJournalLayout() {
+  return { version: 1, paper: 'dots', background: '#fffdf7', ink: '#403b38', fill: 'split', showSymbols: false, legendMode: 'group',
+    objects: [
+      { id: 'title', kind: 'title', x: 6, y: 3.7, w: 88, h: 8.5, font: 'lettering', size: 8.2, color: '#38322f', align: 'center', rotation: 0, opacity: 1 },
+      { id: 'grid', kind: 'grid', x: 5, y: 14, w: 46.5, h: 79.5, rotation: 0, opacity: 1 },
+      { id: 'legend', kind: 'legend', x: 57, y: 18, w: 37, h: 42, font: 'mono', size: 2.2, color: '#403b38', align: 'left', rotation: 0, opacity: 1 },
+      { id: 'botanical-first', kind: 'sticker', sticker: 'botanical', x: 61, y: 68, w: 27, h: 22, color: '#8b9b7d', rotation: 0, opacity: .92 }
+    ]
+  };
+}
+export function normalizeJournalObject(raw, fallback = {}) {
+  if (!raw || !KINDS.has(raw.kind)) return null;
+  const kind = raw.kind, required = CORE_IDS.includes(kind);
+  const id = required ? kind : !CORE_IDS.includes(raw.id) && /^[a-zA-Z0-9_-]{1,90}$/.test(String(raw.id || '')) ? String(raw.id) : uid();
+  const minW = kind === 'grid' ? 22 : kind === 'legend' ? 14 : 5, minH = kind === 'grid' ? 36 : kind === 'legend' ? 8 : 4;
+  const w = clamp(raw.w, minW, 100, fallback.w ?? 28), h = clamp(raw.h, minH, 100, fallback.h ?? 15);
+  const o = { id, kind, w, h, x: clamp(raw.x, 0, 100-w, Math.min(55,100-w)), y: clamp(raw.y, 0, 100-h, Math.min(55,100-h)),
+    rotation: kind === 'grid' ? 0 : clamp(raw.rotation,-180,180,0), opacity: required ? 1 : clamp(raw.opacity,.1,1,1) };
+  if (['title','text','legend','legend-item'].includes(kind)) {
+    o.font = member(raw.font, JOURNAL_FONTS, fallback.font ?? 'lettering');
+    o.size = clamp(raw.size,1.3,14,fallback.size ?? 4);
+    o.color = color(raw.color, fallback.color ?? '#403b38');
+    o.align = ['left','center','right'].includes(raw.align) ? raw.align : fallback.align ?? 'left';
+  }
+  if (kind === 'legend-item') { if(!/^[a-zA-Z0-9_-]{1,80}$/.test(String(raw.legendId||'')))return null; o.legendId=raw.legendId; }
+  if (kind === 'text') o.text = txt(raw.text, 500);
+  if (kind === 'sticker') { o.sticker = member(raw.sticker, STICKERS,'flower'); o.color=color(raw.color,'#b47e83'); }
+  if (kind === 'image') {
+    if (typeof raw.src !== 'string' || raw.src.length > MAX_IMAGE || !DATA_IMAGE.test(raw.src)) return null;
+    o.src = raw.src; o.alt = txt(raw.alt,100);
+  }
+  return o;
+}
+export function normalizeJournalLayout(raw) {
+  const defaults = defaultJournalLayout();
+  if (!raw || !Array.isArray(raw.objects)) return defaults;
+  let objects = [], ids = new Set(), images = 0;
+  for (const input of raw.objects.slice(0,MAX_OBJECTS)) {
+    const o = normalizeJournalObject(input, defaults.objects.find(x => x.kind === input?.kind) || {});
+    if (!o || ids.has(o.id)) continue;
+    if (o.kind === 'image' && (images += o.src.length) > MAX_IMAGES_TOTAL) continue;
+    objects.push(o); ids.add(o.id);
+  }
+  for (const id of CORE_IDS) if (!ids.has(id)) objects.push(defaults.objects.find(o => o.id === id));
+  if (objects.length > MAX_OBJECTS) objects = [...objects.filter(o => CORE_IDS.includes(o.id)), ...objects.filter(o => !CORE_IDS.includes(o.id)).slice(0,MAX_OBJECTS-3)];
+  return { version: 1, paper: member(raw.paper,JOURNAL_PAPERS,'dots'), background: color(raw.background,defaults.background), ink: color(raw.ink,defaults.ink), fill: member(raw.fill,JOURNAL_FILLS,'split'), showSymbols: raw.showSymbols === true, legendMode: raw.legendMode === 'individual' ? 'individual' : 'group', objects };
+}
+export const layoutImageChars = layout => (layout?.objects || []).reduce((n,o) => n + (o?.kind === 'image' && typeof o.src==='string' ? o.src.length : 0),0);
+export const JOURNAL_IMAGE_BUDGET = MAX_IMAGES_TOTAL;
+
+export function cellFill(colors, mode = 'split') {
+  const valid = colors.filter(c => HEX.test(c));
+  if (!valid.length) return 'transparent';
+  if (valid.length === 1 || mode === 'single') return valid[0];
+  if (mode === 'gradient') return 'linear-gradient(135deg,' + valid.join(',') + ')';
+  if (mode === 'stripes') return 'repeating-linear-gradient(135deg,' + valid.map((c,i)=>c+' '+i*5+'px '+(i+1)*5+'px').join(',') + ')';
+  return 'linear-gradient(135deg,' + valid.map((c,i)=>c+' '+i/valid.length*100+'% '+(i+1)/valid.length*100+'%').join(',') + ')';
+}
+const opts=(obj,value)=>Object.entries(obj).map(([k,label])=>'<option value="'+k+'"'+(value===k?' selected':'')+'>'+esc(label)+'</option>').join('');
+const lbl={title:'Título',grid:'Tabela anual',legend:'Legendas',text:'Texto',image:'Imagem',sticker:'Adesivo','legend-item':'Legenda'};
+function pageLegends(page){
+  const d=page.tracker||createTrackerDefinition();
+  const historical=new Set(Object.values(page.trackerEntries||{}).flatMap(e=>e.legendIds||[]));
+  return [...d.legends,...(d.archivedLegends||[]).filter(l=>historical.has(l.id))];
+}
+export function ensureLegendItems(layout,page){
+  if(layout.legendMode!=='individual')return layout;
+  const legends=pageLegends(page);
+  const group=layout.objects.find(o=>o.id==='legend');
+  const ids=new Set(layout.objects.filter(o=>o.kind==='legend-item').map(o=>o.legendId));
+  for(const [index,l] of legends.entries()){
+    if(ids.has(l.id)||layout.objects.length>=MAX_OBJECTS)continue;
+    const o=normalizeJournalObject({kind:'legend-item',id:'key-'+l.id,legendId:l.id,x:group.x,y:Math.min(92,group.y+index*5.1),w:group.w,h:4.8,font:group.font,size:group.size,color:group.color,align:group.align,rotation:0,opacity:1});
+    if(o)layout.objects.push(o);
+  }
+  return layout;
+}
+function visibleObjects(layout,page){
+  if(layout.legendMode!=='individual')return layout.objects.filter(o=>o.kind!=='legend-item');
+  const ids=new Set(pageLegends(page).map(l=>l.id));
+  return layout.objects.filter(o=>o.kind!=='legend'&&(o.kind!=='legend-item'||ids.has(o.legendId)));
+}
+const monthLetters=['J','F','M','A','M','J','J','A','S','O','N','D'], monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+export function renderJournalGrid(page, layout, editing) {
+  const d=page.tracker || createTrackerDefinition(), all=[...d.legends,...(d.archivedLegends || [])], entries=page.trackerEntries || {};
+  const heads=monthLetters.map((m,i)=>'<div class="journal-grid-head" title="'+monthNames[i]+'">'+m+'</div>').join('');
+  const cells=Array.from({length:31},(_,i)=>{
+    const day=i+1;
+    return '<div class="journal-grid-day">'+day+'</div>'+monthLetters.map((_,m)=>{
+      const date=buildDateKey(d.year,m,day);
+      if (!date) return '<span class="journal-pixel journal-pixel-invalid" aria-hidden="true"></span>';
+      const entry=entries[date], chosen=(entry?.legendIds||[]).map(id=>all.find(l=>l.id===id)||{label:'Legenda arquivada',emoji:'•',color:'#a4afc1'});
+      const fill=chosen.length?cellFill(chosen.map(l=>l.color),layout.fill):entry?'#9cae9a':'transparent';
+      const title=[...chosen.map(l=>l.label),entry?.value!=null?String(entry.value):'',entry?.note].filter(Boolean).join(' · ')||'Sem registro';
+      const accessible=esc(day+' de '+monthNames[m]+' de '+d.year+': '+title);
+      const sym=layout.showSymbols?(chosen.length>1?String(chosen.length):chosen[0]?.emoji || (entry?'•':'')):(entry&&!chosen.length?'•':'');
+      return editing ? '<span class="journal-pixel" style="--pixel:'+fill+'">'+esc(sym)+'</span>' :
+       '<button type="button" class="journal-pixel" data-action="edit-tracker-entry" data-date="'+date+'" style="--pixel:'+fill+'" aria-label="'+accessible+'" title="'+accessible+'" aria-pressed="'+Boolean(entry)+'">'+esc(sym)+'</button>';
+    }).join('');
+  }).join('');
+  return '<div class="journal-grid"><span></span>'+heads+cells+'</div>';
+}
+const strokeArt = {
+  botanical: '<path d="M51 91C50 63 53 32 49 12M50 69C35 58 26 42 16 35M52 61C64 49 80 42 83 27M49 44C38 33 29 21 31 12M50 35C57 22 65 13 77 10"/><path d="M50 69C36 73 17 56 16 35C35 40 48 52 50 69ZM52 61C56 41 68 26 83 27C84 45 67 59 52 61ZM49 44C33 36 25 22 31 12C45 19 51 30 49 44ZM50 35C49 18 61 9 77 10C73 24 63 33 50 35Z"/><path d="M49 13C37 7 41 0 49 5C57 0 62 7 49 13Z"/>',
+  heart: '<path d="M50 85C33 67 9 48 9 29C9 5 36 3 50 25C64 3 91 5 91 29C91 48 67 67 50 85Z"/>',
+  sparkle:'<path d="M45 7Q46 42 76 45Q46 47 45 81Q43 47 12 45Q43 42 45 7ZM79 55Q80 72 94 74Q80 76 79 92Q78 76 64 74Q78 72 79 55ZM17 10v17M9 18h16"/>',
+  moon:'<path d="M72 13A41 41 0 1 0 87 78A38 38 0 0 1 72 13Z"/><path d="m81 15 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/>',
+  flower:'<path d="M50 42C26 12 65 0 65 33C95 10 107 49 75 55C99 84 62 103 50 72C23 100 4 69 32 55C1 46 18 12 50 42Z"/><circle cx="52" cy="55" r="10"/>',
+  ribbon:'<path d="M48 44C29 18 8 8 10 34C11 55 27 59 48 52M52 44C71 18 92 8 90 34C89 55 73 59 52 52M45 53L28 90 47 82 50 58 64 88 78 82 55 53M46 44Q50 42 54 44L54 53Q50 56 46 53Z"/>'
+};
+const stickerMarkup=o=>'<svg viewBox="0 0 100 100" role="img" aria-label="'+esc(STICKERS[o.sticker])+'" fill="none" stroke="'+o.color+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+strokeArt[o.sticker]+'</svg>';
+function renderObject(o,page,layout,editing,selected){
+  const style='left:'+o.x+'%;top:'+o.y+'%;width:'+o.w+'%;height:'+o.h+'%;--tilt:'+o.rotation+'deg;--item-opacity:'+o.opacity+';--item-color:'+(o.color||layout.ink)+';--item-size:'+(o.size||3)+'cqw;--align:'+(o.align||'left');
+  let content='';
+  if(o.kind==='title'||o.kind==='text') content='<div class="journal-writing font-'+o.font+'">'+esc(o.kind==='title'?page.title:o.text).replace(/\n/g,'<br>')+'</div>';
+  if(o.kind==='grid') content=renderJournalGrid(page,layout,editing);
+  if(o.kind==='legend'){
+    const all=pageLegends(page);
+    content='<div class="journal-legend font-'+o.font+'"><strong>Legenda</strong>'+all.map(l=>'<div class="journal-key"><i style="--swatch:'+l.color+'"></i><span>'+esc((layout.showSymbols?l.emoji+' ':'')+l.label)+'</span></div>').join('')+'</div>';
+  }
+  if(o.kind==='legend-item'){
+    const l=pageLegends(page).find(l=>l.id===o.legendId);
+    if(l)content='<div class="journal-legend font-'+o.font+'"><div class="journal-key"><i style="--swatch:'+l.color+'"></i><span>'+esc((layout.showSymbols?l.emoji+' ':'')+l.label)+'</span></div></div>';
+  }
+  if(o.kind==='sticker') content=stickerMarkup(o);
+  if(o.kind==='image') content='<img src="'+o.src+'" alt="'+esc(o.alt||'Imagem da página')+'" draggable="false">';
+  return '<div class="journal-object journal-'+o.kind+(editing?' is-editable':'')+(editing&&selected===o.id?' is-selected':'')+'" data-journal-id="'+esc(o.id)+'" style="'+style+'"><div class="journal-object-content">'+content+'</div>'+(editing?'<span class="journal-resize" aria-hidden="true"></span>':'')+'</div>';
+}
+const btn=(action,label,extra='')=>'<button type="button" class="journal-button" data-action="'+action+'" '+extra+'>'+label+'</button>';
+const field=(name,label,control)=>'<label class="journal-field"><span>'+label+'</span>'+control+'</label>';
+const input=(name,value,min,max,step=1)=>'<input data-journal-field="'+name+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'">';
+const select=(name,obj,value)=>'<select data-journal-field="'+name+'">'+opts(obj,value)+'</select>';
+const colorInput=(name,value)=>'<input data-journal-field="'+name+'" type="color" value="'+value+'">';
+function inspector(page,layout,state){
+  const visible=visibleObjects(layout,page);
+  const o=visible.find(i=>i.id===state.selected)||visible[0];
+  const core=CORE_IDS.includes(o.id)||o.kind==='legend-item', text=['title','text','legend','legend-item'].includes(o.kind);
+  let settings='';
+  if(o.kind==='title'||o.kind==='text') settings+=field('text',o.kind==='title'?'Título da página':'Seu texto','<textarea rows="2" maxlength="'+(o.kind==='title'?90:500)+'" data-journal-field="text">'+esc(o.kind==='title'?page.title:o.text)+'</textarea>');
+  if(text) settings+=field('font','Fonte',select('font',JOURNAL_FONTS,o.font))+field('size','Tamanho',input('size',o.size,1.3,14,.2))+field('color','Cor',colorInput('color',o.color))+field('align','Alinhamento',select('align',{left:'Esquerda',center:'Centro',right:'Direita'},o.align));
+  if(o.kind==='sticker')settings+=field('sticker','Desenho',select('sticker',STICKERS,o.sticker))+field('color','Cor',colorInput('color',o.color));
+  if(o.kind==='image')settings+=field('alt','Descrição da imagem','<input data-journal-field="alt" maxlength="100" value="'+esc(o.alt)+'">');
+  return '<aside class="journal-inspector"><div class="journal-inspector-section"><h3>Papel &amp; estilo</h3>'+field('symbol','Ícone da página','<select data-journal-field="symbol">'+symbolOptions(page.symbol)+'</select>')+field('paper','Textura',select('paper',JOURNAL_PAPERS,layout.paper))+field('background','Cor do papel',colorInput('background',layout.background))+field('ink','Cor da tabela',colorInput('ink',layout.ink))+field('fill','Múltiplas cores',select('fill',JOURNAL_FILLS,layout.fill))+field('legendMode','Posição das legendas',select('legendMode',{group:'Juntas em um bloco',individual:'Cada legenda separada'},layout.legendMode))+'<label class="journal-check"><input type="checkbox" data-journal-field="showSymbols" '+(layout.showSymbols?'checked':'')+'> Mostrar símbolos nas células</label></div><div class="journal-inspector-section"><h3>Camadas</h3><select data-journal-field="layer" aria-label="Selecionar camada">'+visible.map(i=>'<option value="'+esc(i.id)+'" '+(i.id===o.id?'selected':'')+'>'+esc(lbl[i.kind]+(i.kind==='text'?' · '+i.text.slice(0,20):i.kind==='sticker'?' · '+STICKERS[i.sticker]:i.kind==='legend-item'?' · '+(pageLegends(page).find(l=>l.id===i.legendId)?.label||'') :''))+'</option>').join('')+'</select><h4>'+lbl[o.kind]+'</h4>'+settings+'<div class="journal-field-grid">'+field('x','X (%)',input('x',Math.round(o.x*10)/10,0,100,.5))+field('y','Y (%)',input('y',Math.round(o.y*10)/10,0,100,.5))+field('w','Largura (%)',input('w',Math.round(o.w*10)/10,5,100,.5))+field('h','Altura (%)',input('h',Math.round(o.h*10)/10,4,100,.5))+'</div>'+ (o.kind!=='grid'?field('rotation','Giro (°)',input('rotation',o.rotation,-180,180)): '')+(!core?field('opacity','Opacidade (%)',input('opacity',Math.round(o.opacity*100),10,100)): '')+'<div class="journal-actions">'+btn('journal-front','Trazer à frente')+btn('journal-back','Enviar atrás')+(!core?btn('journal-duplicate','Duplicar')+btn('journal-delete','Excluir'):'')+'</div></div></aside>';
+}
+export function renderJournalPage(page,state={}) {
+  state=state||{};
+  const d=page.tracker||createTrackerDefinition(), l=ensureLegendItems(normalizeJournalLayout(page.journal),page), editing=!!state.editing, selected=state.selected||'title', year=d.year;
+  return '<section class="journal-workspace"><div class="journal-toolbar"><div class="journal-year">'+btn('tracker-year','‹','data-delta="-1" aria-label="Ano anterior"'+(year<=1900?' disabled':''))+'<strong>'+year+'</strong>'+btn('tracker-year','›','data-delta="1" aria-label="Próximo ano"'+(year>=2100?' disabled':''))+'<small>'+countTrackerDays(page.trackerEntries,year)+' dias registrados</small></div><div class="journal-actions">'+btn('edit-tracker-settings','Configurar registros')+btn('journal-zoom',state.zoom?'Ajustar à tela':'Ampliar')+btn('journal-toggle',editing?'✓ Concluir edição':'✎ Personalizar página','data-emphasis="true"')+'</div></div>'+
+  (editing?'<div class="journal-tool-strip">'+btn('journal-new-text','＋ Texto')+btn('journal-new-sticker','＋ Adesivo')+btn('journal-image','＋ Imagem')+'<input hidden id="journal-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif">'+btn('journal-undo','↶ Desfazer',state.undo?.length?'':'disabled')+btn('journal-redo','↷ Refazer',state.redo?.length?'':'disabled')+'<span>Arraste os elementos ou use os controles para posicioná-los.</span></div>':'<p class="journal-read-hint">Toque em um quadradinho para registrar o dia. Personalize a folha quando quiser.</p>')+
+  '<div class="journal-layout '+(editing?'is-editing':'')+'"><div class="journal-paper-scroll" data-page="'+esc(page.id)+'"><div class="journal-paper paper-'+l.paper+(state.zoom?' is-zoomed':'')+'" style="--paper:'+l.background+';--ink:'+l.ink+'">'+visibleObjects(l,page).map(o=>renderObject(o,page,l,editing,selected)).join('')+'</div></div>'+(editing?inspector(page,l,{...state,selected}):'')+'</div><p class="journal-read-hint">A página e os registros são salvos neste aparelho.</p></section>';
+}
+
+export function createJournalEditor(app,{getPage,getNotebook,store,view,render,showToast}) {
+  const state=()=>view.journal||(view.journal={editing:false,selected:'title',zoom:false,undo:[],redo:[]});
+  const current=()=>{const book=getNotebook(view.notebookId);const page=getPage(book,view.pageId);return page?.type==='tracker'?{book,page,layout:ensureLegendItems(normalizeJournalLayout(page.journal),page)}:null;};
+  const snapshot=c=>({layout:normalizeJournalLayout(c.page.journal),title:c.page.title,symbol:c.page.symbol||''});
+  function save(c,layout,patch={},history=true){
+    const s=state();
+    try{
+      store.updateTrackerLayout(c.book.id,c.page.id,layout,patch);
+      if(history){s.undo.push(snapshot(c));if(s.undo.length>25)s.undo.shift();s.redo=[];}
+      render();return true;
+    }catch(e){showToast(e.message||'Não foi possível salvar a página.');return false;}
+  }
+  function handler(button){
+    const s=state(), c=current(), a=button.dataset.action;
+    if(!c)return;
+    if(a==='journal-toggle'){s.editing=!s.editing;s.selected='title';render();return;}
+    if(a==='journal-zoom'){s.zoom=!s.zoom;render();return;}
+    if(!s.editing)return;
+    if(a==='journal-image'){app.querySelector('#journal-image-file')?.click();return;}
+    if(a==='journal-undo'||a==='journal-redo'){
+      const from=a==='journal-undo'?s.undo:s.redo,to=a==='journal-undo'?s.redo:s.undo, item=from.at(-1);
+      if(item&&save(c,item.layout,{title:item.title,symbol:item.symbol},false)){from.pop();to.push(snapshot(c));render();}
+      return;
+    }
+    let l=c.layout, o=l.objects.find(i=>i.id===s.selected)||l.objects[0];
+    if(a==='journal-new-text'||a==='journal-new-sticker'||a==='journal-duplicate'){
+      if(l.objects.length>=MAX_OBJECTS){showToast('A página atingiu o limite de elementos.');return;}
+      if(a==='journal-duplicate'&&(CORE_IDS.includes(o.id)||o.kind==='legend-item'))return;
+      const next=normalizeJournalObject(a==='journal-duplicate'?{...o,id:uid(),x:o.x+3,y:o.y+3}:a==='journal-new-text'?{kind:'text',id:uid(),text:'Meu texto',x:56,y:58,w:36,h:9,font:'lettering',size:4,color:'#66504b'}:{kind:'sticker',id:uid(),sticker:'flower',x:59,y:64,w:25,h:18,color:'#b47e83'});
+      s.selected=next.id;l.objects.push(next);
+    }else if(a==='journal-delete'){
+      if((CORE_IDS.includes(o.id)||o.kind==='legend-item'))return;
+      l.objects=l.objects.filter(i=>i.id!==o.id);s.selected='title';
+    }else if(a==='journal-front'||a==='journal-back'){
+      l.objects=l.objects.filter(i=>i.id!==o.id);a==='journal-front'?l.objects.push(o):l.objects.unshift(o);
+    }else return;
+    save(c,l);
+  }
+  app.addEventListener('change',async e=>{
+    const t=e.target,s=state(),c=current();
+    if(!c||!s.editing)return;
+    if(t.id==='journal-image-file'){
+      const file=t.files?.[0];if(!file)return;
+      const target={book:c.book.id,page:c.page.id};
+      try{
+        const src=await prepareImage(file);
+        const latest=current();if(!latest||latest.book.id!==target.book||latest.page.id!==target.page||!state().editing)return;
+        if(latest.layout.objects.length>=MAX_OBJECTS)throw new Error('A página atingiu o limite de elementos.');
+        const image=normalizeJournalObject({id:uid(),kind:'image',src,alt:file.name,x:55,y:65,w:35,h:25,rotation:0,opacity:1});
+        if(!image)throw new Error('Não foi possível preparar a imagem.');
+        s.selected=image.id;latest.layout.objects.push(image);save(latest,latest.layout);
+      }catch(err){showToast(err.message||'Não foi possível importar a imagem.');}finally{t.value='';}
+      return;
+    }
+    const key=t.dataset.journalField;if(!key)return;
+    const l=c.layout,val=t.type==='checkbox'?t.checked:t.value;
+    if(key==='layer'){s.selected=String(val);render();return;}
+    if(key==='symbol'){save(c,l,{symbol:normalizePageSymbol(val)});return;}
+    if(['paper','background','ink','fill','showSymbols','legendMode'].includes(key)){l[key]=val;if(key==='legendMode'){s.selected='title';ensureLegendItems(l,c.page);}save(c,l);return;}
+    const o=l.objects.find(i=>i.id===s.selected)||l.objects[0];
+    if(key==='text'&&o.kind==='title'){save(c,l,{title:txt(val,90).trim()||'Minha página'});return;}
+    if(['x','y','w','h','rotation','size','opacity'].includes(key)&&val==='')return;
+    if(key==='opacity')o.opacity=Number(val)/100;
+    else if(['x','y','w','h','rotation','size','color','font','align','text','sticker','alt'].includes(key))o[key]=val;
+    else return;
+    save(c,l);
+  });
+  let drag=null;
+  app.addEventListener('pointerdown',e=>{
+    if(!state().editing||e.button>0)return;
+    const node=e.target.closest('[data-journal-id]');if(!node)return;
+    const c=current(),o=c?.layout.objects.find(i=>i.id===node.dataset.journalId);
+    const paper=node.closest('.journal-paper'),rect=paper?.getBoundingClientRect();if(!o||!rect?.width||!rect.height)return;
+    e.preventDefault();
+    state().selected=o.id;
+    paper.querySelectorAll('.journal-object.is-selected').forEach(n=>n.classList.remove('is-selected'));node.classList.add('is-selected');
+    drag={pointer:e.pointerId, node,paper,rect,o:{...o},x:e.clientX,y:e.clientY,resize:!!e.target.closest('.journal-resize'),next:{...o},moved:false};
+    node.setPointerCapture?.(e.pointerId);
+  });
+  app.addEventListener('pointermove',e=>{
+    if(!drag||drag.pointer!==e.pointerId)return;
+    const d=drag,dx=(e.clientX-d.x)*100/d.rect.width,dy=(e.clientY-d.y)*100/d.rect.height;
+    d.moved ||= Math.abs(e.clientX-d.x)+Math.abs(e.clientY-d.y)>3;
+    d.next=normalizeJournalObject(d.resize?{...d.o,w:Math.min(100-d.o.x,d.o.w+dx),h:Math.min(100-d.o.y,d.o.h+dy)}:{...d.o,x:d.o.x+dx,y:d.o.y+dy});
+    for(const [key,prop] of [['x','left'],['y','top'],['w','width'],['h','height']])d.node.style[prop]=d.next[key]+'%';
+  });
+  function finish(e,cancel=false){
+    if(!drag||e.pointerId!==drag.pointer)return;
+    const d=drag;drag=null;const c=current();
+    if(!c||cancel||!d.moved){render();return;}
+    c.layout.objects=c.layout.objects.map(o=>o.id===d.next.id?d.next:o);
+    if(!save(c,c.layout))render();
+  }
+  app.addEventListener('pointerup',e=>finish(e));app.addEventListener('pointercancel',e=>finish(e,true));
+  return handler;
+}
+async function prepareImage(file){
+  if(!file.type.startsWith('image/')||file.type==='image/svg+xml'||file.size>15*1024*1024)throw new Error('Escolha uma foto PNG, JPG ou WebP de até 15 MB.');
+  const url=URL.createObjectURL(file),image=new Image();
+  try{
+    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('Formato de imagem não suportado.'));image.src=url;});
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    if(!ctx)throw new Error('Não foi possível processar a imagem.');
+    for(const max of [640,480,360,256]){
+      const scale=Math.min(1,max/Math.max(image.naturalWidth,image.naturalHeight));
+      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      for(const q of [.82,.65,.48]){const src=canvas.toDataURL('image/webp',q);if(src.length<=MAX_IMAGE&&DATA_IMAGE.test(src))return src;}
+    }
+    throw new Error('A imagem é grande demais. Experimente uma foto menor.');
+  }finally{URL.revokeObjectURL(url);}
+}
