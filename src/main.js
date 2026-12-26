@@ -1,4 +1,5 @@
 import './styles.css';
+import './journal-editor.css';
 import { createStore, makeId } from './core/store.js';
 import { formatLongDate, formatShortDate } from './core/date.js';
 import { icon, escapeHtml } from './ui/icons.js';
@@ -6,6 +7,8 @@ import { renderScene, HOTSPOT_META } from './scene/scene-view.js';
 import { NOTEBOOK_PAGE_TYPES as typeMeta } from './features/notebook-types.js';
 import { attachScenePointerInteractions } from './scene/scene-interactions.js';
 import { buildDateKey, daysInMonth, countTrackerDays, createTrackerDefinition, MAX_TRACKER_LEGENDS } from './features/tracker-engine.js';
+
+import { renderJournalPage, createJournalEditor, renderPageSymbol, symbolOptions } from './features/journal-editor.js';
 
 const store = createStore();
 const app = document.querySelector('#app');
@@ -56,7 +59,7 @@ function renderNotebookPage(state) {
   return `<div class="page-heading notebook-heading"><div><button class="back-link" data-action="navigate" data-route="notebooks">${icon('back', 15)} Todos os cadernos</button><h1>${escapeHtml(book.title)}<em>.</em></h1><p>${escapeHtml(book.subtitle || 'Seu espaço para criar e registrar.')}</p></div><button class="button button-soft" data-action="edit-notebook" data-id="${escapeHtml(book.id)}">${icon('edit', 16)} Personalizar</button></div>
   <section class="notebook-open-layout"><div class="notebook-cover-large" style="--cover:${escapeHtml(book.cover)}"><div class="large-cover-top">TRACKER · CADERNO PESSOAL</div><div class="large-cover-center"><span>${escapeHtml(book.emoji)}</span><h2>${escapeHtml(book.title)}</h2><p>${escapeHtml(book.subtitle)}</p></div><div class="large-cover-bottom">${escapeHtml(book.category)} <span>♡</span></div></div>
   <div class="notebook-pages-panel"><div class="section-header"><div><span class="eyebrow">CONTEÚDO</span><h2>Suas páginas</h2></div><button class="button button-primary button-small" data-action="create-page" data-id="${escapeHtml(book.id)}">${icon('plus', 15)} Adicionar página</button></div>
-  <div class="page-list">${book.pages.map(page => { const meta = typeMeta[page.type] || typeMeta.notes; return `<button class="page-list-item" data-action="open-page" data-book-id="${escapeHtml(book.id)}" data-page-id="${escapeHtml(page.id)}"><span class="page-kind-icon kind-${escapeHtml(page.type)}">${icon(meta.icon, 18)}</span><span class="page-list-copy"><strong>${escapeHtml(page.title)}</strong><small>${escapeHtml(page.subtitle || meta.desc)}</small></span><span class="page-type-label">${meta.label}</span>${icon('arrow', 15)}</button>`; }).join('')}
+  <div class="page-list">${book.pages.map(page => { const meta = typeMeta[page.type] || typeMeta.notes; return `<button class="page-list-item" data-action="open-page" data-book-id="${escapeHtml(book.id)}" data-page-id="${escapeHtml(page.id)}"><span class="page-kind-icon kind-${escapeHtml(page.type)}">${renderPageSymbol(page,meta.icon,18)}</span><span class="page-list-copy"><strong>${escapeHtml(page.title)}</strong><small>${escapeHtml(page.subtitle || meta.desc)}</small></span><span class="page-type-label">${meta.label}</span>${icon('arrow', 15)}</button>`; }).join('')}
   ${book.pages.length === 0 ? `<div class="empty-pages"><span>✎</span><strong>Seu caderno está em branco.</strong><p>Adicione a primeira página para começar.</p></div>` : ''}</div></div></section>`;
 }
 
@@ -65,38 +68,12 @@ function renderPageDetail(state) {
   const page = getPage(book, view.pageId);
   if (!book || !page) { view.route = 'notebook'; return renderNotebookPage(state); }
   const meta = typeMeta[page.type] || typeMeta.notes;
-  const body = page.type === 'tracker' ? renderTrackerDemo(page) : page.type === 'finance' ? renderFinanceDemo() : page.type === 'reading' ? renderReadingDemo() : page.type === 'goals' ? renderGoalsDemo() : page.type === 'diary' ? renderDiaryDemo(page) : renderNotesDemo(page);
-  return `<div class="page-heading"><div><button class="back-link" data-action="open-notebook" data-id="${escapeHtml(book.id)}">${icon('back', 15)} ${escapeHtml(book.title)}</button><h1>${escapeHtml(page.title)}<em>.</em></h1><p>${escapeHtml(page.subtitle || meta.desc)}</p></div><span class="page-type-pill">${icon(meta.icon, 15)} ${meta.label}</span></div>
+  if (page.type === 'tracker') return '<div class="page-heading journal-page-heading"><div><button class="back-link" data-action="open-notebook" data-id="'+escapeHtml(book.id)+'">'+icon('back',15)+' '+escapeHtml(book.title)+'</button><span class="journal-page-context">'+renderPageSymbol(page,meta.icon,17)+' '+escapeHtml(page.title)+'</span></div></div>'+renderJournalPage(page,view.journal);
+  const body = page.type === 'finance' ? renderFinanceDemo() : page.type === 'reading' ? renderReadingDemo() : page.type === 'goals' ? renderGoalsDemo() : page.type === 'diary' ? renderDiaryDemo(page) : renderNotesDemo(page);
+  return `<div class="page-heading"><div><button class="back-link" data-action="open-notebook" data-id="${escapeHtml(book.id)}">${icon('back', 15)} ${escapeHtml(book.title)}</button><h1>${escapeHtml(page.title)}<em>.</em></h1><p>${escapeHtml(page.subtitle || meta.desc)}</p></div><span class="page-type-pill">${renderPageSymbol(page,meta.icon,15)} ${meta.label}</span></div>
   <section class="page-detail-card"><div class="paper-page-head"><span>TRACKER · ${escapeHtml(book.title.toUpperCase())}</span><span>${formatShortDate()}</span></div>${body}<div class="paper-page-foot">uma página de cada vez <span>♡</span></div></section>`;
 }
 
-function renderTrackerDemo(page) {
-  const definition = page.tracker || createTrackerDefinition();
-  const entries = page.trackerEntries || {};
-  const year = definition.year;
-  const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  const total = countTrackerDays(entries, year);
-  const headers = months.map((month, index) => `<th>${month}</th>`).join('');
-  const rows = Array.from({ length: 31 }, (_, dayIndex) => {
-    const day = dayIndex + 1;
-    return `<tr><th>${day}</th>${months.map((month, monthIndex) => {
-      const date = buildDateKey(year, monthIndex, day);
-      if (!date) return '<td class="matrix-cell-empty"></td>';
-      const entry = entries[date];
-      const chosen = (entry?.legendIds || []).map(id => [...definition.legends, ...(definition.archivedLegends || [])].find(item => item.id === id) || { label: 'Legenda arquivada', emoji: '•', color: '#a4afc1' });
-      const marked = Boolean(entry);
-      const background = chosen.length === 1 ? chosen[0].color : chosen.length > 1
-        ? `linear-gradient(135deg,${chosen.map((item,index) => `${item.color} ${index / chosen.length * 100}% ${(index + 1) / chosen.length * 100}%`).join(',')})`
-        : marked ? '#9cae9a' : '#f1f0ea';
-      const title = [chosen.map(item => item.label).join(', '), entry?.value != null ? String(entry.value) : '', entry?.note].filter(Boolean).join(' · ') || 'Sem registro';
-      return `<td><button class="matrix-cell ${marked ? 'is-marked' : ''}" style="--cell-color:${background}" data-action="edit-tracker-entry" data-date="${date}" aria-label="${day} de ${month} de ${year}: ${escapeHtml(title)}" aria-pressed="${marked ? 'true' : 'false'}" title="${escapeHtml(title)}">${chosen.length > 1 ? chosen.length : chosen[0]?.emoji || (marked ? '•' : '')}</button></td>`;
-    }).join('')}</tr>`;
-  }).join('');
-  return `<div class="tracker-demo-header"><div><span class="eyebrow">REGISTROS DO ANO</span><h2>${escapeHtml(page.title)}</h2><p class="tracker-summary">${total} dias com registros em ${year}</p></div><div class="tracker-toolbar"><button class="button button-soft button-small" data-action="tracker-year" data-delta="-1" aria-label="Ano anterior" ${year <= 1900 ? 'disabled' : ''}>‹</button><strong>${year}</strong><button class="button button-soft button-small" data-action="tracker-year" data-delta="1" aria-label="Próximo ano" ${year >= 2100 ? 'disabled' : ''}>›</button><button class="button button-primary button-small" data-action="edit-tracker-settings">Editar tracker</button></div></div>
-  <div class="matrix-scroll"><table class="year-matrix"><thead><tr><th>Dia</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div>
-  <div class="legend-row">${definition.legends.map(item => `<span><i style="--legend:${item.color}"></i>${escapeHtml(item.emoji)} ${escapeHtml(item.label)}</span>`).join('')}</div>
-  <p class="tracker-hint">Toque em qualquer dia para registrar uma ou mais opções, um valor e uma observação.</p>`;
-}
 function renderFinanceDemo() {
   return `<div class="finance-summary"><div><span>Disponível no mês</span><strong>R$ 2.480,00</strong><small>Exemplo de demonstração</small></div><div class="finance-meter"><span style="width:64%"></span></div><div class="finance-legend"><span>Entradas <strong>R$ 3.200</strong></span><span>Despesas <strong>R$ 720</strong></span></div></div><h3 class="subsection-title">Movimentações recentes</h3><div class="transaction-list"><div><span class="transaction-icon income">↙</span><span><strong>Salário</strong><small>Entrada · 05/12</small></span><b>+ R$ 3.200</b></div><div><span class="transaction-icon expense">↗</span><span><strong>Mercado</strong><small>Alimentação · 08/12</small></span><b>− R$ 280</b></div><div><span class="transaction-icon expense">↗</span><span><strong>Transporte</strong><small>Mobilidade · 10/12</small></span><b>− R$ 90</b></div></div><button class="button button-soft" data-action="show-toast" data-message="O módulo financeiro será desenvolvido na etapa de funcionalidades.">Abrir controle financeiro</button>`;
 }
@@ -143,7 +120,7 @@ function renderModal() {
   }
   if (modal.type === 'page') {
     const book = getNotebook(modal.bookId);
-    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">${escapeHtml(book?.title || 'CADERNO')}</span><h2 id="modal-title">Adicionar página</h2><p>Escolha que tipo de conteúdo deseja organizar.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close',17)}</button></div><form id="page-form" data-book-id="${escapeHtml(modal.bookId)}"><label class="form-field"><span>Nome da página</span><input name="title" required maxlength="90" placeholder="Ex.: Meu ano em hábitos"></label><div class="page-type-picker">${Object.entries(typeMeta).map(([type, meta]) => `<label><input type="radio" name="type" value="${type}" ${type === 'tracker' ? 'checked' : ''}><span>${icon(meta.icon,19)}<strong>${meta.label}</strong><small>${meta.desc}</small></span></label>`).join('')}</div><div class="modal-actions"><button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Criar página</button></div></form></section></div>`;
+    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">${escapeHtml(book?.title || 'CADERNO')}</span><h2 id="modal-title">Adicionar página</h2><p>Escolha que tipo de conteúdo deseja organizar.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close',17)}</button></div><form id="page-form" data-book-id="${escapeHtml(modal.bookId)}"><label class="form-field"><span>Nome da página</span><input name="title" required maxlength="90" placeholder="Ex.: Meu ano em hábitos"></label><label class="form-field"><span>Ícone da página</span><select name="pageSymbol">${symbolOptions('')}</select></label><div class="page-type-picker">${Object.entries(typeMeta).map(([type, meta]) => `<label><input type="radio" name="type" value="${type}" ${type === 'tracker' ? 'checked' : ''}><span>${icon(meta.icon,19)}<strong>${meta.label}</strong><small>${meta.desc}</small></span></label>`).join('')}</div><div class="modal-actions"><button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Criar página</button></div></form></section></div>`;
   }
   if (modal.type === 'add-object') {
     return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PERSONALIZE A MESA</span><h2>Adicionar objeto</h2><p>Escolha um detalhe para compor o ambiente.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div><div class="object-picker">${[{emoji:'🪴',label:'Vasinho'},{emoji:'🕯️',label:'Vela'},{emoji:'🖼️',label:'Fotografia'},{emoji:'✎',label:'Caneta'},{emoji:'☕',label:'Caneca'},{emoji:'✿',label:'Flor'}].map((item,index)=>`<button data-action="insert-object" data-emoji="${item.emoji}" data-label="${item.label}"><span>${item.emoji}</span><strong>${item.label}</strong></button>`).join('')}</div><div class="modal-actions"><button class="button button-ghost" data-action="close-modal">Fechar</button></div></section></div>`;
@@ -190,6 +167,8 @@ function renderModal() {
 }
 
 function render() {
+  const oldScroll=app.querySelector?.('.journal-paper-scroll');
+  const savedScroll=oldScroll?{page:oldScroll.dataset.page,left:oldScroll.scrollLeft,top:oldScroll.scrollTop}:null;
   const state = getState();
   const content = view.route === 'desk' ? renderDeskPage(state)
     : view.route === 'notebooks' ? renderLibraryPage(state)
@@ -208,11 +187,13 @@ function render() {
     <nav class="mobile-nav"><button data-action="navigate" data-route="desk" class="${view.route==='desk'?'active':''}">${icon('home',19)}<span>Mesa</span></button><button data-action="navigate" data-route="notebooks" class="${['notebooks','notebook','page'].includes(view.route)?'active':''}">${icon('books',19)}<span>Cadernos</span></button><button data-action="open-panel" data-panel="shelf">${icon('library',19)}<span>Livros</span></button><button data-action="open-settings">${icon('settings',19)}<span>Ajustes</span></button></nav>
     ${renderPanel()}${renderModal()}<div id="toast-root" class="toast-root" aria-live="polite"></div>
   </div>`;
+  const newScroll=app.querySelector?.('.journal-paper-scroll');
+  if(savedScroll&&newScroll&&newScroll.dataset.page===savedScroll.page){newScroll.scrollLeft=savedScroll.left;newScroll.scrollTop=savedScroll.top;}
 }
 
-function navigate(route) { view.route = route; view.notebookId = route === 'notebook' ? view.notebookId : null; view.pageId = null; view.panel = null; view.selectedObjectId = null; render(); }
-function openNotebook(id) { view.route = 'notebook'; view.notebookId = id; view.pageId = null; view.panel = null; render(); }
-function openPage(bookId, pageId) { view.route = 'page'; view.notebookId = bookId; view.pageId = pageId; view.panel = null; render(); }
+function navigate(route) { view.journal=null; view.route = route; view.notebookId = route === 'notebook' ? view.notebookId : null; view.pageId = null; view.panel = null; view.selectedObjectId = null; render(); }
+function openNotebook(id) { view.journal=null; view.route = 'notebook'; view.notebookId = id; view.pageId = null; view.panel = null; render(); }
+function openPage(bookId, pageId) { view.journal=null; view.route = 'page'; view.notebookId = bookId; view.pageId = pageId; view.panel = null; render(); }
 function closeModal() { view.modal = null; render(); }
 function downloadText(filename, text, type = 'application/json') {
   const blob = new Blob([text], { type }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
@@ -229,6 +210,7 @@ function addCustomObject(emoji, label) {
 
 function handleAction(button) {
   const action = button.dataset.action;
+  if(action?.startsWith('journal-')){handleJournalAction(button);return;}
   const id = button.dataset.id;
   if (action === 'navigate') navigate(button.dataset.route);
   else if (action === 'create-notebook') { view.modal = { type: 'notebook' }; render(); }
@@ -328,7 +310,7 @@ app.addEventListener('submit', (event) => {
   }
   if (event.target.id === 'page-form') {
     event.preventDefault(); const form = new FormData(event.target); const bookId = event.target.dataset.bookId;
-    const page = store.addPage(bookId, { title: form.get('title'), type: form.get('type'), subtitle: typeMeta[form.get('type')]?.desc || '' });
+    const page = store.addPage(bookId, { title: form.get('title'), type: form.get('type'), symbol: form.get('pageSymbol'), subtitle: typeMeta[form.get('type')]?.desc || '' });
     view.modal = null; openPage(bookId, page.id); showToast('Página criada.');
   }
   if (event.target.id === 'tracker-entry-form') {
@@ -385,6 +367,8 @@ app.addEventListener('input', (event) => {
   }, 450);
 });
 
+const handleJournalAction = createJournalEditor(app,{store,getPage,getNotebook,view,render,showToast});
+
 attachScenePointerInteractions(app, { store, getState, getNotebook, view, showToast, render });
 
 window.addEventListener('keydown', (event) => {
@@ -397,3 +381,4 @@ store.subscribe(() => {
 });
 
 render();
+
