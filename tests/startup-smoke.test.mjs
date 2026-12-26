@@ -47,6 +47,14 @@ test('main app performs an initial render with the expected workspace', async ()
     }
     click('open-page', { bookId: 'book-habits', pageId: 'page-habits-1' });
     assert.match(stubs.app.innerHTML, /journal-grid/);
+    click('journal-focus');
+    assert.match(stubs.app.innerHTML, /journal-grid-expanded/);
+    assert.match(stubs.app.innerHTML, /data-action="edit-tracker-entry"/);
+    click('journal-focus');
+    click('journal-grid-settings');
+    assert.match(stubs.app.innerHTML, /Largura das colunas/);
+    assert.match(stubs.app.innerHTML, /Espaço vertical/);
+    click('journal-toggle');
     assert.match(stubs.app.innerHTML, /data-action="edit-tracker-entry"/);
     click('journal-toggle');
     assert.match(stubs.app.innerHTML, /Concluir edição/);
@@ -59,3 +67,4 @@ test('main app performs an initial render with the expected workspace', async ()
     fs.rmSync(mainPath, { force: true });
   }
 });
+

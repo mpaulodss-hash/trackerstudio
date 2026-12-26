@@ -29,11 +29,38 @@ export function renderPageSymbol(page, defaultIcon, size=18) {
 }
 export const symbolOptions = selected => PAGE_SYMBOLS.map(([symbol, label]) => '<option value="' + esc(symbol) + '"' + (normalizePageSymbol(selected) === symbol ? ' selected' : '') + '>' + esc(symbol ? symbol + '  ' + label : label) + '</option>').join('');
 
+export const PAPER_WIDTH = 1000;
+export const PAPER_HEIGHT = PAPER_WIDTH * 10 / 7;
+export const GRID_COLS = 13, GRID_ROWS = 32;
+// Units are pixels on a virtual 1000px-wide sheet; the rendered page scales proportionally.
+export function gridMetrics(grid) {
+  const g=grid||{w:46.5,h:79.5,gapX:0,gapY:0};
+  const gapX=Number(g.gapX)||0,gapY=Number(g.gapY)||0;
+  return {
+    colWidth:(Number(g.w)*PAPER_WIDTH/100-(GRID_COLS-1)*gapX)/GRID_COLS,
+    rowHeight:(Number(g.h)*PAPER_HEIGHT/100-(GRID_ROWS-1)*gapY)/GRID_ROWS,
+    gapX,gapY
+  };
+}
+export function resizeGrid(grid,patch={}) {
+  const m=gridMetrics(grid);
+  // When only the spacing changes, limit that spacing rather than shrinking the cells unintentionally.
+  const limitX=patch.gapX!=null&&patch.colWidth==null?Math.min(16,Math.max(0,(PAPER_WIDTH-m.colWidth*GRID_COLS)/(GRID_COLS-1))):16;
+  const limitY=patch.gapY!=null&&patch.rowHeight==null?Math.min(16,Math.max(0,(PAPER_HEIGHT-m.rowHeight*GRID_ROWS)/(GRID_ROWS-1))):16;
+  const gapX=clamp(patch.gapX??m.gapX,0,limitX,0),gapY=clamp(patch.gapY??m.gapY,0,limitY,0);
+  const maxCol=(PAPER_WIDTH-(GRID_COLS-1)*gapX)/GRID_COLS;
+  const maxRow=(PAPER_HEIGHT-(GRID_ROWS-1)*gapY)/GRID_ROWS;
+  const colWidth=clamp(patch.colWidth??m.colWidth,12,maxCol,m.colWidth);
+  const rowHeight=clamp(patch.rowHeight??m.rowHeight,12,maxRow,m.rowHeight);
+  const w=(colWidth*GRID_COLS+gapX*(GRID_COLS-1))*100/PAPER_WIDTH;
+  const h=(rowHeight*GRID_ROWS+gapY*(GRID_ROWS-1))*100/PAPER_HEIGHT;
+  return normalizeJournalObject({...grid,w,h,gapX,gapY});
+}
 export function defaultJournalLayout() {
   return { version: 1, paper: 'dots', background: '#fffdf7', ink: '#403b38', fill: 'split', showSymbols: false, legendMode: 'group',
     objects: [
       { id: 'title', kind: 'title', x: 6, y: 3.7, w: 88, h: 8.5, font: 'lettering', size: 8.2, color: '#38322f', align: 'center', rotation: 0, opacity: 1 },
-      { id: 'grid', kind: 'grid', x: 5, y: 14, w: 46.5, h: 79.5, rotation: 0, opacity: 1 },
+      { id: 'grid', kind: 'grid', x: 5, y: 14, w: 46.5, h: 79.5, gapX: 0, gapY: 0, rotation: 0, opacity: 1 },
       { id: 'legend', kind: 'legend', x: 57, y: 18, w: 37, h: 42, font: 'mono', size: 2.2, color: '#403b38', align: 'left', rotation: 0, opacity: 1 },
       { id: 'botanical-first', kind: 'sticker', sticker: 'botanical', x: 61, y: 68, w: 27, h: 22, color: '#8b9b7d', rotation: 0, opacity: .92 }
     ]
@@ -43,10 +70,14 @@ export function normalizeJournalObject(raw, fallback = {}) {
   if (!raw || !KINDS.has(raw.kind)) return null;
   const kind = raw.kind, required = CORE_IDS.includes(kind);
   const id = required ? kind : !CORE_IDS.includes(raw.id) && /^[a-zA-Z0-9_-]{1,90}$/.test(String(raw.id || '')) ? String(raw.id) : uid();
-  const minW = kind === 'grid' ? 22 : kind === 'legend' ? 14 : 5, minH = kind === 'grid' ? 36 : kind === 'legend' ? 8 : 4;
+  const minW = kind === 'grid' ? 15.6 : kind === 'legend' ? 14 : 5, minH = kind === 'grid' ? (32*12*100/PAPER_HEIGHT) : kind === 'legend' ? 8 : 4;
   const w = clamp(raw.w, minW, 100, fallback.w ?? 28), h = clamp(raw.h, minH, 100, fallback.h ?? 15);
   const o = { id, kind, w, h, x: clamp(raw.x, 0, 100-w, Math.min(55,100-w)), y: clamp(raw.y, 0, 100-h, Math.min(55,100-h)),
     rotation: kind === 'grid' ? 0 : clamp(raw.rotation,-180,180,0), opacity: required ? 1 : clamp(raw.opacity,.1,1,1) };
+  if (kind === 'grid') {
+    o.gapX = clamp(raw.gapX, 0, Math.min(16, Math.max(0,(w*10-13*12)/12)), 0);
+    o.gapY = clamp(raw.gapY, 0, Math.min(16, Math.max(0,(h*PAPER_HEIGHT/100-32*12)/31)), 0);
+  }
   if (['title','text','legend','legend-item'].includes(kind)) {
     o.font = member(raw.font, JOURNAL_FONTS, fallback.font ?? 'lettering');
     o.size = clamp(raw.size,1.3,14,fallback.size ?? 4);
@@ -153,7 +184,7 @@ function visibleObjects(layout,page){
   return layout.objects.filter(o=>o.kind!=='legend'&&(o.kind!=='legend-item'||ids.has(o.legendId)));
 }
 const monthLetters=['J','F','M','A','M','J','J','A','S','O','N','D'], monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-export function renderJournalGrid(page, layout, editing) {
+export function renderJournalGrid(page, layout, editing, expanded = false) {
   const d=page.tracker || createTrackerDefinition(), all=[...d.legends,...(d.archivedLegends || [])], entries=page.trackerEntries || {};
   const heads=monthLetters.map((m,i)=>'<div class="journal-grid-head" title="'+monthNames[i]+'">'+m+'</div>').join('');
   const cells=Array.from({length:31},(_,i)=>{
@@ -169,7 +200,9 @@ export function renderJournalGrid(page, layout, editing) {
        '<button type="button" class="journal-pixel" data-action="edit-tracker-entry" data-date="'+date+'" style="--pixel:'+fill+'" aria-label="'+accessible+'" title="'+accessible+'" aria-pressed="'+Boolean(entry)+'">'+overlay+'</button>';
     }).join('');
   }).join('');
-  return '<div class="journal-grid"><span></span>'+heads+cells+'</div>';
+  const g=normalizeJournalObject(layout.objects?.find(o=>o.id==='grid')||defaultJournalLayout().objects[1]);
+  const gapX=expanded?2:g.gapX, gapY=expanded?2:g.gapY;
+  return '<div class="journal-grid'+(expanded?' journal-grid-expanded':'')+'" data-gap-x="'+(gapX>0)+'" data-gap-y="'+(gapY>0)+'" style="--cell-gap-x:'+(gapX/10)+'cqw;--cell-gap-y:'+(gapY/10)+'cqw"><span class="journal-grid-corner"></span>'+heads+cells+'</div>';
 }
 const strokeArt = {
   botanical: '<path d="M51 91C50 63 53 32 49 12M50 69C35 58 26 42 16 35M52 61C64 49 80 42 83 27M49 44C38 33 29 21 31 12M50 35C57 22 65 13 77 10"/><path d="M50 69C36 73 17 56 16 35C35 40 48 52 50 69ZM52 61C56 41 68 26 83 27C84 45 67 59 52 61ZM49 44C33 36 25 22 31 12C45 19 51 30 49 44ZM50 35C49 18 61 9 77 10C73 24 63 33 50 35Z"/><path d="M49 13C37 7 41 0 49 5C57 0 62 7 49 13Z"/>',
@@ -210,19 +243,29 @@ function inspector(page,layout,state){
   if(o.kind==='title'||o.kind==='text') settings+=field('text',o.kind==='title'?'Título da página':'Seu texto','<textarea rows="2" maxlength="'+(o.kind==='title'?90:500)+'" data-journal-field="text">'+esc(o.kind==='title'?page.title:o.text)+'</textarea>');
   if(text) settings+=field('font','Fonte',select('font',JOURNAL_FONTS,o.font))+field('size','Tamanho',input('size',o.size,1.3,14,.2))+field('color','Cor',colorInput('color',o.color))+field('align','Alinhamento',select('align',{left:'Esquerda',center:'Centro',right:'Direita'},o.align));
   if(o.kind==='sticker')settings+=field('sticker','Desenho',select('sticker',STICKERS,o.sticker))+field('color','Cor',colorInput('color',o.color));
+  if(o.kind==='grid'){
+    const m=gridMetrics(o),r=n=>Math.round(n*10)/10;
+    settings+='<div class="journal-grid-controls"><p>Controle cada quadrado de forma independente. Os valores são em pixels na folha a 100%.</p><div class="journal-field-grid">'+
+      field('colWidth','Largura das colunas (px)',input('colWidth',r(m.colWidth),12,76,.1))+
+      field('rowHeight','Altura das linhas (px)',input('rowHeight',r(m.rowHeight),12,44,.1))+
+      field('gapX','Espaço horizontal (px)',input('gapX',r(m.gapX),0,16,.1))+
+      field('gapY','Espaço vertical (px)',input('gapY',r(m.gapY),0,16,.1))+'</div>'+
+      '<p>O conteúdo e as marcações são preservados ao redimensionar a tabela.</p></div>';
+  }
   if(o.kind==='image')settings+=field('alt','Descrição da imagem','<input data-journal-field="alt" maxlength="100" value="'+esc(o.alt)+'">');
-  return '<aside class="journal-inspector"><div class="journal-inspector-section"><h3>Papel &amp; estilo</h3>'+field('symbol','Ícone da página','<select data-journal-field="symbol">'+symbolOptions(page.symbol)+'</select>')+field('paper','Textura',select('paper',JOURNAL_PAPERS,layout.paper))+field('background','Cor do papel',colorInput('background',layout.background))+field('ink','Cor da tabela',colorInput('ink',layout.ink))+field('fill','Múltiplas cores',select('fill',JOURNAL_FILLS,layout.fill))+field('legendMode','Posição das legendas',select('legendMode',{group:'Juntas em um bloco',individual:'Cada legenda separada'},layout.legendMode))+'<label class="journal-check"><input type="checkbox" data-journal-field="showSymbols" '+(layout.showSymbols?'checked':'')+'> Mostrar também símbolos das legendas de cor</label></div><div class="journal-inspector-section"><h3>Camadas</h3><select data-journal-field="layer" aria-label="Selecionar camada">'+visible.map(i=>'<option value="'+esc(i.id)+'" '+(i.id===o.id?'selected':'')+'>'+esc(lbl[i.kind]+(i.kind==='text'?' · '+i.text.slice(0,20):i.kind==='sticker'?' · '+STICKERS[i.sticker]:i.kind==='legend-item'?' · '+(pageLegends(page).find(l=>l.id===i.legendId)?.label||'') :''))+'</option>').join('')+'</select><h4>'+lbl[o.kind]+'</h4>'+settings+'<div class="journal-field-grid">'+field('x','X (%)',input('x',Math.round(o.x*10)/10,0,100,.5))+field('y','Y (%)',input('y',Math.round(o.y*10)/10,0,100,.5))+field('w','Largura (%)',input('w',Math.round(o.w*10)/10,5,100,.5))+field('h','Altura (%)',input('h',Math.round(o.h*10)/10,4,100,.5))+'</div>'+ (o.kind!=='grid'?field('rotation','Giro (°)',input('rotation',o.rotation,-180,180)): '')+(!core?field('opacity','Opacidade (%)',input('opacity',Math.round(o.opacity*100),10,100)): '')+'<div class="journal-actions">'+btn('journal-front','Trazer à frente')+btn('journal-back','Enviar atrás')+(!core?btn('journal-duplicate','Duplicar')+btn('journal-delete','Excluir'):'')+'</div></div></aside>';
+  return '<aside class="journal-inspector'+(o.kind==='grid'?' is-grid-selected':'')+'"><div class="journal-inspector-section"><h3>Papel &amp; estilo</h3>'+field('symbol','Ícone da página','<select data-journal-field="symbol">'+symbolOptions(page.symbol)+'</select>')+field('paper','Textura',select('paper',JOURNAL_PAPERS,layout.paper))+field('background','Cor do papel',colorInput('background',layout.background))+field('ink','Cor da tabela',colorInput('ink',layout.ink))+field('fill','Múltiplas cores',select('fill',JOURNAL_FILLS,layout.fill))+field('legendMode','Posição das legendas',select('legendMode',{group:'Juntas em um bloco',individual:'Cada legenda separada'},layout.legendMode))+'<label class="journal-check"><input type="checkbox" data-journal-field="showSymbols" '+(layout.showSymbols?'checked':'')+'> Mostrar também símbolos das legendas de cor</label></div><div class="journal-inspector-section"><h3>Camadas</h3><select data-journal-field="layer" aria-label="Selecionar camada">'+visible.map(i=>'<option value="'+esc(i.id)+'" '+(i.id===o.id?'selected':'')+'>'+esc(lbl[i.kind]+(i.kind==='text'?' · '+i.text.slice(0,20):i.kind==='sticker'?' · '+STICKERS[i.sticker]:i.kind==='legend-item'?' · '+(pageLegends(page).find(l=>l.id===i.legendId)?.label||'') :''))+'</option>').join('')+'</select><h4>'+lbl[o.kind]+'</h4>'+settings+'<div class="journal-field-grid">'+field('x','X (%)',input('x',Math.round(o.x*10)/10,0,100,.5))+field('y','Y (%)',input('y',Math.round(o.y*10)/10,0,100,.5))+field('w','Largura (%)',input('w',Math.round(o.w*10)/10,5,100,.5))+field('h','Altura (%)',input('h',Math.round(o.h*10)/10,4,100,.5))+'</div>'+ (o.kind!=='grid'?field('rotation','Giro (°)',input('rotation',o.rotation,-180,180)): '')+(!core?field('opacity','Opacidade (%)',input('opacity',Math.round(o.opacity*100),10,100)): '')+'<div class="journal-actions">'+btn('journal-front','Trazer à frente')+btn('journal-back','Enviar atrás')+(!core?btn('journal-duplicate','Duplicar')+btn('journal-delete','Excluir'):'')+'</div></div></aside>';
 }
 export function renderJournalPage(page,state={}) {
   state=state||{};
-  const d=page.tracker||createTrackerDefinition(), l=ensureLegendItems(normalizeJournalLayout(page.journal),page), editing=!!state.editing, selected=state.selected||'title', year=d.year;
-  return '<section class="journal-workspace"><div class="journal-toolbar"><div class="journal-year">'+btn('tracker-year','‹','data-delta="-1" aria-label="Ano anterior"'+(year<=1900?' disabled':''))+'<strong>'+year+'</strong>'+btn('tracker-year','›','data-delta="1" aria-label="Próximo ano"'+(year>=2100?' disabled':''))+'<small>'+countTrackerDays(page.trackerEntries,year)+' dias registrados</small></div><div class="journal-actions">'+btn('edit-tracker-settings','Configurar registros')+btn('journal-zoom',state.zoom?'Ajustar à tela':'Ampliar')+btn('journal-toggle',editing?'✓ Concluir edição':'✎ Personalizar página','data-emphasis="true"')+'</div></div>'+
+  const d=page.tracker||createTrackerDefinition(), l=ensureLegendItems(normalizeJournalLayout(page.journal),page), editing=!!state.editing, selected=state.selected||'title', year=d.year, zoom=state.zoom!==false, focused=!!state.focusGrid&&!editing;
+  return '<section class="journal-workspace"><div class="journal-toolbar"><div class="journal-year">'+btn('tracker-year','‹','data-delta="-1" aria-label="Ano anterior"'+(year<=1900?' disabled':''))+'<strong>'+year+'</strong>'+btn('tracker-year','›','data-delta="1" aria-label="Próximo ano"'+(year>=2100?' disabled':''))+'<small>'+countTrackerDays(page.trackerEntries,year)+' dias registrados</small></div><div class="journal-actions">'+btn('edit-tracker-settings','Configurar registros')+(!editing?btn('journal-focus',focused?'Voltar à folha':'Marcar dias · ampliado','data-emphasis="true"'):'')+(!focused?btn('journal-zoom',zoom?'Ver folha inteira':'Ampliar folha'):'')+(!editing?btn('journal-grid-settings','Ajustar tabela'):'')+btn('journal-toggle',editing?'✓ Concluir edição':'✎ Personalizar página',editing?'data-emphasis="true"':'')+'</div></div>'+
   (editing?'<div class="journal-tool-strip">'+btn('journal-new-text','＋ Texto')+btn('journal-new-sticker','＋ Adesivo')+btn('journal-image','＋ Imagem')+'<input hidden id="journal-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif">'+btn('journal-undo','↶ Desfazer',state.undo?.length?'':'disabled')+btn('journal-redo','↷ Refazer',state.redo?.length?'':'disabled')+'<span>Arraste os elementos ou use os controles para posicioná-los.</span></div>':'<p class="journal-read-hint">Toque em um quadradinho para registrar o dia. Personalize a folha quando quiser.</p>')+
-  '<div class="journal-layout '+(editing?'is-editing':'')+'"><div class="journal-paper-scroll" data-page="'+esc(page.id)+'"><div class="journal-paper paper-'+l.paper+(state.zoom?' is-zoomed':'')+'" style="--paper:'+l.background+';--ink:'+l.ink+'">'+visibleObjects(l,page).map(o=>renderObject(o,page,l,editing,selected)).join('')+'</div></div>'+(editing?inspector(page,l,{...state,selected}):'')+'</div><p class="journal-read-hint">A página e os registros são salvos neste aparelho.</p></section>';
+  (focused?'<div class="journal-focus-view"><h2>Seu ano, no seu ritmo</h2><p>Quadrados maiores para registrar com facilidade. Arraste para percorrer a tabela; este modo não muda a estética da folha.</p><div class="journal-paper-scroll journal-focus-scroll" data-page="'+esc(page.id)+':focus" style="--paper:'+l.background+';--ink:'+l.ink+'">'+renderJournalGrid(page,l,false,true)+'</div></div>':
+  '<div class="journal-layout '+(editing?'is-editing'+(selected==='grid'?' is-grid-editing':''):'')+'"><div class="journal-paper-scroll" data-page="'+esc(page.id)+'"><div class="journal-paper paper-'+l.paper+(zoom?' is-zoomed':'')+'" style="--paper:'+l.background+';--ink:'+l.ink+'">'+visibleObjects(l,page).map(o=>renderObject(o,page,l,editing,selected)).join('')+'</div></div>'+(editing?inspector(page,l,{...state,selected}):'')+'</div>')+'<p class="journal-read-hint">A página e os registros são salvos neste aparelho.</p></section>';
 }
 
 export function createJournalEditor(app,{getPage,getNotebook,store,view,render,showToast}) {
-  const state=()=>view.journal||(view.journal={editing:false,selected:'title',zoom:false,undo:[],redo:[]});
+  const state=()=>view.journal||(view.journal={editing:false,selected:'title',zoom:true,focusGrid:false,undo:[],redo:[]});
   const current=()=>{const book=getNotebook(view.notebookId);const page=getPage(book,view.pageId);return page?.type==='tracker'?{book,page,layout:ensureLegendItems(normalizeJournalLayout(page.journal),page)}:null;};
   const snapshot=c=>({layout:normalizeJournalLayout(c.page.journal),title:c.page.title,symbol:c.page.symbol||''});
   function save(c,layout,patch={},history=true){
@@ -236,8 +279,10 @@ export function createJournalEditor(app,{getPage,getNotebook,store,view,render,s
   function handler(button){
     const s=state(), c=current(), a=button.dataset.action;
     if(!c)return;
-    if(a==='journal-toggle'){s.editing=!s.editing;s.selected='title';render();return;}
-    if(a==='journal-zoom'){s.zoom=!s.zoom;render();return;}
+    if(a==='journal-toggle'){s.editing=!s.editing;s.selected='title';s.focusGrid=false;s.zoom=!s.editing;render();return;}
+    if(a==='journal-grid-settings'){s.editing=true;s.selected='grid';s.focusGrid=false;s.zoom=false;render();return;}
+    if(a==='journal-focus'&&!s.editing){s.focusGrid=!s.focusGrid;render();return;}
+    if(a==='journal-zoom'){s.zoom=s.zoom===false;render();return;}
     if(!s.editing)return;
     if(a==='journal-image'){app.querySelector('#journal-image-file')?.click();return;}
     if(a==='journal-undo'||a==='journal-redo'){
@@ -281,6 +326,11 @@ export function createJournalEditor(app,{getPage,getNotebook,store,view,render,s
     if(key==='symbol'){save(c,l,{symbol:normalizePageSymbol(val)});return;}
     if(['paper','background','ink','fill','showSymbols','legendMode'].includes(key)){l[key]=val;if(key==='legendMode'){s.selected='title';ensureLegendItems(l,c.page);}save(c,l);return;}
     const o=l.objects.find(i=>i.id===s.selected)||l.objects[0];
+    if(o.kind==='grid'&&['colWidth','rowHeight','gapX','gapY'].includes(key)){
+      if(val==='')return;
+      l.objects=l.objects.map(i=>i.id===o.id?resizeGrid(o,{[key]:Number(val)}):i);
+      save(c,l);return;
+    }
     if(key==='text'&&o.kind==='title'){save(c,l,{title:txt(val,90).trim()||'Minha página'});return;}
     if(['x','y','w','h','rotation','size','opacity'].includes(key)&&val==='')return;
     if(key==='opacity')o.opacity=Number(val)/100;
@@ -333,3 +383,4 @@ async function prepareImage(file){
     throw new Error('A imagem é grande demais. Experimente uma foto menor.');
   }finally{URL.revokeObjectURL(url);}
 }
+

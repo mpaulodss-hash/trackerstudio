@@ -57,7 +57,7 @@ function renderNotebookPage(state) {
   const book = getNotebook(view.notebookId);
   if (!book) { view.route = 'notebooks'; return renderLibraryPage(state); }
   return `<div class="page-heading notebook-heading"><div><button class="back-link" data-action="navigate" data-route="notebooks">${icon('back', 15)} Todos os cadernos</button><h1>${escapeHtml(book.title)}<em>.</em></h1><p>${escapeHtml(book.subtitle || 'Seu espaço para criar e registrar.')}</p></div><button class="button button-soft" data-action="edit-notebook" data-id="${escapeHtml(book.id)}">${icon('edit', 16)} Personalizar</button></div>
-  <section class="notebook-open-layout"><div class="notebook-cover-large" style="--cover:${escapeHtml(book.cover)}"><div class="large-cover-top">TRACKER · CADERNO PESSOAL</div><div class="large-cover-center"><span>${escapeHtml(book.emoji)}</span><h2>${escapeHtml(book.title)}</h2><p>${escapeHtml(book.subtitle)}</p></div><div class="large-cover-bottom">${escapeHtml(book.category)} <span>♡</span></div></div>
+  <section class="notebook-open-layout"><div class="notebook-cover-large book-cover--${escapeHtml(book.coverStyle)}" style="--cover:${escapeHtml(book.cover)}"><div class="large-cover-top">TRACKER · CADERNO PESSOAL</div><div class="large-cover-center"><span>${escapeHtml(book.emoji)}</span><h2>${escapeHtml(book.title)}</h2><p>${escapeHtml(book.subtitle)}</p></div><div class="large-cover-bottom">${escapeHtml(book.category)} <span>♡</span></div></div>
   <div class="notebook-pages-panel"><div class="section-header"><div><span class="eyebrow">CONTEÚDO</span><h2>Suas páginas</h2></div><button class="button button-primary button-small" data-action="create-page" data-id="${escapeHtml(book.id)}">${icon('plus', 15)} Adicionar página</button></div>
   <div class="page-list">${book.pages.map(page => { const meta = typeMeta[page.type] || typeMeta.notes; return `<button class="page-list-item" data-action="open-page" data-book-id="${escapeHtml(book.id)}" data-page-id="${escapeHtml(page.id)}"><span class="page-kind-icon kind-${escapeHtml(page.type)}">${renderPageSymbol(page,meta.icon,18)}</span><span class="page-list-copy"><strong>${escapeHtml(page.title)}</strong><small>${escapeHtml(page.subtitle || meta.desc)}</small></span><span class="page-type-label">${meta.label}</span>${icon('arrow', 15)}</button>`; }).join('')}
   ${book.pages.length === 0 ? `<div class="empty-pages"><span>✎</span><strong>Seu caderno está em branco.</strong><p>Adicione a primeira página para começar.</p></div>` : ''}</div></div></section>`;
@@ -382,4 +382,5 @@ store.subscribe(() => {
 });
 
 render();
+
 

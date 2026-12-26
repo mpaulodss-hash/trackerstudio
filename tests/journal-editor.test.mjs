@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore, STORAGE_KEY } from '../src/core/store.js';
-import { normalizeJournalLayout, normalizeJournalObject, defaultJournalLayout, normalizePageSymbol, createJournalEditor, renderJournalGrid, renderJournalPage, renderPageSymbol, ensureLegendItems, cellFill, composeCell, renderLegendMark } from '../src/features/journal-editor.js';
+import { normalizeJournalLayout, normalizeJournalObject, defaultJournalLayout, normalizePageSymbol, createJournalEditor, renderJournalGrid, renderJournalPage, renderPageSymbol, ensureLegendItems, cellFill, composeCell, renderLegendMark, gridMetrics, resizeGrid } from '../src/features/journal-editor.js';
 import { createTrackerDefinition } from '../src/features/tracker-engine.js';
 
 const bookId='book-habits', pageId='page-habits-1', date='2026-01-02';
@@ -151,4 +151,66 @@ test('legend presentation is migrated safely and persists after edits, archive, 
   assert.equal(archived.display,'emoji');assert.equal(archived.symbolColor,'#663399');assert.equal(archived.tintSymbol,false);
   assert.deepEqual(p.trackerEntries[date].legendIds,['done','dream']);
   const other=createStore(memoryStorage());other.importJSON(s.exportJSON());assert.equal(getPage(other).tracker.archivedLegends.find(l=>l.id==='dream').display,'emoji');
+});
+
+
+
+test('grid column width, row height and both spacings are adjustable independently',()=>{
+  const original=defaultJournalLayout().objects.find(o=>o.id==='grid');
+  const before=gridMetrics(original);
+  const widened=resizeGrid(original,{colWidth:42});
+  const wide=gridMetrics(widened);
+  assert.ok(Math.abs(wide.colWidth-42)<.01);
+  assert.ok(Math.abs(wide.rowHeight-before.rowHeight)<.01);
+  const tall=resizeGrid(widened,{rowHeight:38});
+  const spaced=resizeGrid(tall,{gapX:3,gapY:2});
+  const m=gridMetrics(spaced);
+  assert.ok(Math.abs(m.colWidth-42)<.01);
+  assert.ok(Math.abs(m.rowHeight-38)<.01);
+  assert.equal(m.gapX,3);assert.equal(m.gapY,2);
+  assert.ok(spaced.x+spaced.w<=100.0001&&spaced.y+spaced.h<=100.0001);
+  const huge=resizeGrid(spaced,{colWidth:999,rowHeight:999,gapX:99,gapY:99});
+  assert.ok(huge.w<=100&&huge.h<=100);
+  assert.ok(gridMetrics(huge).colWidth>=12&&gridMetrics(huge).rowHeight>=12);
+});
+test('month initials appear in both views, accessible full month names remain, focus mode keeps registration',()=>{
+  const p={id:'p',title:'Meu ano',tracker:createTrackerDefinition({year:2026}),journal:defaultJournalLayout(),trackerEntries:{'2026-01-02':{legendIds:['done'],note:'preservar'}}};
+  const html=renderJournalGrid(p,p.journal,false);
+  const initials=[...html.matchAll(/class="journal-grid-head" title="[^"]+">([^<]+)<\/div>/g)].map(m=>m[1]).join('');
+  assert.equal(initials,'JFMAMJJASOND');
+  assert.match(html,/title="Fevereiro">F<\/div>/);
+  assert.match(html,/2 de Janeiro de 2026: Concluído/);
+  const focus=renderJournalPage(p,{focusGrid:true,editing:false});
+  assert.match(focus,/journal-grid-expanded/);
+  assert.match(focus,/data-date="2026-01-02"/);
+  assert.match(focus,/Voltar à folha/);
+  assert.doesNotMatch(focus,/data-journal-id="grid"/);
+  const paper=renderJournalPage(p,{focusGrid:false,editing:false});
+  assert.match(paper,/is-zoomed/);assert.match(paper,/Marcar dias · ampliado/);
+  assert.match(paper,/Ajustar tabela/);
+  assert.match(renderJournalPage(p,{editing:true,selected:'grid',zoom:false}),/Largura das colunas \(px\)/);
+});
+test('grid inspector controls persist dimensions and spacing without changing day records or other layers',async()=>{
+  const mem=memoryStorage();let s=createStore(mem);
+  const handlers={};const app={addEventListener:(k,f)=>{handlers[k]=f;}};
+  const view={notebookId:bookId,pageId,journal:null};
+  const getBook=id=>s.getState().notebooks.find(b=>b.id===id),getP=(b,id)=>b?.pages.find(p=>p.id===id);
+  const action=createJournalEditor(app,{getNotebook:getBook,getPage:getP,store:s,view,render(){},showToast:v=>{throw Error(v)}});
+  const click=name=>action({dataset:{action:name}});
+  const change=async(key,value)=>handlers.change({target:{dataset:{journalField:key},value:String(value)}});
+  s.setTrackerEntry(bookId,pageId,date,{legendIds:['done','rest'],value:7,note:'preservar'});
+  const before=getPage(s).trackerEntries, beforeTitle=getPage(s).journal.objects.find(o=>o.id==='title');
+  click('journal-grid-settings');assert.equal(view.journal.selected,'grid');assert.equal(view.journal.editing,true);
+  await change('colWidth',43);await change('rowHeight',38);await change('gapX',2);await change('gapY',3);
+  let grid=getPage(s).journal.objects.find(o=>o.id==='grid');
+  assert.equal(Math.round(gridMetrics(grid).colWidth),43);assert.equal(Math.round(gridMetrics(grid).rowHeight),38);
+  assert.equal(grid.gapX,2);assert.equal(grid.gapY,3);
+  click('journal-undo');assert.equal(getPage(s).journal.objects.find(o=>o.id==='grid').gapY,0);
+  click('journal-redo');assert.equal(getPage(s).journal.objects.find(o=>o.id==='grid').gapY,3);
+  click('journal-toggle');click('journal-focus');assert.equal(view.journal.focusGrid,true);
+  s=createStore(mem);
+  grid=getPage(s).journal.objects.find(o=>o.id==='grid');
+  assert.equal(grid.gapX,2);assert.equal(grid.gapY,3);
+  assert.deepEqual(getPage(s).trackerEntries,before);
+  assert.deepEqual(getPage(s).journal.objects.find(o=>o.id==='title'),beforeTitle);
 });

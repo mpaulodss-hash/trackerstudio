@@ -35,3 +35,13 @@ Esta é a versão web de desenvolvimento, a partir do motor real de trackers val
 - [Year in Pixels — Silk + Sonder](https://www.silkandsonder.com/blogs/news/how-to-create-use-a-year-in-pixels-page): espaços e cores de uma página anual.
 - [My Year in Pixels — Little Cozy Moments](https://littlecozymoments.com/free-my-year-in-pixels-bullet-journal-printable/): aparência de folha A5 para diário criativo.
 As referências orientam a composição, sem reutilizar imagens ou copiar um layout comercial literalmente.
+
+
+## Próxima evolução visual: o caderno é um objeto, não um cartão
+A referência principal da cena clean em semi-3D é o ambiente com mesa de madeira clara, luz natural, molduras botânicas, plantas, estante e janela. A referência pastel dos cadernos complementa a direção com capas de tecido, estampas, lombadas, páginas com espessura e elásticos. Evitar copiar o excesso de cartões de uma interface de dashboard. Usar profundidade discreta, sombras naturais, materiais e cores quentes, sem sacrificar legibilidade.
+
+- **Primeiro passe:** capas e páginas com volumes, textura, papel marfim, sombras suaves, tipografia e alvos maiores, consistentes na mesa, biblioteca e caderno aberto. O conteúdo continua acessível e editável.
+- **Editor de capas (próxima etapa):** reutilizar a lógica do editor da folha em uma superfície de capa, com título, fontes, padrões, cor, imagem, adesivos e desenho; espessura/lombada/tipo de encadernação como escolhas separadas. O usuário define a combinação; a mesma capa aparece em todos os contextos.
+- **Caderno aberto:** transição delicada ao abrir e fechar, índice/páginas com marcadores, possibilidade de arrumar, renomear e reordenar páginas. Um clique/toque abre cada página; modo de edição permanece claramente separado.
+- **Mesa semi-3D:** manter a perspectiva em primeira pessoa, materiais naturais e uma iluminação coerente com a referência. Cadernos realmente pousados na mesa, decoração escolhida pelo usuário; nenhum efeito obrigatório que atrapalhe a acessibilidade ou o desempenho em Android. Priorizar recursos offline.
+- **Grade acessível:** escala da folha a 100% e visão ajustada coexistem com modo de marcação ampliado (área de toque de pelo menos 44px), sem alterar o desenho salvo. Cada coluna, linha e espaço é ajustável separadamente. Cabeçalhos de meses por inicial, nomes completos nos rótulos acessíveis.
