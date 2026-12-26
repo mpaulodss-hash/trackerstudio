@@ -2,6 +2,8 @@ import { createTrackerDefinition, normalizeTrackerDefinition, normalizeTrackerEn
 
 import { normalizeJournalLayout, normalizePageSymbol, layoutImageChars, JOURNAL_IMAGE_BUDGET } from '../features/journal-editor.js';
 
+import { normalizeCoverDesign } from '../ui/notebook-art.js';
+
 export const STORAGE_KEY = 'tracker-studio:prototype:v1';
 export const SCHEMA_VERSION = 1;
 
@@ -43,10 +45,10 @@ export function createDefaultState(now = new Date()) {
   ];
 
   const sceneObjects = {
-    diary: { id: 'diary', type: 'notebook', notebookId: 'book-diary', x: 31, y: 58, scale: 1, rotation: -7, visible: true },
-    habits: { id: 'habits', type: 'notebook', notebookId: 'book-habits', x: 45, y: 56, scale: 1, rotation: 2, visible: true },
-    finances: { id: 'finances', type: 'notebook', notebookId: 'book-finances', x: 59, y: 58, scale: 1, rotation: 6, visible: true },
-    reading: { id: 'reading', type: 'notebook', notebookId: 'book-reading', x: 73, y: 56, scale: 1, rotation: 11, visible: true },
+    diary: { id: 'diary', type: 'notebook', notebookId: 'book-diary', x: 31, y: 76, scale: 1, rotation: -7, visible: true },
+    habits: { id: 'habits', type: 'notebook', notebookId: 'book-habits', x: 45, y: 74, scale: 1, rotation: 2, visible: true },
+    finances: { id: 'finances', type: 'notebook', notebookId: 'book-finances', x: 59, y: 76, scale: 1, rotation: 6, visible: true },
+    reading: { id: 'reading', type: 'notebook', notebookId: 'book-reading', x: 73, y: 74, scale: 1, rotation: 11, visible: true },
     window: { id: 'window', type: 'hotspot', x: 80, y: 31, scale: 1, rotation: 0, visible: true },
     shelf: { id: 'shelf', type: 'hotspot', x: 14, y: 34, scale: 1, rotation: 0, visible: true },
     wall: { id: 'wall', type: 'hotspot', x: 47, y: 18, scale: 1, rotation: 0, visible: true },
@@ -58,7 +60,7 @@ export function createDefaultState(now = new Date()) {
     schemaVersion: SCHEMA_VERSION,
     notebooks,
     scene: {
-      tone: 'natural', wood: 'oak', wall: 'warm', showHints: true,
+      theme: 'rose', tone: 'natural', wood: 'oak', wall: 'warm', showHints: true,
       objects: sceneObjects,
       customObjects: []
     },
@@ -104,6 +106,7 @@ function cleanNotebook(book) {
     emoji: String(book.emoji || '▤').slice(0, 4), category: String(book.category || 'Pessoal').slice(0, 40),
     cover: /^#[0-9a-f]{6}$/i.test(book.cover || '') ? book.cover : '#c9b6a7',
     coverStyle: ['linen', 'botanical', 'grid', 'paper', 'plain'].includes(book.coverStyle) ? book.coverStyle : 'plain',
+    coverDesign: normalizeCoverDesign(book.coverDesign),
     pages, createdAt: String(book.createdAt || new Date().toISOString())
   };
 }
@@ -116,9 +119,11 @@ export function normalizeState(raw, now = new Date()) {
   const sourceObjects = raw.scene?.objects && typeof raw.scene.objects === 'object' ? raw.scene.objects : fallback.scene.objects;
   for (const [key, base] of Object.entries(fallback.scene.objects)) {
     const input = sourceObjects[key] || base;
+    const legacyY={diary:58,habits:56,finances:58,reading:56}[key];
+    const migrateUntouched=raw.scene?.theme==null&&legacyY!=null&&Number(input.x)===base.x&&Number(input.y)===legacyY;
     allowedObjects[key] = {
       id: key, type: base.type, ...(base.notebookId ? { notebookId: base.notebookId } : {}),
-      x: clamp(input.x, 0, 100, base.x), y: clamp(input.y, 0, 100, base.y),
+      x: clamp(input.x, 0, 100, base.x), y: migrateUntouched?base.y:clamp(input.y, 0, 100, base.y),
       scale: clamp(input.scale, 0.65, 1.5, 1), rotation: clamp(input.rotation, -360, 360, base.rotation),
       visible: input.visible !== false
     };
@@ -138,6 +143,7 @@ export function normalizeState(raw, now = new Date()) {
     schemaVersion: SCHEMA_VERSION,
     notebooks,
     scene: {
+      theme: raw.scene?.theme === 'classic' ? 'classic' : 'rose',
       tone: ['natural', 'sage', 'evening'].includes(raw.scene?.tone) ? raw.scene.tone : 'natural',
       wood: ['oak', 'walnut', 'light'].includes(raw.scene?.wood) ? raw.scene.wood : 'oak',
       wall: ['warm', 'white', 'sage'].includes(raw.scene?.wall) ? raw.scene.wall : 'warm',
@@ -145,7 +151,7 @@ export function normalizeState(raw, now = new Date()) {
       objects: allowedObjects,
       customObjects: Array.isArray(raw.scene?.customObjects) ? raw.scene.customObjects.filter(item => item && typeof item === 'object').slice(0, 30).map(item => ({
         id: String(item.id || makeId('object')).slice(0, 80), type: 'custom',
-        label: String(item.label || 'Objeto').slice(0, 40), emoji: String(item.emoji || '✿').slice(0, 8),
+        label: String(item.label || 'Objeto').slice(0, 40), emoji: String(item.emoji || '✿').slice(0, 8), ...( ['rose-bow','rose-floral'].includes(item.art)?{art:item.art}:{}),
         x: clamp(item.x, 0, 100, 50), y: clamp(item.y, 0, 100, 50),
         scale: clamp(item.scale, 0.65, 1.5, 1), rotation: clamp(item.rotation, -360, 360, 0),
         visible: item.visible !== false
@@ -278,4 +284,3 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     reset() { return commit(createDefaultState()); }
   };
 }
-

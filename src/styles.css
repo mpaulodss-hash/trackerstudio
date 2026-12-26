@@ -650,3 +650,75 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @keyframes leaf-fold { from{opacity:1;} to{opacity:0;} }
 @media(max-width:620px) { .book-page-nav{gap:5px;padding:7px 6px;grid-template-columns:1fr minmax(95px,auto) 1fr} .book-turn-button{justify-content:center;min-width:44px;padding:6px}.book-turn-button.next{justify-content:center}.book-turn-button small{display:none}.book-page-counter>small{font-size:9px} }
 @media(prefers-reduced-motion:reduce) { .book-page-leaf[data-page-turn],.book-page-leaf[data-page-turn]::after { animation:none!important;transform:none!important;opacity:1; } .book-page-leaf[data-page-turn]::after{display:none;} }
+
+/* Papelaria Rosé: crafted original artwork, with editable typography, pigment and decorations. */
+.scene-theme-rose .scene-photo { background-image:var(--rose-room); background-position:center center; background-size:cover; }
+.scene-theme-rose .scene-soft-overlay { background:linear-gradient(180deg,#fff9ec0a,transparent 55%,#6b3d1e0a); }
+.scene-theme-rose .scene-greeting { left:3%;top:4%;background:#fff7ecdd;color:#6b5141;border:1px solid #fffdf5;border-radius:10px;box-shadow:0 3px 16px #593d2417; }
+.scene-theme-rose .scene-greeting strong {font:600 clamp(19px,2vw,26px) 'Tracker Hand','Segoe Print',cursive;color:#654b40;}
+.scene-theme-rose .scene-greeting small {font-size:11px;color:#746256;}
+.scene-theme-rose .scene-weather { background:#fff8f0df;border-color:#fffdfa;border-radius:10px;color:#795d4a; }
+.scene-theme-rose .scene-hotspot.is-embedded { background:transparent;filter:none; }
+.scene-theme-rose .scene-hotspot.is-embedded .prop-art { visibility:hidden; }
+.scene-theme-rose .scene-hotspot.is-embedded .hotspot-label { opacity:0; border-radius:12px;padding:5px 9px;background:#fff7eddf;color:#594337;box-shadow:0 2px 6px #53361e22;font-weight:600; }
+.scene-theme-rose .scene-hotspot.is-embedded:hover .hotspot-label,.scene-theme-rose .scene-hotspot.is-embedded:focus-visible .hotspot-label{opacity:1;}
+.scene-theme-rose .scene-hotspot.is-embedded:hover{outline:1px dashed #fff7ead0;outline-offset:3px;border-radius:12px;}
+.scene-theme-rose .add-book-object { border-color:#fff8eddd; background:#835d3930; min-height:76px; }
+.rose-book-shell { position:relative; display:block; width:100%; aspect-ratio:5/6; container-type:inline-size; isolation:isolate; }
+.rose-book-base { position:absolute; inset:0; height:100%;width:100%;object-fit:contain;pointer-events:none; }
+.rose-book-pigment { position:absolute; left:9.8%;right:10.5%;top:4.6%;height:77.2%; border-radius:8% 8% 5% 5%; background-color:var(--cover-paint); opacity:.79; mix-blend-mode:multiply; pointer-events:none; }
+.rose-book-pigment.material-grid {background-image:linear-gradient(#ffffff40 1px,transparent 1px),linear-gradient(90deg,#ffffff40 1px,transparent 1px);background-size:9% 8%;}
+.rose-book-pigment.material-paper {background-image:radial-gradient(#fff9f250 .6px,transparent .9px);background-size:9px 9px;}
+.rose-book-pigment.material-botanical {background-image:radial-gradient(ellipse at 24% 20%,#fffdf355 0 2px,transparent 3px),radial-gradient(ellipse at 74% 75%,#4a594325 0 2px,transparent 3px);background-size:18% 23%,20% 26%;}
+.rose-book-pigment.material-plain {opacity:.73;}
+.rose-book-title { position:absolute; left:11.5%;width:63%;top:var(--title-y); transform:translateY(-50%); text-align:center;color:var(--cover-ink); font-size:clamp(9px,var(--title-size),36px); font-weight:600;line-height:1.07; overflow-wrap:anywhere; text-shadow:0 .4px .5px #fff5e560; display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden; pointer-events:none; }
+.rose-book-motif { position:absolute;left:var(--motif-x);top:var(--motif-y);width:var(--motif-size);height:var(--motif-size);transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none;color:var(--cover-ink); }
+.rose-book-motif img{height:100%;width:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #49302130);}
+.rose-book-glyph{font:normal 21cqw/1 Georgia,serif;text-shadow:0 1px 1px #fff4e66b;}
+.scene-object.rose-scene-book { width:clamp(92px,13.3%,163px);height:auto;aspect-ratio:5/6;filter:drop-shadow(4px 10px 5px #4b2f1a48); }
+.scene-object.rose-scene-book .rose-book-shell{transform:perspective(500px) rotateX(16deg);transform-origin:center bottom;transition:filter .18s;}
+.scene-object.rose-scene-book:hover{filter:drop-shadow(5px 13px 8px #4b2f1a63);}
+.scene-object.rose-scene-book.is-selected {filter:drop-shadow(0 0 2px white) drop-shadow(0 0 5px #95596e);}
+.library-book-art .rose-book-shell {max-width:106px;transform:rotateZ(-3deg);filter:drop-shadow(4px 6px 4px #4b2f1a29);}
+.rose-cover-stage { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px; min-height:390px;padding:16px;background:linear-gradient(140deg,#f6e8df,#fffaf0 80%);border-radius:12px;border:1px solid #e3d4c7;box-shadow:0 5px 20px #4b2f1a0a; }
+.rose-open-book { width:min(94%,310px);filter:drop-shadow(8px 10px 9px #4b2f1a32); }
+.rose-cover-caption { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:14px; color:#625247; font-size:13px; }
+.rose-cover-preview{ display:grid;place-items:center;padding:10px;margin:8px 0 16px;background:linear-gradient(130deg,#f2e5db,#fffaf2);border:1px solid #e9d9cc;border-radius:8px; }
+.rose-cover-preview .rose-book-shell{width:145px;filter:drop-shadow(3px 6px 4px #4b2f1a2a);}
+.notebook-open-button { background:#f9ece7; border-color:#d9b9b1; color:#65433e; }
+.notebook-open-button:hover{background:#f6e1df;}
+@media(max-width:820px){ .scene-object.rose-scene-book{width:clamp(58px,14%,100px)} .rose-cover-stage{min-height:0;padding:12px}.rose-open-book{width:min(70%,228px)}.library-book-art .rose-book-shell{max-width:85px} }
+@media(max-width:520px){ .scene-object.rose-scene-book{width:17%}.scene-theme-rose .scene-photo{background-position:55% center}.scene-theme-rose .scene-greeting{left:2%;top:3%}.scene-theme-rose .scene-greeting strong{font-size:17px}.scene-theme-rose .scene-greeting small{font-size:9px}.rose-cover-stage{min-height:0}.rose-open-book{width:min(75%,220px)} }
+.custom-object-art img,.rose-object-preview { width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.rose-object-preview{ max-width:47px; max-height:47px; }
+
+/* A user image is a true sheet background, behind the independent editable elements. */
+.journal-paper-backdrop { position:absolute; inset:0; z-index:-1; pointer-events:none; background-position:center; overflow:hidden; border-radius:inherit; }
+.journal-backdrop-controls { margin:12px 0; padding:10px; background:#f7eee7; border:1px solid #e2d3c7; border-radius:9px; }
+.journal-backdrop-controls h4 { margin:0 0 7px; }
+.journal-backdrop-controls p { font:12px/1.4 system-ui,sans-serif; color:#746354; margin:8px 0 0; }
+
+/* The open sheet appears to sit on a layered, cloth-bound notebook, not a flat card. */
+.journal-workspace .journal-paper-scroll:not(.journal-focus-scroll) { background:radial-gradient(ellipse at 50% 15%,#f0ded0,#dcc0ae 86%); padding:22px 27px 28px 21px; }
+.journal-workspace .journal-paper { border-radius:6px 12px 10px 5px; box-shadow: -3px 0 0 #c69b8e, 2px 3px 0 #f5e8d6, 4px 6px 0 #ddd0ba, 7px 9px 0 #fff6e8, 9px 11px 0 #c79a92, 12px 19px 27px #62412b3a; }
+.journal-paper::before { content:""; position:absolute;left:0;top:0;bottom:0;width:2%;background:linear-gradient(90deg,#9275572d,transparent);pointer-events:none;z-index:0; }
+.journal-layout:not(.is-editing) .journal-paper::after { content:"";position:absolute;right:0;bottom:0;width:2.7%;height:2.1%;background:linear-gradient(135deg,transparent 48%,#d8c4ad 50%,#fff4e4 59%);pointer-events:none;border-bottom-right-radius:inherit; }
+@media(max-width:620px){.journal-workspace .journal-paper-scroll:not(.journal-focus-scroll){padding:12px 12px 19px 10px}}
+
+.notebook-open-layout[data-notebook-opening] { perspective:1400px; }
+.notebook-open-layout[data-notebook-opening] .rose-cover-stage,
+.notebook-open-layout[data-notebook-opening] .notebook-cover-large { transform-origin:right center; animation:cover-opening .48s cubic-bezier(.22,.72,.22,1) both; }
+.notebook-open-layout[data-notebook-opening] .notebook-pages-panel { transform-origin:left center; animation:pages-opening .48s cubic-bezier(.22,.72,.22,1) both; }
+@keyframes cover-opening { from{transform:perspective(1400px) rotateY(25deg) translateX(8%);opacity:.55;} to{transform:perspective(1400px) rotateY(0deg) translateX(0);opacity:1;} }
+@keyframes pages-opening { from{transform:perspective(1400px) rotateY(-25deg) scaleX(.9);opacity:.5;} to{transform:perspective(1400px) rotateY(0deg) scaleX(1);opacity:1;} }
+@media(prefers-reduced-motion:reduce){.notebook-open-layout[data-notebook-opening] .rose-cover-stage,.notebook-open-layout[data-notebook-opening] .notebook-cover-large,.notebook-open-layout[data-notebook-opening] .notebook-pages-panel{animation:none!important;transform:none!important;opacity:1;}}
+
+/* The editor is carried inside the notebook's binding, with a visible page block and seam. */
+.book-page-leaf { padding:9px 10px 12px 17px; border:1px solid #624a3426; border-radius:10px 15px 15px 10px; background-color:var(--bound-cover,#d8b6aa); background-image:linear-gradient(130deg,#fff6ed39,transparent 48%,#51352517); box-shadow:4px 5px 0 #e5d8c4,7px 8px 0 #a88c78,10px 16px 28px #46332528,inset 8px 0 0 #fff8e82b; }
+.book-page-leaf::before{ content:"";position:absolute;left:4px;top:8px;bottom:8px;width:7px;border-radius:4px;background:linear-gradient(90deg,#442c1928,#fffcf345,#5d45302b);pointer-events:none;}
+.book-page-leaf .journal-paper-scroll:not(.journal-focus-scroll){ background:linear-gradient(90deg,#e6d5c4 0%,#f9f0e3 3%,#fff9ef 38%,#f4e8d8 96%,#ddcbb8 100%); border-radius:4px 10px 10px 4px; }
+.book-page-leaf .page-detail-card { border-radius:4px 10px 10px 4px; background:#fffdf6; border-color:#e3d7c5; }
+.book-page-leaf .journal-workspace>.journal-toolbar { padding:8px 10px; background:#fffaf2e8; border-radius:6px; }
+.book-page-leaf .journal-read-hint { margin:8px 10px; padding:3px 8px; background:#fffaf2d9;border-radius:6px;width:fit-content;max-width:95%;color:#594a3d; }
+.book-page-leaf .journal-tool-strip{padding-left:10px;padding-right:10px;background:#fffaf2e8;border-radius:6px;}
+@media(max-width:620px){.book-page-leaf{padding:5px 5px 8px 9px;border-radius:7px}.book-page-leaf::before{width:4px;left:2px}.book-page-leaf .journal-workspace>.journal-toolbar{padding:6px}}

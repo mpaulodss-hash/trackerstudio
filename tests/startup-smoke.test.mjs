@@ -41,10 +41,18 @@ test('main app performs an initial render with the expected workspace', async ()
     assert.equal((stubs.app.innerHTML.match(/class="scene-object notebook-object/g) || []).length, 4);
     assert.equal((stubs.app.innerHTML.match(/class="scene-object scene-hotspot/g) || []).length, 5);
     assert.match(stubs.app.innerHTML, /Próximos momentos/);
+    assert.match(stubs.app.innerHTML, /scene-theme-rose/);
+    assert.match(stubs.app.innerHTML, /rose-notebook\.svg/);
     function click(action, dataset = {}) {
       const target = { dataset: { action, ...dataset }, classList: { contains: () => false }, closest(selector) { return selector === '[data-action]' ? this : null; } };
       for (const handler of stubs.app.listeners.click || []) handler({ target, preventDefault() {} });
     }
+    click('open-notebook',{id:'book-habits'});
+    assert.match(stubs.app.innerHTML,/rose-cover-stage/);
+    click('edit-notebook',{id:'book-habits'});
+    assert.match(stubs.app.innerHTML,/Design da capa Rosé/);
+    assert.match(stubs.app.innerHTML,/Cor do título/);
+    click('close-modal');
     click('open-page', { bookId: 'book-habits', pageId: 'page-habits-1' });
     assert.match(stubs.app.innerHTML, /journal-grid/);
     assert.match(stubs.app.innerHTML, /Folha 1 de 2/);

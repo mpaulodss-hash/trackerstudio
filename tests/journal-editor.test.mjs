@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore, STORAGE_KEY } from '../src/core/store.js';
-import { normalizeJournalLayout, normalizeJournalObject, defaultJournalLayout, normalizePageSymbol, createJournalEditor, renderJournalGrid, renderJournalPage, renderPageSymbol, ensureLegendItems, cellFill, composeCell, renderLegendMark, gridMetrics, resizeGrid } from '../src/features/journal-editor.js';
+import { normalizeJournalLayout, normalizeJournalObject, defaultJournalLayout, normalizePageSymbol, createJournalEditor, renderJournalGrid, renderJournalPage, renderPageSymbol, ensureLegendItems, cellFill, composeCell, renderLegendMark, gridMetrics, resizeGrid, normalizeBackdrop, layoutImageChars } from '../src/features/journal-editor.js';
 import { createTrackerDefinition } from '../src/features/tracker-engine.js';
 
 const bookId='book-habits', pageId='page-habits-1', date='2026-01-02';
@@ -239,4 +239,39 @@ test('old untouched layout receives larger default while customized grid remains
   assert.equal(preserved.objects.find(o=>o.id==='grid').w,62);
   assert.equal(preserved.objects.find(o=>o.id==='grid').gapX,2);
   assert.equal(preserved.objects.find(o=>o.id==='grid').x,7);
+});
+
+
+test('a user photo is a separate safe sheet background behind the grid, not a movable image',()=>{
+  const layout=defaultJournalLayout();
+  layout.backdrop={src:img,fit:'tile',opacity:.45};
+  const normalized=normalizeJournalLayout(layout);
+  assert.equal(normalized.backdrop.src,img);assert.equal(normalized.backdrop.fit,'tile');
+  assert.equal(layoutImageChars(normalized),img.length);
+  assert.equal(normalizeBackdrop({src:'https://example.com/track.png'}),null);
+  assert.equal(normalizeBackdrop({src:'data:image/svg+xml;base64,PHN2Zz4='}),null);
+  const html=renderJournalPage({id:'p',title:'Papel',type:'tracker',journal:normalized},{editing:true});
+  assert.ok(html.indexOf('journal-paper-backdrop')<html.indexOf('journal-object--grid'));
+  assert.match(html,/background-repeat:repeat;opacity:0.45/);
+  assert.match(html,/Imagem de fundo da folha/);
+  assert.match(html,/Opacidade do fundo/);
+});
+test('sheet background persists, is reversible and never changes tracker entries',async()=>{
+  const storage=memoryStorage();let s=createStore(storage);
+  s.setTrackerEntry(bookId,pageId,date,{legendIds:['done'],note:'preservar'});
+  const original=getPage(s).trackerEntries;
+  const l=normalizeJournalLayout(getPage(s).journal);l.backdrop={src:img,fit:'cover',opacity:.6};
+  s.updateTrackerLayout(bookId,pageId,l);
+  s=createStore(storage);assert.deepEqual(getPage(s).journal.backdrop,l.backdrop);
+  const handlers={},view={notebookId:bookId,pageId};
+  const getBook=id=>s.getState().notebooks.find(b=>b.id===id),getP=(b,id)=>b?.pages.find(p=>p.id===id);
+  const action=createJournalEditor({addEventListener:(k,f)=>handlers[k]=f},{getNotebook:getBook,getPage:getP,store:s,view,render(){},showToast:v=>{throw Error(v)}});
+  action({dataset:{action:'journal-toggle'}});
+  await handlers.change({target:{dataset:{journalField:'backdropFit'},value:'contain'}});
+  await handlers.change({target:{dataset:{journalField:'backdropOpacity'},value:'30'}});
+  assert.equal(getPage(s).journal.backdrop.fit,'contain');assert.equal(getPage(s).journal.backdrop.opacity,.3);
+  action({dataset:{action:'journal-clear-backdrop'}});assert.equal(getPage(s).journal.backdrop,null);
+  action({dataset:{action:'journal-undo'}});assert.equal(getPage(s).journal.backdrop.opacity,.3);
+  assert.deepEqual(getPage(s).trackerEntries,original);
+  const restored=createStore(memoryStorage());restored.importJSON(s.exportJSON());assert.deepEqual(getPage(restored).journal.backdrop,getPage(s).journal.backdrop);
 });
