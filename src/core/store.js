@@ -1,5 +1,10 @@
 import { createTrackerDefinition, normalizeTrackerDefinition, normalizeTrackerEntries, normalizeTrackerEntry, isValidDateKey } from '../features/tracker-engine.js';
 
+import { normalizeJournalLayout, normalizePageSymbol, layoutImageChars, JOURNAL_IMAGE_BUDGET } from '../features/journal-editor.js';
+
+import { coverImageChars } from '../ui/cover-layers.js';
+import { COVER_MATERIALS, normalizeCoverDesign } from '../ui/notebook-art.js';
+
 export const STORAGE_KEY = 'tracker-studio:prototype:v1';
 export const SCHEMA_VERSION = 1;
 
@@ -41,10 +46,10 @@ export function createDefaultState(now = new Date()) {
   ];
 
   const sceneObjects = {
-    diary: { id: 'diary', type: 'notebook', notebookId: 'book-diary', x: 31, y: 58, scale: 1, rotation: -7, visible: true },
-    habits: { id: 'habits', type: 'notebook', notebookId: 'book-habits', x: 45, y: 56, scale: 1, rotation: 2, visible: true },
-    finances: { id: 'finances', type: 'notebook', notebookId: 'book-finances', x: 59, y: 58, scale: 1, rotation: 6, visible: true },
-    reading: { id: 'reading', type: 'notebook', notebookId: 'book-reading', x: 73, y: 56, scale: 1, rotation: 11, visible: true },
+    diary: { id: 'diary', type: 'notebook', notebookId: 'book-diary', x: 31, y: 76, scale: 1, rotation: -7, visible: true },
+    habits: { id: 'habits', type: 'notebook', notebookId: 'book-habits', x: 45, y: 74, scale: 1, rotation: 2, visible: true },
+    finances: { id: 'finances', type: 'notebook', notebookId: 'book-finances', x: 59, y: 76, scale: 1, rotation: 6, visible: true },
+    reading: { id: 'reading', type: 'notebook', notebookId: 'book-reading', x: 73, y: 74, scale: 1, rotation: 11, visible: true },
     window: { id: 'window', type: 'hotspot', x: 80, y: 31, scale: 1, rotation: 0, visible: true },
     shelf: { id: 'shelf', type: 'hotspot', x: 14, y: 34, scale: 1, rotation: 0, visible: true },
     wall: { id: 'wall', type: 'hotspot', x: 47, y: 18, scale: 1, rotation: 0, visible: true },
@@ -56,7 +61,7 @@ export function createDefaultState(now = new Date()) {
     schemaVersion: SCHEMA_VERSION,
     notebooks,
     scene: {
-      tone: 'natural', wood: 'oak', wall: 'warm', showHints: true,
+      theme: 'rose', tone: 'natural', wood: 'oak', wall: 'warm', showHints: true,
       objects: sceneObjects,
       customObjects: []
     },
@@ -86,11 +91,13 @@ function cleanNotebook(book) {
   const pages = Array.isArray(book.pages) ? book.pages.filter(Boolean).slice(0, 500).map(page => ({
     id: String(page.id || makeId('page')).slice(0, 80),
     title: String(page.title || 'Página sem título').slice(0, 90),
+    ...(page.symbol ? { symbol: normalizePageSymbol(page.symbol) } : {}),
     type: ['tracker', 'diary', 'finance', 'reading', 'goals', 'gallery', 'notes'].includes(page.type) ? page.type : 'notes',
     subtitle: String(page.subtitle || '').slice(0, 150),
     updatedAt: String(page.updatedAt || new Date().toISOString()),
     entries: page.entries && typeof page.entries === 'object' ? page.entries : {},
     ...(page.type === 'tracker' ? {
+      journal: normalizeJournalLayout(page.journal),
       tracker: normalizeTrackerDefinition(page.tracker || {}, new Date()),
       trackerEntries: normalizeTrackerEntries(page.trackerEntries || page.entries?.days || {}, normalizeTrackerDefinition(page.tracker || {}, new Date()))
     } : {})
@@ -99,7 +106,8 @@ function cleanNotebook(book) {
     id, title: String(book.title || 'Novo caderno').slice(0, 60), subtitle: String(book.subtitle || '').slice(0, 100),
     emoji: String(book.emoji || '▤').slice(0, 4), category: String(book.category || 'Pessoal').slice(0, 40),
     cover: /^#[0-9a-f]{6}$/i.test(book.cover || '') ? book.cover : '#c9b6a7',
-    coverStyle: ['linen', 'botanical', 'grid', 'paper', 'plain'].includes(book.coverStyle) ? book.coverStyle : 'plain',
+    coverStyle: Object.hasOwn(COVER_MATERIALS,book.coverStyle) ? book.coverStyle : 'plain',
+    coverDesign: normalizeCoverDesign(book.coverDesign),
     pages, createdAt: String(book.createdAt || new Date().toISOString())
   };
 }
@@ -112,9 +120,11 @@ export function normalizeState(raw, now = new Date()) {
   const sourceObjects = raw.scene?.objects && typeof raw.scene.objects === 'object' ? raw.scene.objects : fallback.scene.objects;
   for (const [key, base] of Object.entries(fallback.scene.objects)) {
     const input = sourceObjects[key] || base;
+    const legacyY={diary:58,habits:56,finances:58,reading:56}[key];
+    const migrateUntouched=raw.scene?.theme==null&&legacyY!=null&&Number(input.x)===base.x&&Number(input.y)===legacyY;
     allowedObjects[key] = {
       id: key, type: base.type, ...(base.notebookId ? { notebookId: base.notebookId } : {}),
-      x: clamp(input.x, 0, 100, base.x), y: clamp(input.y, 0, 100, base.y),
+      x: clamp(input.x, 0, 100, base.x), y: migrateUntouched?base.y:clamp(input.y, 0, 100, base.y),
       scale: clamp(input.scale, 0.65, 1.5, 1), rotation: clamp(input.rotation, -360, 360, base.rotation),
       visible: input.visible !== false
     };
@@ -134,6 +144,7 @@ export function normalizeState(raw, now = new Date()) {
     schemaVersion: SCHEMA_VERSION,
     notebooks,
     scene: {
+      theme: raw.scene?.theme === 'classic' ? 'classic' : 'rose',
       tone: ['natural', 'sage', 'evening'].includes(raw.scene?.tone) ? raw.scene.tone : 'natural',
       wood: ['oak', 'walnut', 'light'].includes(raw.scene?.wood) ? raw.scene.wood : 'oak',
       wall: ['warm', 'white', 'sage'].includes(raw.scene?.wall) ? raw.scene.wall : 'warm',
@@ -141,7 +152,7 @@ export function normalizeState(raw, now = new Date()) {
       objects: allowedObjects,
       customObjects: Array.isArray(raw.scene?.customObjects) ? raw.scene.customObjects.filter(item => item && typeof item === 'object').slice(0, 30).map(item => ({
         id: String(item.id || makeId('object')).slice(0, 80), type: 'custom',
-        label: String(item.label || 'Objeto').slice(0, 40), emoji: String(item.emoji || '✿').slice(0, 8),
+        label: String(item.label || 'Objeto').slice(0, 40), emoji: String(item.emoji || '✿').slice(0, 8), ...( ['rose-bow','rose-floral'].includes(item.art)?{art:item.art}:{}),
         x: clamp(item.x, 0, 100, 50), y: clamp(item.y, 0, 100, 50),
         scale: clamp(item.scale, 0.65, 1.5, 1), rotation: clamp(item.rotation, -360, 360, 0),
         visible: item.visible !== false
@@ -169,33 +180,64 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
   }
 
   const getState = () => structuredClone(state);
-  const commit = (next) => {
-    state = normalizeState({ ...next, updatedAt: new Date().toISOString() });
-    try { storage?.setItem(key, JSON.stringify(state)); } catch (error) { console.warn('Tracker storage write failed', error); }
+  const commit = (next, requireSave = false) => {
+    const normalized = normalizeState({ ...next, updatedAt: new Date().toISOString() });
+    try { storage?.setItem(key, JSON.stringify(normalized)); }
+    catch (error) {
+      if (requireSave) throw new Error('Armazenamento cheio ou indisponível. Exclua uma imagem ou exporte um backup.');
+      console.warn('Tracker storage write failed', error);
+    }
+    state = normalized;
     for (const listener of listeners) listener(getState());
     return getState();
   };
 
+  const checkCoverImages=(design,excludedId)=>{
+    const normalized=normalizeCoverDesign(design);
+    if(coverImageChars(normalized)!==coverImageChars(design))throw new Error('Uma imagem da capa não pôde ser salva.');
+    const other=state.notebooks.reduce((n,b)=>n+(b.id===excludedId?0:coverImageChars(b.coverDesign))+b.pages.reduce((sum,p)=>sum+layoutImageChars(p.journal),0),0);
+    if(coverImageChars(normalized)+other>JOURNAL_IMAGE_BUDGET)throw new Error('Limite de imagens locais atingido. Remova uma imagem ou exporte o backup.');
+  };
   return {
     getState,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     addNotebook(input) {
+      checkCoverImages(input.coverDesign);
       const book = cleanNotebook({ ...input, id: input.id || makeId('book'), pages: input.pages || [], createdAt: new Date().toISOString() });
-      commit({ ...state, notebooks: [...state.notebooks, book] });
+      commit({ ...state, notebooks: [...state.notebooks, book] }, true);
       return book;
     },
     updateNotebook(id, patch) {
+      if(Object.hasOwn(patch,'coverDesign'))checkCoverImages(patch.coverDesign,id);
       const notebooks = state.notebooks.map(book => book.id === id ? cleanNotebook({ ...book, ...patch }) : book);
-      commit({ ...state, notebooks });
+      commit({ ...state, notebooks }, true);
     },
     deleteNotebook(id) {
       commit({ ...state, notebooks: state.notebooks.filter(book => book.id !== id), scene: { ...state.scene, objects: Object.fromEntries(Object.entries(state.scene.objects).filter(([, object]) => object.notebookId !== id)) } });
     },
     addPage(notebookId, input) {
-      const page = { id: input.id || makeId('page'), title: String(input.title || 'Nova página'), type: input.type || 'notes', subtitle: input.subtitle || '', updatedAt: new Date().toISOString(), entries: {}, ...(input.type === 'tracker' ? { tracker: createTrackerDefinition() , trackerEntries: {} } : {}) };
+      const page = { id: input.id || makeId('page'), title: String(input.title || 'Nova página'), type: input.type || 'notes', ...(normalizePageSymbol(input.symbol) ? {symbol:normalizePageSymbol(input.symbol)} : {}), subtitle: input.subtitle || '', updatedAt: new Date().toISOString(), entries: {}, ...(input.type === 'tracker' ? { tracker: createTrackerDefinition(), trackerEntries: {}, journal: normalizeJournalLayout() } : {}) };
       const notebooks = state.notebooks.map(book => book.id === notebookId ? { ...book, pages: [...book.pages, page] } : book);
       commit({ ...state, notebooks });
       return page;
+    },
+    updateTrackerLayout(notebookId, pageId, layout, patch = {}) {
+      const existing = state.notebooks.find(book => book.id === notebookId)?.pages.find(page => page.id === pageId);
+      if (!existing || existing.type !== 'tracker') throw new Error('Página não encontrada.');
+      const rawImages = layoutImageChars(layout);
+      const otherImages = state.notebooks.reduce((n,book) => n + coverImageChars(book.coverDesign) + book.pages.reduce((sum,page) => sum + (book.id === notebookId && page.id === pageId ? 0 : layoutImageChars(page.journal)),0),0);
+      if (rawImages + otherImages > JOURNAL_IMAGE_BUDGET) throw new Error('Limite de imagens locais atingido. Remova uma imagem antes de importar outra.');
+      const journal = normalizeJournalLayout(layout);
+      if (layoutImageChars(journal) !== rawImages) throw new Error('Uma imagem não pôde ser salva. Escolha outro arquivo.');
+      const notebooks = state.notebooks.map(book => book.id !== notebookId ? book : {
+        ...book, pages: book.pages.map(page => page.id === pageId ? {
+          ...page, journal,
+          ...(Object.hasOwn(patch,'title') ? { title: String(patch.title || 'Minha página').slice(0,90) } : {}),
+          ...(Object.hasOwn(patch,'symbol') ? { symbol: normalizePageSymbol(patch.symbol) } : {}),
+          updatedAt: new Date().toISOString()
+        } : page)
+      });
+      return commit({ ...state, notebooks }, true);
     },
     updateTrackerDefinition(notebookId, pageId, definition) {
       const notebooks = state.notebooks.map(book => book.id !== notebookId ? book : {
@@ -251,3 +293,5 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     reset() { return commit(createDefaultState()); }
   };
 }
+
+
