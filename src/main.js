@@ -5,6 +5,7 @@ import { icon, escapeHtml } from './ui/icons.js';
 import { renderScene, HOTSPOT_META } from './scene/scene-view.js';
 import { NOTEBOOK_PAGE_TYPES as typeMeta } from './features/notebook-types.js';
 import { attachScenePointerInteractions } from './scene/scene-interactions.js';
+import { buildDateKey, daysInMonth, countTrackerDays, createTrackerDefinition, MAX_TRACKER_LEGENDS } from './features/tracker-engine.js';
 
 const store = createStore();
 const app = document.querySelector('#app');
@@ -70,10 +71,31 @@ function renderPageDetail(state) {
 }
 
 function renderTrackerDemo(page) {
-  const days = Array.from({ length: 31 }, (_, index) => index + 1);
+  const definition = page.tracker || createTrackerDefinition();
+  const entries = page.trackerEntries || {};
+  const year = definition.year;
   const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  const marks = new Set([3, 6, 8, 12, 15, 18, 21, 24, 27]);
-  return `<div class="tracker-demo-header"><div><span class="eyebrow">VISÃO ANUAL</span><h2>Pequenos hábitos, grandes mudanças.</h2></div><button class="button button-soft button-small" data-action="show-toast" data-message="O editor completo de trackers será conectado nesta etapa.">Editar tracker</button></div><div class="matrix-scroll"><table class="year-matrix"><thead><tr><th>Dia</th>${months.map(month => `<th>${month}</th>`).join('')}</tr></thead><tbody>${days.map(day => `<tr><th>${day}</th>${months.map((month, index) => `<td><button class="matrix-cell ${marks.has(day + index) ? 'is-marked' : ''}" data-action="toggle-cell" aria-label="Alternar registro do dia ${day}, ${month}" aria-pressed="${marks.has(day + index)}"></button></td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="legend-row"><span><i style="--legend:#8f9e8e"></i>Concluído</span><span><i style="--legend:#d8c6ae"></i>Descanso</span><span><i style="--legend:#d4a5a0"></i>Observação</span></div>`;
+  const total = countTrackerDays(entries, year);
+  const headers = months.map((month, index) => `<th>${month}</th>`).join('');
+  const rows = Array.from({ length: 31 }, (_, dayIndex) => {
+    const day = dayIndex + 1;
+    return `<tr><th>${day}</th>${months.map((month, monthIndex) => {
+      const date = buildDateKey(year, monthIndex, day);
+      if (!date) return '<td class="matrix-cell-empty"></td>';
+      const entry = entries[date];
+      const chosen = (entry?.legendIds || []).map(id => [...definition.legends, ...(definition.archivedLegends || [])].find(item => item.id === id) || { label: 'Legenda arquivada', emoji: '•', color: '#a4afc1' });
+      const marked = Boolean(entry);
+      const background = chosen.length === 1 ? chosen[0].color : chosen.length > 1
+        ? `linear-gradient(135deg,${chosen.map((item,index) => `${item.color} ${index / chosen.length * 100}% ${(index + 1) / chosen.length * 100}%`).join(',')})`
+        : marked ? '#9cae9a' : '#f1f0ea';
+      const title = [chosen.map(item => item.label).join(', '), entry?.value != null ? String(entry.value) : '', entry?.note].filter(Boolean).join(' · ') || 'Sem registro';
+      return `<td><button class="matrix-cell ${marked ? 'is-marked' : ''}" style="--cell-color:${background}" data-action="edit-tracker-entry" data-date="${date}" aria-label="${day} de ${month} de ${year}: ${escapeHtml(title)}" aria-pressed="${marked ? 'true' : 'false'}" title="${escapeHtml(title)}">${chosen.length > 1 ? chosen.length : chosen[0]?.emoji || (marked ? '•' : '')}</button></td>`;
+    }).join('')}</tr>`;
+  }).join('');
+  return `<div class="tracker-demo-header"><div><span class="eyebrow">REGISTROS DO ANO</span><h2>${escapeHtml(page.title)}</h2><p class="tracker-summary">${total} dias com registros em ${year}</p></div><div class="tracker-toolbar"><button class="button button-soft button-small" data-action="tracker-year" data-delta="-1" aria-label="Ano anterior" ${year <= 1900 ? 'disabled' : ''}>‹</button><strong>${year}</strong><button class="button button-soft button-small" data-action="tracker-year" data-delta="1" aria-label="Próximo ano" ${year >= 2100 ? 'disabled' : ''}>›</button><button class="button button-primary button-small" data-action="edit-tracker-settings">Editar tracker</button></div></div>
+  <div class="matrix-scroll"><table class="year-matrix"><thead><tr><th>Dia</th>${headers}</tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="legend-row">${definition.legends.map(item => `<span><i style="--legend:${item.color}"></i>${escapeHtml(item.emoji)} ${escapeHtml(item.label)}</span>`).join('')}</div>
+  <p class="tracker-hint">Toque em qualquer dia para registrar uma ou mais opções, um valor e uma observação.</p>`;
 }
 function renderFinanceDemo() {
   return `<div class="finance-summary"><div><span>Disponível no mês</span><strong>R$ 2.480,00</strong><small>Exemplo de demonstração</small></div><div class="finance-meter"><span style="width:64%"></span></div><div class="finance-legend"><span>Entradas <strong>R$ 3.200</strong></span><span>Despesas <strong>R$ 720</strong></span></div></div><h3 class="subsection-title">Movimentações recentes</h3><div class="transaction-list"><div><span class="transaction-icon income">↙</span><span><strong>Salário</strong><small>Entrada · 05/12</small></span><b>+ R$ 3.200</b></div><div><span class="transaction-icon expense">↗</span><span><strong>Mercado</strong><small>Alimentação · 08/12</small></span><b>− R$ 280</b></div><div><span class="transaction-icon expense">↗</span><span><strong>Transporte</strong><small>Mobilidade · 10/12</small></span><b>− R$ 90</b></div></div><button class="button button-soft" data-action="show-toast" data-message="O módulo financeiro será desenvolvido na etapa de funcionalidades.">Abrir controle financeiro</button>`;
@@ -129,6 +151,40 @@ function renderModal() {
   if (modal.type === 'settings') {
     const state = getState();
     return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PREFERÊNCIAS</span><h2>Seu ambiente</h2><p>Ajuste a atmosfera da sua mesa.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div><div class="settings-options"><label class="form-field"><span>Atmosfera</span><select id="setting-tone"><option value="natural" ${state.scene.tone==='natural'?'selected':''}>Luz natural</option><option value="sage" ${state.scene.tone==='sage'?'selected':''}>Verde suave</option><option value="evening" ${state.scene.tone==='evening'?'selected':''}>Fim de tarde</option></select></label><label class="form-field"><span>Madeira da mesa</span><select id="setting-wood"><option value="oak" ${state.scene.wood==='oak'?'selected':''}>Carvalho</option><option value="walnut" ${state.scene.wood==='walnut'?'selected':''}>Nogueira</option><option value="light" ${state.scene.wood==='light'?'selected':''}>Madeira clara</option></select></label><label class="form-field"><span>Parede</span><select id="setting-wall"><option value="warm" ${state.scene.wall==='warm'?'selected':''}>Areia</option><option value="white" ${state.scene.wall==='white'?'selected':''}>Branco quente</option><option value="sage" ${state.scene.wall==='sage'?'selected':''}>Verde sálvia</option></select></label></div><div class="modal-actions"><button class="button button-ghost" data-action="export-backup">${icon('download',15)} Exportar dados</button><button class="button button-primary" data-action="close-modal">Concluir</button></div></section></div>`;
+  }
+  if (modal.type === 'tracker-entry') {
+    const book = getNotebook(modal.bookId);
+    const page = getPage(book, modal.pageId);
+    const definition = page?.tracker || createTrackerDefinition();
+    const entry = page?.trackerEntries?.[modal.date] || { legendIds: [], value: '', note: '' };
+    const historical = entry.legendIds.filter(id => !definition.legends.some(item => item.id === id));
+    const activeSelected = entry.legendIds.filter(id => definition.legends.some(item => item.id === id));
+    const dateLabel = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${modal.date}T12:00:00Z`));
+    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card tracker-modal" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">REGISTRO DIÁRIO</span><h2>${dateLabel}</h2><p>${escapeHtml(page?.title || 'Tracker')}</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close',17)}</button></div><form id="tracker-entry-form" data-book-id="${escapeHtml(modal.bookId)}" data-page-id="${escapeHtml(modal.pageId)}" data-date="${modal.date}">
+      <div class="tracker-choice-list">${definition.legends.map(item => `<label class="tracker-choice"><input type="${definition.allowMultiple ? 'checkbox' : 'radio'}" name="legendIds" value="${escapeHtml(item.id)}" ${(definition.allowMultiple ? activeSelected.includes(item.id) : activeSelected[0] === item.id) ? 'checked' : ''}><i style="--choice-color:${item.color}"></i><span>${escapeHtml(item.emoji)} ${escapeHtml(item.label)}</span></label>`).join('')}</div>
+      ${historical.length ? `<p class="tracker-hint">Legendas arquivadas preservadas: ${historical.map(id => escapeHtml((definition.archivedLegends || []).find(item => item.id === id)?.label || 'Legenda arquivada')).join(', ')}.</p>` : ''}
+      ${!definition.allowMultiple && activeSelected.length > 1 ? '<p class="tracker-hint">Este dia tem várias opções anteriores. Elas serão preservadas se você não alterar a seleção.</p>' : ''}
+      ${definition.numericField.enabled ? `<label class="form-field"><span>${escapeHtml(definition.numericField.label)} ${definition.numericField.unit ? `(${escapeHtml(definition.numericField.unit)})` : ''}</span><input name="value" type="number" step="any" value="${entry.value ?? ''}" placeholder="Digite um valor"></label>` : ''}
+      <label class="form-field"><span>Observação</span><textarea name="note" rows="3" maxlength="5000" placeholder="Anote um detalhe deste dia...">${escapeHtml(entry.note || '')}</textarea></label>
+      <div class="modal-actions"><button class="button button-danger button-small" type="button" data-action="clear-tracker-entry" data-book-id="${escapeHtml(modal.bookId)}" data-page-id="${escapeHtml(modal.pageId)}" data-date="${modal.date}">Limpar dia</button><button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Salvar registro</button></div>
+    </form></section></div>`;
+  }
+  if (modal.type === 'tracker-settings') {
+    const book = getNotebook(modal.bookId);
+    const page = getPage(book, modal.pageId);
+    const definition = page?.tracker || createTrackerDefinition();
+    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card tracker-modal" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PERSONALIZAR PÁGINA</span><h2>Configurar tracker</h2><p>Defina as opções que poderão ser registradas em cada dia.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close',17)}</button></div><form id="tracker-settings-form" data-book-id="${escapeHtml(modal.bookId)}" data-page-id="${escapeHtml(modal.pageId)}">
+      <label class="form-field"><span>Ano exibido</span><input name="year" type="number" min="1900" max="2100" value="${definition.year}" required></label>
+      <label class="tracker-choice"><input type="checkbox" name="allowMultiple" value="yes" ${definition.allowMultiple ? 'checked' : ''}><span>Permitir mais de uma legenda no mesmo dia</span></label>
+      <h3 class="subsection-title">Legendas</h3>
+      <div class="tracker-legend-editor">${Array.from({ length: MAX_TRACKER_LEGENDS }, (_, index) => {
+        const item = definition.legends[index] || { id: makeId('legend'), label: '', emoji: '', color: ['#8f9e8e','#d8c6ae','#d4a5a0','#a4afc1','#c9a7ae'][index % 5] };
+        return `<div class="tracker-legend-edit-row"><input type="hidden" name="legendId${index}" value="${escapeHtml(item.id)}"><input name="legendLabel${index}" maxlength="40" placeholder="Opção ${index + 1}" value="${escapeHtml(item.label)}"><input name="legendEmoji${index}" maxlength="8" aria-label="Emoji da opção ${index + 1}" placeholder="✓" value="${escapeHtml(item.emoji)}"><input name="legendColor${index}" type="color" aria-label="Cor da opção ${index + 1}" value="${item.color}"></div>`;
+      }).join('')}</div>
+      <label class="tracker-choice"><input type="checkbox" name="numericEnabled" value="yes" ${definition.numericField.enabled ? 'checked' : ''}><span>Adicionar campo numérico por dia</span></label>
+      <div class="form-grid"><label class="form-field"><span>Nome do valor</span><input name="numericLabel" maxlength="40" value="${escapeHtml(definition.numericField.label)}"></label><label class="form-field"><span>Unidade</span><input name="numericUnit" maxlength="16" value="${escapeHtml(definition.numericField.unit)}" placeholder="kg, h, km..."></label></div>
+      <div class="modal-actions"><button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Salvar configurações</button></div>
+    </form></section></div>`;
   }
   return '';
 }
@@ -203,7 +259,16 @@ function handleAction(button) {
   else if (action === 'show-toast') showToast(button.dataset.message || 'Em desenvolvimento.');
   else if (action === 'open-tracker') { const book = getNotebook('book-habits'); const page = book?.pages[0]; if (page) openPage(book.id, page.id); else showToast('Crie um tracker para começar.'); }
   else if (action === 'set-tone') { store.updateScene({ tone: button.dataset.tone }); view.panel = null; render(); showToast('Atmosfera atualizada.'); }
-  else if (action === 'toggle-cell') { button.classList.toggle('is-marked'); button.setAttribute('aria-pressed', button.classList.contains('is-marked') ? 'true' : 'false'); }
+  else if (action === 'edit-tracker-entry') { view.modal = { type: 'tracker-entry', bookId: view.notebookId, pageId: view.pageId, date: button.dataset.date }; render(); }
+  else if (action === 'edit-tracker-settings') { view.modal = { type: 'tracker-settings', bookId: view.notebookId, pageId: view.pageId }; render(); }
+  else if (action === 'tracker-year') {
+    const book = getNotebook(view.notebookId); const page = getPage(book, view.pageId);
+    if (page?.tracker) { store.updateTrackerDefinition(book.id, page.id, { ...page.tracker, year: Number(page.tracker.year) + Number(button.dataset.delta) }); render(); }
+  }
+  else if (action === 'clear-tracker-entry') {
+    store.setTrackerEntry(button.dataset.bookId, button.dataset.pageId, button.dataset.date, {});
+    view.modal = null; render(); showToast('Registro removido.');
+  }
 }
 
 function createBaselineScene() {
@@ -266,10 +331,31 @@ app.addEventListener('submit', (event) => {
     const page = store.addPage(bookId, { title: form.get('title'), type: form.get('type'), subtitle: typeMeta[form.get('type')]?.desc || '' });
     view.modal = null; openPage(bookId, page.id); showToast('Página criada.');
   }
+  if (event.target.id === 'tracker-entry-form') {
+    event.preventDefault(); const form = new FormData(event.target);
+    store.setTrackerEntry(event.target.dataset.bookId, event.target.dataset.pageId, event.target.dataset.date, {
+      ...(event.target.dataset.choicesChanged === 'true' ? { legendIds: form.getAll('legendIds') } : {}), ...(form.has('value') ? { value: form.get('value') } : {}), note: form.get('note')
+    });
+    view.modal = null; render(); showToast('Registro salvo neste aparelho.');
+  }
+  if (event.target.id === 'tracker-settings-form') {
+    event.preventDefault(); const form = new FormData(event.target);
+    const legends = Array.from({ length: MAX_TRACKER_LEGENDS }, (_, index) => ({
+      id: form.get(`legendId${index}`) || `legend-${index + 1}`, label: form.get(`legendLabel${index}`), emoji: form.get(`legendEmoji${index}`), color: form.get(`legendColor${index}`)
+    })).filter(item => String(item.label || '').trim());
+    if (!legends.length) { showToast('Adicione pelo menos uma legenda.'); return; }
+    const book = getNotebook(event.target.dataset.bookId); const page = getPage(book, event.target.dataset.pageId);
+    store.updateTrackerDefinition(book.id, page.id, {
+      year: Number(form.get('year')), allowMultiple: form.get('allowMultiple') === 'yes', legends,
+      numericField: { enabled: form.get('numericEnabled') === 'yes', label: form.get('numericLabel'), unit: form.get('numericUnit') }
+    });
+    view.modal = null; render(); showToast('Tracker personalizado.');
+  }
 });
 
 app.addEventListener('change', async (event) => {
   const target = event.target;
+  if (target.name === 'legendIds' && target.form?.id === 'tracker-entry-form') target.form.dataset.choicesChanged = 'true';
   if (target.id === 'backup-file' && target.files?.[0]) {
     try { store.importJSON(await target.files[0].text()); showToast('Backup restaurado com sucesso.'); }
     catch (error) { showToast(error.message || 'Não foi possível restaurar o backup.'); }
