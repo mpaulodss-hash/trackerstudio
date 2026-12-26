@@ -61,7 +61,7 @@ export function attachSceneCamera(app,{store,getState,view,render,commitCamera})
   let active=null;
   const reset=(p)=>{if(p?.world){p.world.style.cssText=cameraStyle(p.camera,p.wide,p.factor);p.world.classList.remove('is-camera-dragging');}view.isDragging=false;};
   app.addEventListener('pointerdown',e=>{
-    if(active||view.decorate||view.route!=='desk'||view.modal||view.panel||e.button>0||e.target?.closest?.('[data-scene-object],button,input,select,textarea,[data-action]'))return;
+    if(active||view.route!=='desk'||view.modal||view.panel||e.button>0||e.target?.closest?.('[data-scene-object],button,input,select,textarea,[data-action]'))return;
     const world=e.target?.closest?.('[data-scene-world]');if(!world)return;
     const scene=getState().scene,wide=scene.theme==='rose-layered';
     if(!wide)return;

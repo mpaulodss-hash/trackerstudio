@@ -22,6 +22,9 @@ import './immersive-room.css';
 import './fixture-styles.css';
 import './theme-onboarding.css';
 import './theme-decor.css';
+import './catalog-controls.css';
+import './extra-decor.css';
+import './book-placement.css';
 import { createStore, makeId } from './core/store.js';
 import {nativeBridge,nativeFileExport} from './core/native-files.js';
 import {encryptBackup,decryptBackup,isEncryptedBackup,validateEncryptedBackup,MAX_ENCRYPTED_BACKUP_BYTES} from './core/encrypted-backup.js';
@@ -40,6 +43,10 @@ import {roomKitPatch,attachRoomRaster} from './scene/room-kits.js';
 import {renderThemeOnboarding,attachThemeOnboarding,shouldShowThemeOnboarding} from './scene/theme-onboarding.js';
 import {attachFixtureStyles} from './scene/fixture-styles.js';
 import {themeDecorItem} from './scene/theme-decor.js';
+import {extraDecorItem} from './scene/extra-decor.js';
+import {attachCatalogControls} from './scene/catalog-controls.js';
+import {suggestedDecorPlacement} from './scene/placement-suggestions.js';
+import {renderBookPlacementPanel,attachBookPlacement,resetNotebookPositions} from './scene/book-placement.js';
 import {renderRoomAssetPicker,attachRoomAssets,attachRoomObject,ROOM_OBJECT_LIMIT,roomObjectScaleBounds} from './scene/custom-room-assets.js';
 import {attachAmbientMotion} from './scene/ambient-motion.js';
 import {createNotebookKitDefaults,normalizeNotebookKit,renderNotebookKitPicker} from './ui/notebook-kit-presets.js';
@@ -150,6 +157,7 @@ function renderNotesDemo(page) {
 }
 
 function renderPanel() {
+  if(view.panel==='notebook-placement')return renderBookPlacementPanel(getState(),view);
   if (!view.panel) return '';
   const now=new Date(),year=now.getFullYear(),month=now.getMonth(),offset=new Date(year,month,1).getDay(),length=new Date(year,month+1,0).getDate();
   const panels = {
@@ -185,7 +193,7 @@ function renderModal() {
     return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">${escapeHtml(book?.title || 'CADERNO')}</span><h2 id="modal-title">Adicionar página</h2><p>Escolha que tipo de conteúdo deseja organizar.</p></div><button class="icon-button" data-action="close-modal" aria-label="Fechar">${icon('close',17)}</button></div><form id="page-form" data-book-id="${escapeHtml(modal.bookId)}"><label class="form-field"><span>Nome da página</span><input name="title" required maxlength="90" placeholder="Ex.: Meu ano em hábitos"></label><label class="form-field"><span>Ícone da página</span><select name="pageSymbol">${symbolOptions('')}</select></label><div class="page-type-picker">${Object.entries(typeMeta).map(([type, meta]) => `<label><input type="radio" name="type" value="${type}" ${type === 'tracker' ? 'checked' : ''}><span>${icon(meta.icon,19)}<strong>${meta.label}</strong><small>${meta.desc}</small></span></label>`).join('')}</div><div class="modal-actions"><button class="button button-ghost" type="button" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Criar página</button></div></form></section></div>`;
   }
   if (modal.type === 'add-object') {
-    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PERSONALIZE A MESA</span><h2>Adicionar objeto</h2><p>Escolha um detalhe para compor o ambiente.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div>${renderRoomAssetPicker(getState().life?.assets,getState().scene)}<div class="modal-actions"><button class="button button-ghost" data-action="close-modal">Fechar</button></div></section></div>`;
+    return `<div class="modal-backdrop" data-action="close-modal"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">PERSONALIZE A MESA</span><h2>Adicionar objeto</h2><p>Escolha um detalhe para compor o ambiente.</p></div><button class="icon-button" data-action="close-modal">${icon('close',17)}</button></div>${renderRoomAssetPicker(getState().life?.assets,getState().scene,{section:modal.section})}<div class="modal-actions"><button class="button button-ghost" data-action="close-modal">Fechar</button></div></section></div>`;
   }
   if (modal.type === 'settings') {
     const state = getState();
@@ -294,11 +302,13 @@ function downloadText(filename, text, type = 'application/json') {
 function addCustomObject(emoji, label, art) {
   const current = getState();
   if(current.scene.customObjects.length>=ROOM_OBJECT_LIMIT){showToast('Limite de objetos atingido. Oculte ou remova um adorno existente.');return;}
-  const meta=themeDecorItem(art),surface=meta?.anchor||'desk';
-  const raw={id:makeId('object'),type:'custom',emoji,label,...(safeDecorArt(art)?{art:safeDecorArt(art)}:{}),x:Math.max(10,Math.min(90,current.scene.camera?.x||54)),y:surface==='wall'?18:76,scale:meta?.scale||1,rotation:0,visible:true,anchor:{surface}};
+  const meta=themeDecorItem(art)||extraDecorItem(art)||{anchor:art?.startsWith('book-')?'shelf':'desk'},placed=suggestedDecorPlacement(current.scene,meta,art,{width:app.querySelector('.scene-world')?.offsetWidth,height:app.querySelector('.scene-world')?.offsetHeight}),surface=placed.surface;
+  const raw={id:makeId('object'),type:'custom',emoji,label,...(safeDecorArt(art)?{art:safeDecorArt(art)}:{}),x:placed.x,y:placed.y,scale:placed.scale,rotation:0,visible:true,anchor:{surface}};
   const object=attachRoomObject(current.scene,raw,surface);
-  view.roomEditor=true;
-  try{store.updateScene({ customObjects: [...current.scene.customObjects, object] });}catch(e){showToast(e.message);return;}
+  view.decorate=true;view.panel=null;view.roomEditor=true;view.roomEditTab='selected';
+  const factor=sceneCameraFactor(app),preset={shelf:'shelf',mural:'board',window:'window'}[surface];
+  const camera=current.scene.theme==='rose-layered'&&preset?cameraFromAction(current.scene.camera,preset,true,factor):current.scene.camera;
+  try{store.updateScene({customObjects:[...current.scene.customObjects,object],camera});}catch(e){showToast(e.message);return;}
   view.selectedObjectId = object.id;
   view.modal = null;
   render();
@@ -365,9 +375,10 @@ function handleAction(button) {
   else if (action === 'close-modal') closeModal();
   else if (action === 'open-library') openLife('reading');
   else if (action === 'add-room-object') { view.modal = { type: 'add-object' }; render(); }
+  else if(action==='add-room-frame'){view.modal={type:'add-object',section:'frame'};render();}
   else if (action === 'insert-object') addCustomObject(button.dataset.emoji, button.dataset.label, button.dataset.art);
   else if(action==='arrange-scene-books'){const scene=getState().scene;store.updateScene({objects:{...scene.objects,...arrangeSceneBooks(activeScene(getState()))}});view.selectedObjectId=null;render();showToast('Cadernos organizados.');}
-  else if (action === 'reset-scene') { const baseline = createBaselineScene(); store.updateScene({ objects: baseline }); view.selectedObjectId = null; render(); showToast('Posições restauradas.'); }
+  else if (action === 'reset-scene') { const baseline=resetNotebookPositions(getState().scene,createBaselineScene());store.updateScene({objects:baseline}); view.selectedObjectId = null; render(); showToast('Posições restauradas.'); }
   else if (action === 'object-deselect') { view.selectedObjectId = null; render(); }
   else if (action === 'object-smaller' || action === 'object-bigger' || action === 'object-rotate' || action === 'object-hide') updateSelectedObject(action);
   else if (action === 'open-settings') { view.roomMenu=false;view.modal = { type: 'settings' }; render(); }
@@ -574,7 +585,7 @@ const handleJournalAction = createJournalEditor(app,{store,getPage,getNotebook,v
 attachScenePointerInteractions(app, { store, getState, getNotebook, view, showToast, render });
 attachSceneCamera(app,{store,getState,view,render,commitCamera:commitSceneCamera});
 window.addEventListener('resize',()=>{if(view.route==='desk')applyCameraToView(app,getState().scene.camera);});
-attachRoomRaster(app);attachThemeOnboarding(app,{store,getState,view,render,showToast});attachFixtureStyles(app,{store,getState,view,render,showToast});attachAmbientMotion(app);attachRoomAssets(app,{getState,updateScene:patch=>store.updateScene(patch),view,render,showToast});
+attachCatalogControls(app);attachBookPlacement(app,{store,getState,view,render,showToast,openNotebook});attachRoomRaster(app);attachThemeOnboarding(app,{store,getState,view,render,showToast});attachFixtureStyles(app,{store,getState,view,render,showToast});attachAmbientMotion(app);attachRoomAssets(app,{getState,updateScene:patch=>store.updateScene(patch),view,render,showToast});
 
 attachPageTurnGestures(app,{canTurn:d=>Boolean(pageTurnTarget(d)),turn:turnPage});
 

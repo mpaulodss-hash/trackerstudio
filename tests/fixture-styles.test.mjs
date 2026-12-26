@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {FIXTURE_STYLES,hasFixtureStyles,fixtureKitDefaults,fixtureModel,normalizeFixtureStyle,cycleFixture,fixtureStyleAttrs,renderFixtureControls,renderAlternateFixture,renderClockVariant,paintFixtureTime,fixtureTime,changeFixtureVariant} from '../src/scene/fixture-styles.js';
+import {FIXTURE_STYLES,hasFixtureStyles,fixtureKitDefaults,fixtureModel,normalizeFixtureStyle,cycleFixture,fixtureStyleAttrs,renderFixtureControls,renderAlternateFixture,renderClockVariant,paintFixtureTime,fixtureTime,changeFixtureVariant,normalizeMuralFrameDesign,normalizeMuralFrameArt,detectMuralAperture,fixtureStyleCSS,renderMuralFrame,renderFixtureDetailControls,fixtureFrameImageChars} from '../src/scene/fixture-styles.js';
 import {renderLayeredProp} from '../src/scene/rose-layered-art.js';
 import {createDefaultState,normalizeState,createStore} from '../src/core/store.js';
 
@@ -82,4 +82,69 @@ test('digital clock and flip calendar represent real local dates and update with
  const stage={querySelectorAll:selector=>[nodes[selector.match(/digital-(\w+)/)[1]]]};
  paintFixtureTime(stage,after);assert.equal(nodes.time.textContent,'00:02');assert.equal(nodes.day.textContent,'01');assert.equal(nodes.month.textContent,'jan');
  assert.equal(renderClockVariant({variant:'classic'}),'');
+});
+
+// A tiny synthetic data URI is sufficient for model/budget checks; browser integration
+// independently exercises actual transparent frame decoding and aperture detection.
+const sampleFrame={src:'data:image/png;base64,AAAA',ratio:1.45,aperture:{x:12,y:10,w:75,h:78}};
+test('custom mural controls validate material, corners, thickness and only affect the frame',()=>{
+ assert.deepEqual(normalizeMuralFrameDesign({material:'velvet',corners:'round',thickness:12}),{material:'velvet',corners:'round',thickness:12});
+ assert.deepEqual(normalizeMuralFrameDesign({material:'url(evil)',corners:'"><script>',thickness:99}),{material:'lacquer',corners:'soft',thickness:8});
+ const state={variant:'custom',color:'#b58eaf',frameDesign:{material:'velvet',corners:'round',thickness:12}};
+ const attrs=fixtureStyleAttrs('wall',state),css=fixtureStyleCSS('wall',state);
+ assert.match(attrs,/data-mural-material="velvet"/);assert.match(attrs,/data-mural-corners="round"/);
+ assert.match(css,/--mural-inset-left:12%/);assert.match(css,/--mural-frame-color:#b58eaf/);
+ assert.match(renderMuralFrame(state),/fixture-mural-custom/);assert.match(renderFixtureDetailControls('wall',state),/data-fixture-frame-upload/);
+});
+
+test('transparent mural frame aperture rejects exterior transparency and tiny holes',()=>{
+ const w=100,h=80,frame=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)frame[(y*w+x)*4+3]=x>=13&&x<87&&y>=10&&y<70?0:255;
+ const aperture=detectMuralAperture(frame,w,h);
+ assert.ok(aperture&&aperture.w>=70&&aperture.h>=70);
+ // A broken border connects the opening to the outside and must not pass.
+ for(let y=0;y<12;y++)frame[(y*w+50)*4+3]=0;
+ assert.equal(detectMuralAperture(frame,w,h),null);
+ frame.fill(255);frame[(40*w+50)*4+3]=0;
+ assert.equal(detectMuralAperture(frame,w,h),null);
+ assert.equal(detectMuralAperture(new Uint8ClampedArray(w*h*4),w,h),null);
+});
+
+test('uploaded frame retains its shape and actual aperture, never an external URL',()=>{
+ assert.deepEqual(normalizeMuralFrameArt(sampleFrame),sampleFrame);
+ assert.equal(normalizeMuralFrameArt({...sampleFrame,src:'https://example.invalid/frame.png'}),null);
+ assert.equal(normalizeMuralFrameArt({...sampleFrame,ratio:100}),null);
+ assert.equal(normalizeMuralFrameArt({...sampleFrame,aperture:{x:95,y:0,w:50,h:60}}),null);
+ assert.equal(normalizeMuralFrameArt({...sampleFrame,aperture:{x:10,y:10,w:30,h:37}}),null);
+ const object={variant:'personal',frameArt:sampleFrame},css=fixtureStyleCSS('wall',object);
+ assert.match(css,/--mural-frame-ratio:1.45/);assert.match(css,/--mural-inset-right:13%/);assert.match(css,/--mural-inset-top:10%/);
+ assert.match(renderMuralFrame(object),/fixture-mural-personal/);
+ assert.equal(fixtureFrameImageChars({objects:{wall:{frameArt:sampleFrame}}}),sampleFrame.src.length);
+ assert.equal(fixtureFrameImageChars({objects:{wall:{frameArt:{src:'bad'}}}}),3);
+});
+
+test('personal mural frame persists in backup and invalid writes leave previous mural unchanged',()=>{
+ const memory=new Map(),storage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
+ const store=createStore(storage);store.updateScene({theme:'rose-layered'});
+ store.updateSceneObject('wall',{variant:'personal',frameArt:sampleFrame});
+ const saved=createStore(storage).getState();
+ assert.deepEqual(saved.scene.objects.wall.frameArt,sampleFrame);
+ assert.throws(()=>store.updateSceneObject('wall',{frameArt:{...sampleFrame,src:'https://invalid/'}}),/inválida|limite/);
+ assert.deepEqual(store.getState().scene.objects.wall.frameArt,sampleFrame);
+ const raw=JSON.parse(store.exportJSON());raw.scene.objects.wall.frameArt.src='https://invalid/';
+ assert.throws(()=>store.importJSON(JSON.stringify(raw)),/inválid|limite/);
+ assert.deepEqual(store.getState().scene.objects.wall.frameArt,sampleFrame);
+ const geom=saved.scene.objects.wall;
+ store.updateSceneObject('wall',{variant:'classic'});assert.deepEqual(store.getState().scene.objects.wall.frameArt,sampleFrame);
+ assert.equal(store.getState().scene.objects.wall.x,geom.x);assert.deepEqual(store.getState().life.board,saved.life.board);
+ store.updateSceneObject('wall',{frameArt:null});assert.equal(store.getState().scene.objects.wall.frameArt,undefined);
+});
+
+test('three romantic digital clock options preserve the local time and date in real text',()=>{
+ const now=new Date(2026,11,26,12,34);
+ for(const variant of ['digital-rose','digital-heart','digital-bow']){
+   const markup=renderClockVariant({variant,color:'#e1b8c6'},now);
+   assert.match(markup,/fixture-designer-reading/);assert.match(markup,/data-room-digital-time>12:34/);assert.match(markup,/data-room-digital-date>/);
+   assert.match(markup,/fixture-tint/);
+ }
 });

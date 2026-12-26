@@ -4,10 +4,11 @@ import {normalizeSceneCamera} from './scene-camera.js';
 import {DEFAULT_LAYERED_DECOR,DECOR_CATALOG} from './rose-layered-art.js';
 import {fixtureKitDefaults,fixtureModel} from './fixture-styles.js';
 import {THEME_DEFAULT_DECOR,THEME_DECOR_CATALOG} from './theme-decor.js';
+import {extraDecorItem} from './extra-decor.js';
 import {ROOM_OBJECT_LIMIT} from './custom-room-assets.js';
 
-const PREVIEW_VIEWS=Object.freeze({rose:'field',clean:'city',medieval:'field-night',magic:'magic-night',christmas:'field-night',illustrated:'field'});
-const PREVIEW_PROP=Object.freeze({rose:'flower-tulip',clean:'clean-eucalyptus',medieval:'medieval-hourglass',magic:'magic-crystal',christmas:'christmas-tree',illustrated:'plant-succulent'});
+const PREVIEW_VIEWS=Object.freeze({rose:'garden',clean:'city',medieval:'forest-night',magic:'magic-night',christmas:'winter-night',illustrated:'field'});
+const PREVIEW_PROP=Object.freeze({rose:'garden-orchid',clean:'garden-ficus-large',medieval:'medieval-hourglass',magic:'magic-crystal',christmas:'christmas-tree',illustrated:'plant-succulent'});
 const FIXTURE_POSITIONS=Object.freeze({
   window:{x:80,y:31},
   shelf:{x:14,y:34},
@@ -20,11 +21,29 @@ const FIXTURE_POSITIONS=Object.freeze({
 export const shouldShowThemeOnboarding=state=>state?.preferences?.roomThemeConfigured===false;
 const isKit=id=>typeof id==='string'&&Object.hasOwn(ROOM_KITS,id);
 const catalogByArt=()=>new Map([...DECOR_CATALOG,...THEME_DECOR_CATALOG].map(entry=>[entry.art,entry]));
+// New stock décor is offered only on explicit preset initialization/reset.
+function curated(art,x,y,scale){
+  const item=extraDecorItem(art),surface=item.anchor;
+  return {art,x,y,scale,rotation:0,anchor:surface==='shelf'?{surface,dx:x-14,dy:y-34}:{surface}};
+}
+const EXPANDED_DEFAULTS=Object.freeze({
+  rose:[
+    curated('garden-pothos-trailing',8.5,28,1.05),
+    curated('shelf-books-rose',18,18,.77),
+    curated('shelf-cat-bookend',17,49,.82),
+    curated('coquette-velvet-bow',31,41,.80),
+    curated('shelf-lamp-pleated',23.5,61,1.05),
+    curated('coquette-matcha',81,85,.92)
+  ],
+  clean:[curated('garden-monstera-large',23.5,59,.94)],
+  medieval:[curated('shelf-books-vintage',17,52,.82)],
+});
+
 
 // All themed defaults have reserved, deterministic IDs. They are visual props only.
 // A user's own copy/renamed object (including an imported photograph) is not a default.
 export function themeDefaultObjects(kit) {
-  const id=normalizeRoomKit(kit), entries=THEME_DEFAULT_DECOR[id];
+  const id=normalizeRoomKit(kit), entries=[...(THEME_DEFAULT_DECOR[id]||[]),...(EXPANDED_DEFAULTS[id]||[])];
   if(!Array.isArray(entries)||!entries.length)return DEFAULT_LAYERED_DECOR.map(o=>({...o,anchor:o.x<24&&o.y<62?{surface:'shelf',dx:o.x-FIXTURE_POSITIONS.shelf.x,dy:o.y-FIXTURE_POSITIONS.shelf.y}:{surface:'desk'}}));
   const byArt=catalogByArt();
   return entries.filter(entry=>byArt.has(entry.art)).map((entry,i)=>{
@@ -44,7 +63,7 @@ function resetFixture(id,old,kit) {
   return {
     ...old,id,type:'hotspot',
     ...FIXTURE_POSITIONS[id],scale:1,rotation:0,visible:true,
-    ...(id==='plant'?{art:kit==='rose'?'flower-tulip':'plant-pothos'}:{}),
+    ...(id==='plant'?{art:kit==='rose'?'garden-orchid':'plant-pothos'}:{}),
     ...fixtureKitDefaults(kit,id)
   };
 }
@@ -155,7 +174,7 @@ export function attachThemeOnboarding(app,{store,getState,view,render,showToast=
     const patch=themeSelectionPatch(getState().scene,kit,{resetLayout});
     if(!patch){showError(Error('Escolha um dos estilos disponíveis.'));return;}
     view.themeOnboarding=null;
-    try{store.applyRoomTheme(patch,{landscape:resetLayout?({clean:'city',magic:'magic'}[kit]||'field'):undefined});}
+    try{store.applyRoomTheme(patch,{landscape:resetLayout?({rose:'garden',clean:'city',medieval:'forest',magic:'magic',christmas:'winter',illustrated:'field'}[kit]||'field'):undefined});}
     catch(error){view.themeOnboarding=was;showError(error);return;}
     view.selectedObjectId=null;view.decorate=false;view.roomMenu=false;view.modal=null;view.panel=null;
     delete view.themeOnboardingKit;delete view.themeOnboardingLayout;

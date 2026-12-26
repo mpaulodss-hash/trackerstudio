@@ -1,0 +1,92 @@
+/* Cadernos guardados: their real cover colors and titles remain the visual
+   identity. These are interactive scene objects, not a flattened decoration. */
+.scene-object.shelf-notebook-spine {
+ z-index:8; min-width:0; min-height:0; padding:3px 1px;
+ border-radius:3px 3px 2px 2px;
+ background:linear-gradient(90deg,#21191031 0%,transparent 19%,#fff8e65b 29%,transparent 40%,#21191022 82%,#120d0b66 100%),var(--spine-cover);
+ box-shadow:inset 0 1px 1px #fff8d99c,inset 0 -2px 1px #36292055,2px 2px 3px #27180b8c;
+ filter:none;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;color:var(--spine-ink);overflow:visible;
+ transition:filter .18s,box-shadow .18s;container-type:inline-size;
+}
+.scene-object.shelf-notebook-spine .shelf-spine-paper {position:absolute;top:2px;bottom:2px;right:-2px;width:4px;border-radius:0 2px 2px 0;background:repeating-linear-gradient(0deg,#f1e5c8 0 2px,#cfbf9e 2px 3px);box-shadow:1px 1px 2px #2f201a40;z-index:-1}
+.scene-object.shelf-notebook-spine .shelf-spine-texture {position:absolute;inset:2px 2px;border-radius:2px;box-shadow:inset 0 0 0 1px #fff3cf36;pointer-events:none;opacity:.75}
+.shelf-spine-texture.material-linen,.shelf-spine-texture.material-denim{background-image:repeating-linear-gradient(0deg,#fff2d719 0px 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#1a130618 0 1px,transparent 1px 3px)}
+.shelf-spine-texture.material-grid{background-image:repeating-linear-gradient(0deg,#fff2d725 0px 1px,transparent 1px 6px),repeating-linear-gradient(90deg,#fff2d725 0 1px,transparent 1px 6px)}
+.shelf-spine-texture.material-leather,.shelf-spine-texture.material-velvet{background-image:radial-gradient(ellipse at center,#fff3e326,transparent 68%)}
+.shelf-notebook-spine strong{position:relative;writing-mode:vertical-rl;transform:rotate(180deg);max-height:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 clamp(8px,43cqw,13px)/1 Georgia,serif;letter-spacing:.02em}
+.shelf-spine-stamp{position:relative;font:600 clamp(9px,54cqw,18px)/1 Georgia,serif;max-width:90%;overflow:hidden}
+.shelf-notebook-spine>i{position:absolute;left:14%;right:14%;bottom:6%;height:4px;border-top:1px solid currentColor;border-bottom:1px solid currentColor;opacity:.65}
+.shelf-notebook-spine .notebook-name{bottom:-22px;z-index:2;max-width:145px;overflow:hidden;text-overflow:ellipsis}
+.scene-stage:not(.is-decorating) .shelf-notebook-spine:hover,.shelf-notebook-spine:focus-visible{filter:brightness(1.12);box-shadow:inset 0 1px 1px #fff9e9d0,0 0 0 2px #fff4d7,3px 5px 5px #35231375}
+.shelf-notebook-spine.is-selected{outline:2px dashed #fdf1e0;outline-offset:3px;filter:drop-shadow(0 0 3px #815268)}
+.scene-object.notebook-pile{
+ width:clamp(86px,10%,176px);height:auto;min-height:50px;display:block;isolation:isolate;background:transparent;padding:0;filter:none;border-radius:8px;touch-action:none;
+ transition:filter .22s ease;
+}
+.notebook-pile::before{content:"";position:absolute;z-index:-1;left:-5%;right:3%;bottom:-7%;height:30%;border-radius:50%;background:#3a231c66;filter:blur(6px);transform:skewX(-14deg)}
+.notebook-pile .pile-crown{display:block;position:relative;width:100%;height:0;padding-bottom:44%;z-index:2;pointer-events:none}
+.notebook-pile .pile-crown .rose-book-shell{
+ position:absolute;width:116%;left:-8%;bottom:-25%;transform-origin:50% 100%;
+ transform:perspective(360px) rotateX(61deg) rotateZ(-2deg);filter:drop-shadow(0 2px 1px #41312470)
+}
+.notebook-pile .pile-spines{display:flex;flex-direction:column-reverse;position:relative;z-index:1;gap:1px;pointer-events:none;margin:0 7%}
+.pile-volume{
+ display:block;position:relative;height:clamp(7px,1.3dvh,13px);width:100%;left:var(--pile-shift);border-radius:2px 4px 4px 3px;
+ background:linear-gradient(0deg,#473b2842,transparent 36%,#fff3db31 78%,#fffdf279 98%),var(--pile-cover);
+ box-shadow:inset 0 0 0 1px #2818103b,0 2px 2px #32221655;
+}
+.pile-volume::after{content:"";position:absolute;left:5%;right:4%;top:23%;bottom:18%;border-radius:0 2px 2px 0;background:repeating-linear-gradient(0deg,#ede2c4 0 2px,#d5c9a7 2px 3px);box-shadow:inset -2px 0 2px #a18b7659}
+.pile-volume::before{content:"";position:absolute;z-index:2;top:1px;bottom:1px;left:0;width:8%;border-radius:2px 0 0 2px;background:linear-gradient(90deg,#3d261c25,transparent,#fff8dc29),var(--pile-cover);}
+.pile-count{position:absolute;left:50%;bottom:-24px;transform:translateX(-50%);white-space:nowrap;pointer-events:none;padding:4px 7px;border-radius:9px;background:#fff8e9e5;border:1px solid #d8c7ac;color:#66503f;font:600 10px system-ui,sans-serif;box-shadow:0 3px 5px #3d2b1820}
+.scene-stage:not(.is-decorating) .notebook-pile:hover,.notebook-pile:focus-visible{filter:brightness(1.12)}
+.notebook-pile.is-selected{outline:2px dashed #fff1d8;outline-offset:5px;filter:drop-shadow(0 0 3px #84536d)}
+.scene-shelf-notebooks-shortcut{position:absolute;z-index:10;transform:translate(-50%,-50%);min-height:44px;min-width:44px;padding:5px 9px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid #d9c9b7;background:#fff8e9ed;color:#694f40;font-weight:650;font-size:10px;white-space:nowrap;box-shadow:0 4px 12px #432e2138}
+.scene-shelf-notebooks-shortcut:hover,.scene-shelf-notebooks-shortcut:focus-visible{background:#fff4d8;color:#54382c;outline:2px solid #b39376}
+
+/* An uncluttered organizer is a second, larger way to reach narrow spines and
+   overlapping piles. Every notebook can be opened individually; no operation
+   in this panel deletes its content. */
+.book-organizer-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid #e2d6c5;border-radius:12px;background:#fffaf2}
+.book-organizer-summary>span,.book-placement-head>span:last-child{display:grid;gap:3px;min-width:0}
+.book-organizer-summary strong,.book-placement-head strong{color:#655244;font:600 14px Georgia,serif}
+.book-organizer-summary small,.book-placement-head small{color:#7f6d5f;font-size:11px}
+.book-organizer-summary .button{min-height:44px}
+.book-placement-controls{padding:14px;border:1px solid #dfcebd;border-radius:14px;background:#fffaf4;display:grid;gap:11px;margin-bottom:12px}
+.book-placement-head{display:flex;gap:11px;align-items:center}
+.book-placement-swatch,.book-placement-mini-spine{display:grid;place-items:center;flex:0 0 28px;width:28px;height:42px;border-radius:3px;background:linear-gradient(90deg,#221a1925,transparent 20%,#fff9e42b 35%,#2b1e1b31 85%),var(--spine-cover);box-shadow:inset 0 0 0 1px #5b453d33,2px 2px 2px #55412c39;color:var(--spine-ink,#fff9e8)}
+.book-placement-controls label{display:grid;gap:5px;color:#6a5144;font-size:12px;font-weight:600}
+.book-placement-controls select,.book-panel-position select{width:100%;min-height:44px;border:1px solid #ddd1c2;color:#57473d;background:#fffdf7;border-radius:9px;padding:7px 10px;font:inherit}
+.book-placement-controls p{margin:0;line-height:1.46;color:#887264;font-size:11px}
+.book-placement-order{display:flex;gap:6px;flex-wrap:wrap}
+.book-placement-order button{min-height:44px;flex:1;font-size:11px}
+.book-placement-order button:disabled{opacity:.45;cursor:default}
+.side-panel.book-placement-panel{width:min(445px,100vw);display:flex;flex-direction:column;gap:12px;overflow:hidden;z-index:35}
+.book-placement-backdrop{z-index:34;border:0}
+.book-placement-panel .side-panel-head{flex:0 0 auto}
+.book-placement-panel-tools{display:flex;gap:7px;flex-wrap:wrap;padding:6px 0}
+.book-placement-panel-tools .button{min-height:44px}
+.book-placement-list{min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;gap:8px;align-content:start;padding:0 2px 12px}
+.book-placement-list-row{border:1px solid #e9dcce;border-radius:13px;background:#fffdf8;padding:9px;display:grid;gap:8px}
+.book-placement-open{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;border:0;border-radius:8px;background:#f7f0e8;color:#594638;text-align:left;padding:6px;cursor:pointer}
+.book-placement-open:hover{background:#efe7db}
+.book-placement-open>span:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
+.book-placement-open strong{font:600 14px Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.book-placement-open small{color:#8b7463;font-size:11px}
+.book-panel-position{display:block}
+.book-panel-position>span{display:block;margin-bottom:4px;color:#8b7463;font-size:10px}
+.book-placement-empty{font-size:13px;line-height:1.6;color:#826d5e;padding:10px;margin:0}
+@media(max-width:620px){
+ .scene-object.notebook-pile{width:clamp(76px,9.2%,136px);min-height:44px}
+ .scene-object.shelf-notebook-spine strong{font-size:clamp(8px,43cqw,12px)}
+ .scene-shelf-notebooks-shortcut{font-size:10px;min-height:44px}
+ .book-placement-panel{padding:18px 14px}
+ .book-placement-panel-tools .button{flex:1}
+ .book-placement-controls{padding:11px}
+}
+@media(prefers-reduced-motion:reduce){.notebook-pile,.shelf-notebook-spine{transition:none!important}}
+.app-reduced-motion .notebook-pile,.app-reduced-motion .shelf-notebook-spine{transition:none!important}
+.book-placement-panel-tools .button[aria-pressed=true]{background:#d4c6b8;border-color:#cab7a5;color:#523f33}
+.book-placement-search{min-height:48px;display:flex;align-items:center;gap:7px;padding:3px 10px;border:1px solid #dfd0c0;border-radius:10px;background:#fffdf8;color:#826e5e}
+.book-placement-search input{width:100%;min-width:0;min-height:44px;border:0;background:transparent;padding:4px;color:#5e493c;font:inherit}
+.book-placement-search small{font-size:10px;white-space:nowrap}
+.book-placement-list-row[hidden]{display:none}

@@ -1,9 +1,34 @@
 import {paintFixtureTime} from '../scene/fixture-styles.js';
 import {syncAmbientRoom} from '../scene/ambient-motion.js';
+import {makeCoverImage,COVER_IMAGE_MAX} from '../ui/cover-layers.js';
 // Janela viva: forecast and artwork are deliberately separate. No weather data is fabricated.
-const PALETTES={
-  city:'Cidade',field:'Campo',beach:'Praia',magic:'Mundo de magia'
-};
+export const WEATHER_LANDSCAPES=Object.freeze({
+  city:'Cidade',field:'Campo',beach:'Praia',magic:'Mundo de magia',
+  forest:'Refúgio na floresta',winter:'Vila nas montanhas',garden:'Jardim florido'
+});
+const PALETTES=WEATHER_LANDSCAPES;
+const WINDOW_IMAGE_MAX=COVER_IMAGE_MAX;
+const SAFE_WINDOW_IMAGE=/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const WINDOW_ALIGN=Object.freeze({center:'xMidYMid',top:'xMidYMin',bottom:'xMidYMax',left:'xMinYMid',right:'xMaxYMid'});
+function windowImage(raw){
+  if(!raw||typeof raw.src!=='string'||raw.src.length>WINDOW_IMAGE_MAX||!SAFE_WINDOW_IMAGE.test(raw.src))return null;
+  const ratio=Number(raw.ratio);
+  return {src:raw.src,ratio:Number.isFinite(ratio)?Math.max(.02,Math.min(50,ratio)):1};
+}
+/** Imported images are independent copies, stored locally. Never retain a filename, EXIF or URL. */
+export function normalizeCustomWindow(raw){
+  const image=windowImage(raw?.day);if(!image)return null;
+  return {day:image,night:windowImage(raw?.night),fit:raw?.fit==='contain'?'contain':'cover',align:Object.hasOwn(WINDOW_ALIGN,raw?.align)?raw.align:'center',ambient:raw?.ambient!==false};
+}
+export function weatherImageChars(raw){
+  return ['day','night'].reduce((n,k)=>n+(typeof raw?.customView?.[k]?.src==='string'?raw.customView[k].src.length:0),0);
+}
+export async function prepareWindowImage(file){
+  if(!file||typeof file==='string'||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('Escolha uma foto PNG, JPG ou WebP.');
+  const image=await makeCoverImage(file,{cutout:false,trimAlpha:false,maxDimension:1400,maxChars:WINDOW_IMAGE_MAX});
+  const result=windowImage(image);if(!result)throw Error('Não consegui compactar esta imagem. Tente outra foto.');
+  return result;
+}
 const SOURCES={forecast:'https://api.open-meteo.com/v1/forecast',search:'https://geocoding-api.open-meteo.com/v1/search'};
 const TTL=6*60*60*1000;
 const REFRESH=60*60*1000;
@@ -70,8 +95,9 @@ function normalizeCache(raw,l){
 export function normalizeWeather(raw={}){
   if(!raw||typeof raw!=='object')raw={};
   const selected=location(raw.location);
-  const landscape=Object.hasOwn(PALETTES,raw.landscape)?raw.landscape:'field';
-  return {landscape,location:selected,autoRefresh:!!selected&&raw.autoRefresh===true,cache:normalizeCache(raw.cache,selected)};
+  const customView=normalizeCustomWindow(raw.customView);
+  const landscape=raw.landscape==='custom'&&customView?'custom':Object.hasOwn(PALETTES,raw.landscape)?raw.landscape:'field';
+  return {landscape,location:selected,autoRefresh:!!selected&&raw.autoRefresh===true,cache:normalizeCache(raw.cache,selected),customView};
 }
 export function normalizeWeatherResults(response){
   const seen=new Set();
@@ -156,9 +182,23 @@ const WORLD={
   magic:'<path d="M0 100 Q41 68 84 89 Q157 47 250 94 V165 H0Z" fill="var(--hill-back)"/><path d="M0 138 Q75 105 130 136 Q179 113 250 131 V165 H0Z" fill="var(--ground)"/><g fill="var(--house)" stroke="var(--trim)" stroke-width="1.4"><path d="M70 128 V77 h17 v51 M89 128 V61 h23 v67 M116 128 V83 h25 v45 M142 128 V55 h24 v73 M167 128 V80 h19 v48"/><path d="M68 77l10-22 11 22 M87 61l13-26 14 26 M115 83l14-24 15 24 M140 55l14-31 14 31 M165 80l12-20 11 20" fill="#b780a0"/><rect x="99" y="82" width="7" height="13" rx="4" fill="var(--window-light)"/><rect x="149" y="73" width="11" height="16" rx="5" fill="var(--window-light)"/><path d="M120 128v-16q8-18 16 0v16" fill="var(--window-light)"/></g><path d="M124 165q45-12 3-33q-12 19-34 33" fill="var(--path)"/><g fill="var(--trees)"><path d="M20 148l13-27h-7l9-19-1-10 11 25h-5l10 31Z"/><path d="M208 148l13-27h-7l9-19-1-10 11 25h-5l10 31Z"/></g><g fill="#f5c9e6"><circle cx="18" cy="145" r="2"/><circle cx="54" cy="154" r="3"/><circle cx="198" cy="147" r="2"/></g>'
 };
 const stars='<g class="ambient-stars" fill="#fff1d1" opacity=".84"><circle cx="16" cy="22" r="1"/><circle cx="57" cy="16" r="1.4"/><circle cx="98" cy="24" r="1"/><circle cx="139" cy="12" r="1.1"/><circle cx="183" cy="21" r="1.7"/><circle cx="234" cy="18" r="1"/><path d="M106 42v10m-5-5h10M220 42v8m-4-4h8" stroke="#fff1d1" stroke-width="1.4" stroke-linecap="round"/></g>';
-function svgLandscape(theme,phase,c){
+function outdoorMotion(theme,dark,cloudy,wet,snow){
+  // These quiet decorative movements represent the artwork, not live cameras or observations.
+  const parts=[];
+  if(!dark&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-clouds" fill="#fff8eb" opacity="'+(cloudy?'.26':'.18')+'"><path d="M-42 35 q12-6 24-5 q6-10 18-5 q7-14 21-5 q15-3 23 9 q15-1 24 7Z"/><path d="M160 25q11-8 24-6q10-9 21-1q17-5 31 9Z"/></g>');
+  if(['beach','forest'].includes(theme)&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-ripples" fill="none" stroke="#ecf5f4" stroke-width=".65" opacity=".18"><path d="M83 121q10-2 22 0m2 8q16-1 34 0m-45 7q12-1 22 0m22-17q11-1 24 0"/></g>');
+  if(!dark&&!wet&&!snow&&!cloudy&&['field','forest','garden','beach'].includes(theme))parts.push('<g class="outdoor-drift outdoor-birds" fill="none" stroke="#534d48" stroke-width=".8" stroke-linecap="round" opacity=".52"><path d="M45 31q3-4 6 1q4-4 7-1 M63 38q3-3 5 1q3-3 6-1"/></g>');
+  if(theme==='garden'&&!dark&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-petals" fill="#f3bfcc" opacity=".72"><ellipse cx="23" cy="112" rx="1.8" ry=".9" transform="rotate(32 23 112)"/><ellipse cx="46" cy="131" rx="1.5" ry=".8" transform="rotate(-32 46 131)"/><ellipse cx="224" cy="115" rx="1.7" ry=".9"/><ellipse cx="198" cy="142" rx="1.6" ry=".8"/></g>');
+  if(theme==='winter'&&!wet&&!snow)parts.push('<g class="outdoor-drift outdoor-flurries" fill="#fff8f0" opacity=".65"><circle cx="17" cy="42" r=".95"/><circle cx="55" cy="70" r=".7"/><circle cx="90" cy="28" r=".65"/><circle cx="127" cy="88" r=".95"/><circle cx="165" cy="46" r=".8"/><circle cx="214" cy="68" r="1.05"/><circle cx="231" cy="31" r=".75"/><circle cx="34" cy="114" r=".75"/><circle cx="178" cy="127" r=".75"/></g>');
+  if(dark&&!wet&&!snow&&['forest','garden','magic'].includes(theme))parts.push('<g class="outdoor-drift outdoor-fireflies" fill="#f8db91" opacity=".48"><circle cx="34" cy="133" r=".85"/><circle cx="66" cy="113" r="1"/><circle cx="174" cy="123" r=".7"/><circle cx="216" cy="143" r="1"/></g>');
+  return parts.join('');
+}
+function svgLandscape(theme,phase,c,{customView=null,motion=true}={}){
   // Local photographs are optional. The original detailed vector vista remains behind them.
-  theme=Object.hasOwn(PALETTES,theme)?theme:'field';
+  customView=theme==='custom'?normalizeCustomWindow(customView):null;
+  theme=customView?'custom':Object.hasOwn(PALETTES,theme)?theme:'field';
+  const ambient=!customView||customView.ambient;
+  if(!ambient){phase='day';c=null;}
   const dark=phase==='night';
   const cloudy=[2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(c);
   const wet=[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(c);
@@ -170,11 +210,14 @@ function svgLandscape(theme,phase,c){
     return wet?'<path d="M'+x+' '+y+'l-2 7" stroke-linecap="round"/>':'<circle cx="'+x+'" cy="'+y+'" r="1.55"/>';
   }).join('');
   const overlay=wet||snow?'<g class="weather-particles '+(wet?'ambient-rain':'ambient-snow')+'" stroke="'+(wet?'#d5e6f0':'none')+'" stroke-width="1.6" fill="#fff5e5" opacity=".72">'+drops+'</g>':'';
-  const image=(name,klass)=>'<image class="'+klass+'" href="./assets/room-view-'+theme+name+'.webp" x="0" y="0" width="250" height="165" preserveAspectRatio="xMidYMid slice"/>';
-  const photos=image('','weather-pictorial-day')+(dark?image('-night','weather-pictorial-night'):'');
+  const align=customView?WINDOW_ALIGN[customView.align]+' '+(customView.fit==='contain'?'meet':'slice'):'xMidYMid slice';
+  const image=(src,klass)=>'<image class="'+klass+'" href="'+esc(src)+'" x="0" y="0" width="250" height="165" preserveAspectRatio="'+align+'"/>';
+  const daySrc=customView?customView.day.src:'./assets/room-view-'+theme+'.webp';
+  const nightSrc=customView?customView.night?.src:'./assets/room-view-'+theme+'-night.webp';
+  const photos=(customView&&customView.fit==='contain'?'<rect width="250" height="165" fill="#d5c6b3" opacity=".95"/>':'')+image(daySrc,'weather-pictorial-day')+(dark&&nightSrc?image(nightSrc,'weather-pictorial-night'):'');
   const haze=cloudy?'<rect class="weather-pictorial-haze" width="250" height="165" fill="'+(dark?'#a3abbc':'#e7eaec')+'" opacity="'+([45,48].includes(c)?'.4':wet?'.25':'.16')+'"/>':'';
-  const starOverlay=dark&&!cloudy?'<g class="weather-pictorial-stars" opacity=".55">'+stars+'</g>':'';
-  return '<svg viewBox="0 0 250 165" preserveAspectRatio="xMidYMid slice" aria-hidden="true" class="weather-landscape weather-pictorial" data-ambient-landscape="'+theme+'" data-ambient-weather="'+(wet?([95,96,99].includes(c)?'storm':'rain'):snow?'snow':[45,48].includes(c)?'fog':cloudy?'cloud':c===null||c===undefined?'unknown':'clear')+'">'+sky+(WORLD[theme]||WORLD.field)+photos+haze+starOverlay+overlay+'</svg>';
+  const starOverlay=dark&&!cloudy&&ambient&&motion?'<g class="weather-pictorial-stars" opacity=".55">'+stars+'</g>':'';
+  return '<svg viewBox="0 0 250 165" preserveAspectRatio="xMidYMid slice" aria-hidden="true" class="weather-landscape weather-pictorial'+(!ambient?' weather-pictorial-static':'')+'" data-ambient-landscape="'+theme+'" data-ambient-weather="'+(wet?([95,96,99].includes(c)?'storm':'rain'):snow?'snow':[45,48].includes(c)?'fog':cloudy?'cloud':c===null||c===undefined?'unknown':'clear')+'">'+sky+(WORLD[theme]||WORLD.field)+photos+(ambient&&motion?haze+starOverlay+overlay+outdoorMotion(theme,dark,cloudy,wet,snow):'')+'</svg>';
 }
 const attr='<a class="weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Previsão: Open-Meteo</a>';
 const tempText=v=>v===null||v===undefined?'—':Math.round(v)+'°C';
@@ -184,7 +227,7 @@ function windowInner(at,{compact=false,link=true}={}){
   const label=reading?(reading.source==='current'?'Agora (modelo)':'Previsão '+reading.time.slice(11,16)):'';
   const badge=reading?'<span class="weather-window-reading"><strong>'+tempText(reading.temperature)+'</strong><small>'+esc(condition[0])+' · '+label+'</small></span>':'<span class="weather-window-reading"><small>'+(!s.location?'Escolher cidade':stale?'Previsão não atualizada':'Sem previsão atual')+'</small></span>';
   const city=esc(s.location?.source==='approximate'?'Perto de você':s.location?.name||'Sua janela');
-  const frame='<span class="weather-window-frame phase-'+phase+'">'+svgLandscape(s.landscape,phase,reading?.code)+'<i class="weather-window-muntin"></i></span><span class="weather-window-caption"><span><strong>'+city+'</strong><small data-weather-clock>'+clock.time+'</small></span>'+badge+'</span>';
+  const frame='<span class="weather-window-frame phase-'+phase+'">'+svgLandscape(s.landscape,phase,reading?.code,{customView:s.customView})+'<i class="weather-window-muntin"></i></span><span class="weather-window-caption"><span><strong>'+city+'</strong><small data-weather-clock>'+clock.time+'</small></span>'+badge+'</span>';
   return (link?'<button type="button" class="weather-window-button" data-action="open-life" data-life-tab="weather" aria-label="Abrir previsão e personalizar janela">'+frame+'</button>':'<div class="weather-window-button weather-window-preview">'+frame+'</div>')+(reading?'<small>'+attr+'</small>':'');
 }
 export function renderWindowWeather(section,options={}){
@@ -206,10 +249,21 @@ function cacheLabel(at){
   const when=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'}).format(new Date(at.state.cache.fetchedAt));
   return (at.stale?'Última previsão salva (desatualizada). ':'Previsão salva. ')+'Atualizada em '+when+' no horário do aparelho.';
 }
+function customViewControls(s){
+  const v=s.customView,thumb=v?'<span class="weather-scene-thumb phase-day">'+svgLandscape('custom','day',null,{customView:v,motion:false})+'</span>':'';
+  const upload=(which,title,description)=>'<label class="weather-photo-upload"><span class="weather-photo-upload-icon" aria-hidden="true">＋</span><span><strong>'+title+'</strong><small>'+description+'</small></span><input type="file" accept="image/png,image/jpeg,image/webp" data-weather-upload="'+which+'" aria-label="'+title+'"></label>';
+  const option=(key,label,current)=>'<option value="'+key+'"'+(key===current?' selected':'')+'>'+label+'</option>';
+  return '<div class="weather-custom"><div class="weather-custom-head"><div><span class="weather-kicker">MEU CANTINHO</span><h4>Crie sua própria vista</h4><p>Escolha uma foto do aparelho. Ela fica salva só aqui e nunca é enviada à previsão.</p></div>'+(v?'<div class="weather-custom-preview">'+thumb+'</div>':'')+'</div><div class="weather-custom-files">'+upload('day',v?'Trocar foto principal':'Enviar minha paisagem','PNG, JPG ou WebP · compactada neste aparelho')+(v?upload('night',v.night?'Trocar foto noturna':'Adicionar foto noturna','Opcional · muda automaticamente ao anoitecer'):'')+'</div>'+
+    (v?'<div class="weather-custom-edit"><div class="weather-custom-selects"><label>Enquadramento<select data-weather-custom="fit">'+option('cover','Preencher janela',v.fit)+option('contain','Mostrar foto inteira',v.fit)+'</select></label><label>Alinhar foto<select data-weather-custom="align">'+option('center','Centro',v.align)+option('top','Topo',v.align)+option('bottom','Base',v.align)+option('left','Esquerda',v.align)+option('right','Direita',v.align)+'</select></label></div><label class="weather-opt"><input type="checkbox" data-weather-custom="ambient" '+(v.ambient?'checked':'')+'> Acompanhar luz e clima (efeitos decorativos)</label><div class="weather-action-row">'+(v.night?'<button type="button" data-weather-action="remove-night">Remover foto noturna</button>':'')+'<button type="button" data-weather-action="remove-custom">Remover minha vista</button></div></div>':'')+
+    '<p class="weather-custom-status" data-weather-custom-status role="status" aria-live="polite"></p></div>';
+}
+function weatherOverviewInner(at){
+  const s=at.state,sunrise=at.today?.sunrise,sunset=at.today?.sunset;
+  return '<span class="weather-kicker">'+(s.location?'PREVISÃO PARA':'SEU LOCAL')+'</span><h3>'+esc(s.location?cityLabel(s.location):'Escolha uma cidade')+'</h3><p class="weather-cache'+(at.stale?' stale':'')+'">'+esc(cacheLabel(at))+'</p><div class="weather-sun-grid"><div><span aria-hidden="true">↗</span><small>Nascer do sol</small><strong>'+solarTime(sunrise)+'</strong></div><div><span aria-hidden="true">↘</span><small>Pôr do sol</small><strong>'+solarTime(sunset)+'</strong></div></div><small>'+(s.location?'Horários locais da região selecionada.':'Sem cidade, a luz utiliza o relógio do aparelho.')+'</small>'+(at.today?'<p>Mín. '+tempText(at.today.min)+' · Máx. '+tempText(at.today.max)+'</p>':'');
+}
 export function renderWeather(section,view={}){
   const at=weatherAt(section,view.now instanceof Date?view.now:new Date()),s=at.state;
-  const sunrise=at.today?.sunrise,sunset=at.today?.sunset;
-  return '<section class="life-weather" data-weather-panel><div class="weather-intro"><span class="weather-kicker">UM CANTINHO COM VISTA</span><h2>Minha janela</h2><p>A luz acompanha o relógio; a paisagem é sua. Consulte a previsão quando quiser.</p></div><div class="weather-hero">'+renderWindowWeather(s,{link:false,now:view.now})+'<div class="weather-overview"><span class="weather-kicker">'+(s.location?'PREVISÃO PARA':'SEU LOCAL')+'</span><h3>'+esc(s.location?cityLabel(s.location):'Escolha uma cidade')+'</h3><p class="weather-cache'+(at.stale?' stale':'')+'">'+esc(cacheLabel(at))+'</p><div class="weather-sun-grid"><div><span aria-hidden="true">↗</span><small>Nascer do sol</small><strong>'+solarTime(sunrise)+'</strong></div><div><span aria-hidden="true">↘</span><small>Pôr do sol</small><strong>'+solarTime(sunset)+'</strong></div></div><small>'+(s.location?'Horários locais da região selecionada.':'Sem cidade, a luz utiliza o relógio do aparelho.')+'</small>'+(at.today?'<p>Mín. '+tempText(at.today.min)+' · Máx. '+tempText(at.today.max)+'</p>':'')+'</div></div><section class="weather-controls"><h3>Escolha sua paisagem</h3><div class="weather-scenes">'+Object.entries(PALETTES).map(([value,name])=>'<button type="button" data-weather-action="landscape" data-value="'+value+'" aria-pressed="'+(s.landscape===value)+'"><span class="weather-scene-thumb phase-day">'+svgLandscape(value,'day',null)+'</span><strong>'+name+'</strong></button>').join('')+'</div></section><section class="weather-controls"><h3>Clima da sua região</h3><p>Você pode buscar uma cidade ou permitir a localização neste aparelho. A localização é solicitada somente ao clicar abaixo. Antes de salvar e enviar ao Open-Meteo, reduzimos sua precisão a cerca de 11 km em latitude (0,1°); a coordenada exata não é armazenada nem enviada. A posição não é rastreada. Ao escolher um local, a previsão é atualizada de hora em hora enquanto o app estiver visível; você pode desligar a atualização ou remover o local.</p><div class="weather-action-row"><button type="button" data-weather-action="locate">'+(s.location?.source==='approximate'?'Atualizar minha localização aproximada':'Usar minha localização aproximada')+'</button><small>Requer permissão do navegador. Sem permissão, use a busca manual.</small></div><form id="weather-search" data-weather-form="search"><label for="weather-place">Cidade</label><div class="weather-search-row"><input id="weather-place" name="query" required minlength="2" maxlength="100" placeholder="Ex.: Campinas, SP"><button type="submit">Buscar</button></div></form><div data-weather-results></div><div class="weather-action-row"><button type="button" data-weather-action="refresh" '+(!s.location?'disabled':'')+'>Atualizar previsão</button>'+(s.location?'<button type="button" data-weather-action="clear">Remover local e previsão</button>':'')+'</div><label class="weather-opt"><input type="checkbox" data-weather-option="autoRefresh" '+(s.autoRefresh?'checked':'')+' '+(!s.location?'disabled':'')+'> Atualizar previsão automaticamente a cada hora enquanto o app estiver visível</label><p data-weather-status role="status" aria-live="polite"></p></section><section class="weather-controls weather-forecast" data-weather-forecast>'+forecastRows(at)+'</section><footer class="weather-foot">'+attr+' · <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">Cidades: GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">Termos</a><p>Dados de modelos meteorológicos, traduzidos e arredondados. Previsão é estimativa, não observação direta. A conexão é opcional; o protótipo usa o serviço público não comercial.</p></footer></section>';
+  return '<section class="life-weather" data-weather-panel><div class="weather-intro"><span class="weather-kicker">UM CANTINHO COM VISTA</span><h2>Minha janela</h2><p>Escolha sua vista; a luz acompanha o relógio. A paisagem e suas animações são decorativas, e a previsão é opcional.</p></div><div class="weather-hero">'+renderWindowWeather(s,{link:false,now:view.now})+'<div class="weather-overview">'+weatherOverviewInner(at)+'</div></div><section class="weather-controls"><h3>Escolha sua paisagem</h3><div class="weather-scenes">'+Object.entries(PALETTES).map(([value,name])=>'<button type="button" data-weather-action="landscape" data-value="'+value+'" aria-pressed="'+(s.landscape===value)+'"><span class="weather-scene-thumb phase-day">'+svgLandscape(value,'day',null,{motion:false})+'</span><strong>'+name+'</strong></button>').join('')+(s.customView?'<button type="button" data-weather-action="landscape" data-value="custom" aria-pressed="'+(s.landscape==='custom')+'"><span class="weather-scene-thumb phase-day">'+svgLandscape('custom','day',null,{customView:s.customView,motion:false})+'</span><strong>Minha vista</strong></button>':'')+'</div>'+customViewControls(s)+'</section><section class="weather-controls"><h3>Clima da sua região</h3><p>Você pode buscar uma cidade ou permitir a localização neste aparelho. A localização é solicitada somente ao clicar abaixo. Antes de salvar e enviar ao Open-Meteo, reduzimos sua precisão a cerca de 11 km em latitude (0,1°); a coordenada exata não é armazenada nem enviada. A posição não é rastreada. Ao escolher um local, a previsão é atualizada de hora em hora enquanto o app estiver visível; você pode desligar a atualização ou remover o local.</p><div class="weather-action-row"><button type="button" data-weather-action="locate">'+(s.location?.source==='approximate'?'Atualizar minha localização aproximada':'Usar minha localização aproximada')+'</button><small>Requer permissão do navegador. Sem permissão, use a busca manual.</small></div><form id="weather-search" data-weather-form="search"><label for="weather-place">Cidade</label><div class="weather-search-row"><input id="weather-place" name="query" required minlength="2" maxlength="100" placeholder="Ex.: Campinas, SP"><button type="submit">Buscar</button></div></form><div data-weather-results></div><div class="weather-action-row"><button type="button" data-weather-action="refresh" '+(!s.location?'disabled':'')+'>Atualizar previsão</button>'+(s.location?'<button type="button" data-weather-action="clear">Remover local e previsão</button>':'')+'</div><label class="weather-opt"><input type="checkbox" data-weather-option="autoRefresh" '+(s.autoRefresh?'checked':'')+' '+(!s.location?'disabled':'')+'> Atualizar previsão automaticamente a cada hora enquanto o app estiver visível</label><p data-weather-status role="status" aria-live="polite"></p></section><section class="weather-controls weather-forecast" data-weather-forecast>'+forecastRows(at)+'</section><footer class="weather-foot">'+attr+' · <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">Cidades: GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">Termos</a><p>Dados de modelos meteorológicos, traduzidos e arredondados. Previsão é estimativa, não observação direta. A conexão é opcional; o protótipo usa o serviço público não comercial.</p></footer></section>';
 }
 async function jsonRequest(url,signal){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
@@ -259,10 +313,12 @@ export function paintRoomTime(root,phase,now=new Date()){
 export function attachWeather(app,{getState,updateLife,render,showToast}){
   if(!app?.addEventListener||typeof updateLife!=='function')return ()=>{};
   const weather=()=>normalizeWeather(getState()?.life?.weather);
-  let results=[],searchAbort=null,forecastAbort=null,lastAttempt=0,forecastId=0,geoId=0;
+  let results=[],searchAbort=null,forecastAbort=null,lastAttempt=0,forecastId=0,geoId=0,uploadId=0;
   const panel=()=>app.querySelector?.('[data-weather-panel]');
   function status(message){const el=panel()?.querySelector('[data-weather-status]');if(el)el.textContent=message;}
   const say=message=>{status(message);showToast?.(message);};
+  function customStatus(message){const el=panel()?.querySelector('[data-weather-custom-status]');if(el)el.textContent=message;}
+  const customSay=message=>{customStatus(message);showToast?.(message);};
   const save=(next,quiet=false)=>{const value=updateLife('weather',normalizeWeather(next),{quiet});if(value===false)throw Error('Não foi possível salvar a janela.');};
   function paintWindows(){
     const s=weather(),now=new Date(),at=weatherAt(s,now);
@@ -276,7 +332,7 @@ export function attachWeather(app,{getState,updateLife,render,showToast}){
     const forecast=panel()?.querySelector('[data-weather-forecast]');
     if(panel()&&!panel().contains(document.activeElement)){
       const overview=panel().querySelector('.weather-overview');
-      if(overview){const fresh=document.createElement('div');fresh.innerHTML=renderWeather(s,{now});const content=fresh.querySelector('.weather-overview');if(content)overview.innerHTML=content.innerHTML;}
+      if(overview)overview.innerHTML=weatherOverviewInner(at);
     }
     if(forecast&&!forecast.contains(document.activeElement))forecast.innerHTML=forecastRows(at);
   }
@@ -321,7 +377,9 @@ export function attachWeather(app,{getState,updateLife,render,showToast}){
     const button=e.target?.closest?.('[data-weather-action]');if(!button||button.disabled)return;e.preventDefault();
     const action=button.dataset.weatherAction,s=weather();
     try{
-      if(action==='landscape'&&Object.hasOwn(PALETTES,button.dataset.value)){save({...s,landscape:button.dataset.value});paintWindows();}
+      if(action==='landscape'&&(Object.hasOwn(PALETTES,button.dataset.value)||(button.dataset.value==='custom'&&s.customView))){save({...s,landscape:button.dataset.value});paintWindows();}
+      if(action==='remove-night'&&s.customView){uploadId++;save({...s,customView:{...s.customView,night:null}});paintWindows();customSay('Foto noturna removida.');}
+      if(action==='remove-custom'&&s.customView){uploadId++;save({...s,landscape:s.landscape==='custom'?'field':s.landscape,customView:null});paintWindows();customSay('Sua vista foi removida.');}
       if(action==='choose'){
         const l=results[Number(button.dataset.value)];if(!l)return;geoId++;
         if(s.location&&key(s.location)===key(l)){refresh(true);return;}
@@ -336,8 +394,28 @@ export function attachWeather(app,{getState,updateLife,render,showToast}){
       }
     }catch{say('Não foi possível salvar a alteração.');}
   }
-  function onChange(e){
-    if(e.target?.dataset.weatherOption!=='autoRefresh')return;
+  async function onChange(e){
+    const input=e.target,upload=input?.dataset.weatherUpload;
+    if(['day','night'].includes(upload)){
+      const file=input.files?.[0];if(!file)return;
+      const id=++uploadId;customStatus('Preparando sua foto neste aparelho…');
+      try{
+        const img=await prepareWindowImage(file);if(id!==uploadId)return;
+        const s=weather(),current=s.customView;
+        if(upload==='night'&&!current)return;
+        const customView={...current,[upload]:img};
+        save({...s,landscape:'custom',customView});paintWindows();customSay('Sua vista foi salva!');
+      }catch(err){if(id===uploadId){customSay(err.message||'Não foi possível salvar a foto.');if(input.isConnected)input.value='';}}
+      return;
+    }
+    const key=input?.dataset.weatherCustom;
+    if(['fit','align','ambient'].includes(key)){
+      const s=weather();if(!s.customView)return;
+      try{save({...s,customView:{...s.customView,[key]:key==='ambient'?input.checked:input.value}});paintWindows();}
+      catch(err){if(input.isConnected){if(key==='ambient')input.checked=s.customView.ambient;else input.value=s.customView[key];}customSay(err.message||'Não foi possível salvar o enquadramento.');}
+      return;
+    }
+    if(input?.dataset.weatherOption!=='autoRefresh')return;
     try{const s=weather();save({...s,autoRefresh:e.target.checked});if(e.target.checked&&s.location&&age(s.cache,new Date())>=REFRESH)refresh(false);}
     catch{say('Não foi possível salvar a preferência.');}
   }
@@ -354,5 +432,5 @@ export function attachWeather(app,{getState,updateLife,render,showToast}){
   const timer=typeof document!=='undefined'?setInterval(tick,60*1000):null;
   if(typeof window!=='undefined')window.addEventListener('focus',tick);
   if(typeof document!=='undefined')document.addEventListener('visibilitychange',tick);
-  return ()=>{geoId++;if(timer)clearInterval(timer);if(typeof document!=='undefined')document.removeEventListener('visibilitychange',tick);forecastAbort?.abort();searchAbort?.abort();app.removeEventListener?.('submit',onSubmit);app.removeEventListener?.('click',onClick);app.removeEventListener?.('change',onChange);if(typeof window!=='undefined')window.removeEventListener('focus',tick);};
+  return ()=>{geoId++;uploadId++;if(timer)clearInterval(timer);if(typeof document!=='undefined')document.removeEventListener('visibilitychange',tick);forecastAbort?.abort();searchAbort?.abort();app.removeEventListener?.('submit',onSubmit);app.removeEventListener?.('click',onClick);app.removeEventListener?.('change',onChange);if(typeof window!=='undefined')window.removeEventListener('focus',tick);};
 }

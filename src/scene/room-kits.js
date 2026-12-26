@@ -1,5 +1,6 @@
 import {escapeHtml} from '../ui/icons.js';
 import {CHRISTMAS_KIT,THEME_RASTER_FILES,THEME_BACKPLATES} from './theme-decor.js';
+import {EXTRA_RASTER_FILES} from './extra-decor.js';
 export const ROOM_KITS=Object.freeze({
   rose:Object.freeze({label:'Papelaria Rosé',description:'Madeira clara, cerâmica rosada e tecidos naturais.',palette:['#e8d5bd','#cda678','#bc8f9b'],rasterPrefix:'room-pictorial'}),
   clean:Object.freeze({label:'Ateliê Clean',description:'Linho, carvalho claro, porcelana e luz suave.',palette:['#eeeae2','#dcc3a4','#9ea99b'],rasterPrefix:'room-clean'}),
@@ -15,8 +16,8 @@ export const ROOM_RASTER_MANIFEST=Object.freeze({rose:pictorial,clean:Object.fre
 const FIXTURE_IDS=new Set(['base','shelf','window','wall','clock','plant-pothos','plant-monstera','plant-snake','plant-succulent','flower-tulip','flower-daisy','flower-lavender','flower-rose','book-upright','book-stack','vase-ceramic','candle','mug','pencil-holder','photo-frame']);
 export function rasterFor(kit,id,manifest=ROOM_RASTER_MANIFEST){
   const key=normalizeRoomKit(kit);
-  if(!FIXTURE_IDS.has(id)&&!Object.hasOwn(THEME_RASTER_FILES,id))return '';
-  const file=manifest[key]?.[id]||((manifest===ROOM_RASTER_MANIFEST&&THEME_RASTER_FILES[id])||'');
+  if(!FIXTURE_IDS.has(id)&&!Object.hasOwn(THEME_RASTER_FILES,id)&&!Object.hasOwn(EXTRA_RASTER_FILES,id))return '';
+  const file=manifest[key]?.[id]||((manifest===ROOM_RASTER_MANIFEST&&(THEME_RASTER_FILES[id]||EXTRA_RASTER_FILES[id]))||'');
   return /^room-[a-z0-9-]+\.webp$/i.test(file)?'./assets/'+file:'';
 }
 export function renderRoomRaster(kit,id,fallback,manifest=ROOM_RASTER_MANIFEST){

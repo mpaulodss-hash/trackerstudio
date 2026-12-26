@@ -1,0 +1,30 @@
+/* Natural interaction: one catalog with searchable, accent-tolerant collections. */
+.decor-catalog-toolbar{position:sticky;top:0;z-index:3;padding:10px 0 7px;background:#fffaf5ed;backdrop-filter:blur(12px)}
+.decor-search{display:flex!important;align-items:center;gap:8px;border:1px solid #e2d3c6;background:#fffdf9;padding:7px 10px;border-radius:11px;color:#7b6555}
+.decor-search input{border:0!important;background:transparent!important;padding:4px!important;min-height:31px;color:#55473d;outline-offset:4px}
+.decor-category-list{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding:6px 0 3px;scrollbar-width:thin}
+.decor-category-list button{flex:0 0 auto;border:1px solid #e0d2c7;color:#705b50;background:#fffaf4;border-radius:20px;min-height:36px;padding:7px 11px;font-size:11px;font-weight:650;white-space:nowrap}
+.decor-category-list button[aria-pressed=true]{background:#e3c9c7;border-color:#bb9697;color:#5e4247}
+.decor-category-list button:focus-visible{outline:2px solid #a47778;outline-offset:1px}
+.decor-catalog-count{font-size:11px;color:#786457;margin:3px 0}
+[data-decor-catalog] [hidden]{display:none!important}
+.decor-catalog-empty{padding:17px;text-align:center;border:1px dashed #dac9ba;border-radius:12px;background:#faf1e7;color:#725b4c}
+.scene-catalog-picker{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.scene-catalog-picker button{min-height:112px;display:grid;place-items:center;align-content:center;gap:6px;background:#fffaf5;border:1px solid #e8d9cd;box-shadow:0 2px 7px #88766512;border-radius:12px;padding:8px;transition:transform .2s,border-color .2s}
+.scene-catalog-picker button:hover{border-color:#b6958a;transform:translateY(-2px)}
+.scene-catalog-picker button strong{max-width:100%;font-size:11px;color:#645348;overflow-wrap:anywhere;text-align:center;line-height:1.3}
+.scene-catalog-preview{height:72px!important}
+.scene-catalog-preview svg,.scene-catalog-preview img,.scene-catalog-preview .room-pictorial-art{width:80px;height:72px;object-fit:contain}
+.room-drawer-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:3px 0 9px}
+.room-drawer-shortcuts button{display:flex;align-items:center;justify-content:flex-start;gap:9px;min-height:58px;text-align:left;border:1px solid #e3d4c7;border-radius:12px;background:#fffaf1;color:#675246;padding:10px;font-weight:650;font-size:12px;white-space:normal}
+.room-drawer-shortcuts button:hover{border-color:#ac8276;background:#fffdf6}
+.room-drawer-shortcuts button strong,.room-drawer-shortcuts button small{display:block;text-align:left;line-height:1.25}
+.room-drawer-shortcuts button small{font-size:10px;font-weight:450;margin-top:3px;color:#806b5b}
+.room-drawer-shortcuts .drawer-add{background:#58705c;color:#fffdf6;border-color:#58705c}
+.room-drawer-shortcuts .drawer-add small{color:#e9f0e5}
+.room-drawer-section-label{font:600 14px Georgia,serif;color:#72564c;margin:10px 1px 5px}
+.room-edit-drawer .room-drawer-advanced{margin-top:10px;border-top:1px solid #e2d5ca;padding-top:8px}
+@media(max-width:760px){.scene-catalog-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.decor-category-list button{min-height:44px}.room-drawer-shortcuts button{min-height:52px;font-size:11px;padding:7px;gap:6px}.room-drawer-shortcuts button small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.scene-catalog-picker button{transition:none}}
+
+.scene-theme-layered.is-decorating .layered-fixture-content[inert],.scene-theme-layered.is-decorating .layered-fixture-content[inert] *{pointer-events:none!important}

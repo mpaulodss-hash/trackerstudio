@@ -40,3 +40,82 @@
 .fixture-calendar-day{font:500 clamp(13px,34cqh,40px)/1 Georgia,serif;padding-top:17%;font-variant-numeric:tabular-nums}
 .fixture-calendar-date{font:500 clamp(6px,8cqh,11px)/1.2 system-ui,sans-serif;white-space:nowrap;max-width:95%;overflow:hidden;text-overflow:ellipsis;padding-top:3%}
 @media(prefers-reduced-motion:reduce){.fixture-tint,.fixture-clock-digital,.fixture-calendar-sheet{transition:none!important}}
+
+/* Round-faced ceramic, rose-gold enamel and pearl bow clock cases are transparent
+   photo-real assets; their live times and dates are real HTML text over the blank screens. */
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="digital-rose"]{width:12.8%;height:auto;aspect-ratio:622/322}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="digital-heart"]{width:11.5%;height:auto;aspect-ratio:446/358}
+.scene-theme-layered .layered-fixture.prop-clock[data-fixture-variant="digital-bow"]{width:13.3%;height:auto;aspect-ratio:622/330}
+.scene-theme-layered .layered-fixture.prop-clock:is([data-fixture-variant="digital-rose"],[data-fixture-variant="digital-heart"],[data-fixture-variant="digital-bow"]) .room-pictorial-image{object-fit:fill}
+.scene-theme-layered .layered-fixture.prop-clock:is([data-fixture-variant="digital-rose"],[data-fixture-variant="digital-heart"],[data-fixture-variant="digital-bow"]) .fixture-tint{mask-size:100% 100%;-webkit-mask-size:100% 100%}
+.scene-theme-layered[data-room-kit] .layered-fixture.prop-clock:has(.fixture-designer-reading) .prop-art{filter:drop-shadow(-2px 3px 5px #442a2939)}
+.fixture-designer-reading{position:absolute;z-index:3;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;container-type:size;color:#ffe7dd;text-shadow:0 0 6px #f5a5a68f;overflow:hidden;white-space:nowrap}
+.fixture-designer-time{font:600 clamp(10px,30cqh,36px)/1.05 ui-monospace,"Courier New",monospace;letter-spacing:.025em;font-variant-numeric:tabular-nums}
+.fixture-designer-reading small{font:500 clamp(6px,14cqh,13px)/1.15 system-ui,sans-serif;opacity:.85;margin-top:4%;letter-spacing:.035em;text-transform:lowercase}
+.prop-clock[data-fixture-variant="digital-rose"] .fixture-designer-reading{inset:27% 11% 24%}
+.prop-clock[data-fixture-variant="digital-rose"] .fixture-designer-time{font-size:clamp(10px,43cqh,39px)}
+.prop-clock[data-fixture-variant="digital-heart"] .fixture-designer-reading{inset:35% 21% 36%;color:#5b4b45;text-shadow:none}
+.prop-clock[data-fixture-variant="digital-heart"] .fixture-designer-time{font-size:clamp(10px,42cqh,34px)}
+.prop-clock[data-fixture-variant="digital-heart"] .fixture-designer-reading small{font-size:clamp(6px,18cqh,12px)}
+.prop-clock[data-fixture-variant="digital-bow"] .fixture-designer-reading{inset:35% 14% 28%;color:#ffe9ca;text-shadow:0 0 7px #e6aa6d99}
+.prop-clock[data-fixture-variant="digital-bow"] .fixture-designer-time{font-size:clamp(10px,42cqh,37px)}
+.fixture-designer-fallback{display:block;position:absolute;inset:7% 0 0;background:linear-gradient(145deg,#f8e4da,#d6a4b4 58%,#ad7e8f);border-radius:20%;box-shadow:inset 0 1px 3px #fff9,0 4px 10px #37252750}
+.fixture-designer-fallback i{position:absolute;inset:22% 10% 25%;background:#412b32;border:1px solid #b89278;border-radius:12%;box-shadow:inset 0 3px 4px #231b2580}
+.prop-clock[data-fixture-variant="digital-heart"] .fixture-designer-fallback{border-radius:40% 40% 48% 48%}
+.prop-clock[data-fixture-variant="digital-heart"] .fixture-designer-fallback i{inset:30% 20% 35%;background:#d6c5a9}
+.prop-clock[data-fixture-variant="digital-bow"] .fixture-designer-fallback{background:linear-gradient(145deg,#fff9e8,#d6c6af 58%,#af9a80);border-radius:35%}
+.prop-clock[data-fixture-variant="digital-bow"] .fixture-designer-fallback i{inset:31% 13% 26%;background:#4a232d}
+
+/* New wide, sculptural mural frames use the native sprite proportion. The interactive
+   board stays in the open inner linen area, independent of painted high-relief corners. */
+.scene-theme-layered .layered-fixture.prop-wall:is([data-fixture-variant="pearl"],[data-fixture-variant="velvet"],[data-fixture-variant="floral"]){width:25%;height:auto}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="pearl"]{aspect-ratio:689/330}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="velvet"]{aspect-ratio:704/322}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="floral"]{aspect-ratio:712/305}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="pearl"] .layered-fixture-content--wall{inset:19% 8.5% 19%}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="velvet"] .layered-fixture-content--wall{inset:20.5% 10.6% 19.5%}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="floral"] .layered-fixture-content--wall{inset:18% 9% 18%}
+/* Handmade frame editor: separate material, chosen tint, rounded corners and inset
+   independent of the board's actual photos/shortcut content. */
+.scene-theme-layered .layered-fixture.prop-wall:is([data-fixture-variant="custom"],[data-fixture-variant="personal"]){
+ --mural-inset-left:8%;--mural-inset-right:8%;--mural-inset-top:10%;--mural-inset-bottom:10%;
+ --mural-frame-color:#d8b4c3;--mural-radius:12px;
+}
+.scene-theme-layered .layered-fixture.prop-wall[data-mural-corners="square"]{--mural-radius:1px}
+.scene-theme-layered .layered-fixture.prop-wall[data-mural-corners="soft"]{--mural-radius:12px}
+.scene-theme-layered .layered-fixture.prop-wall[data-mural-corners="round"]{--mural-radius:16%}
+.scene-theme-layered .layered-fixture.prop-wall[data-mural-material="wood"]{--mural-frame-color:#bb9675;--mural-grain:repeating-linear-gradient(94deg,#654e3818 0 1px,#ffe3bd15 2px 3px,transparent 4px 8px),linear-gradient(137deg,#fff5d664,transparent 39%,#563c243f)}
+.scene-theme-layered .layered-fixture.prop-wall[data-mural-material="metal"]{--mural-frame-color:#c7a46e;--mural-grain:repeating-linear-gradient(110deg,#fbf4d522 0 1px,#45321e0e 1px 2px),linear-gradient(145deg,#fff7d0bc 0%,#4f362147 23%,#fff6d082 45%,#54391640 86%)}
+.scene-theme-layered .layered-fixture.prop-wall[data-mural-material="velvet"]{--mural-frame-color:#aa8ea7;--mural-grain:repeating-linear-gradient(42deg,#fff4e81d 0 1px,transparent 1px 3px),repeating-linear-gradient(-42deg,#57474718 0 1px,transparent 1px 3px),linear-gradient(130deg,#fff7ed6c,transparent 35%,#40313c62)}
+.scene-theme-layered .layered-fixture.prop-wall[data-mural-material="ceramic"]{--mural-frame-color:#efe1cd;--mural-grain:linear-gradient(140deg,#fff9eec9 5%,#fff9ee52 18%,transparent 36%,#51413938 92%),linear-gradient(0deg,#5e483016,#fff8d74d)}
+.scene-theme-layered .layered-fixture.prop-wall[data-mural-material="lacquer"]{--mural-frame-color:#d8b4c3;--mural-grain:linear-gradient(150deg,#fff8ef9d 5%,#fff5ea32 30%,transparent 33%,#44304049 94%)}
+.scene-theme-layered .layered-fixture.prop-wall[data-mural-material="paper"]{--mural-frame-color:#bca995;--mural-grain:repeating-linear-gradient(37deg,#fffef50e 0 1px,#382b2415 1px 2px,transparent 3px 6px),linear-gradient(140deg,#f8e7ce5c,transparent 42%,#5c463d38)}
+.fixture-mural-custom{position:absolute;inset:1%;display:block;box-sizing:border-box;border-radius:var(--mural-radius,12px);background:var(--mural-grain,linear-gradient(145deg,#ffffff45,transparent,#3e2b4145)),var(--mural-frame-color,#d8b4c3);box-shadow:inset 0 0 0 1px #6a473d55,inset 0 2px 2px #fff8eab5,inset -1px -3px 4px #48352f48,0 3px 7px #3b28253b}
+.fixture-mural-board{position:absolute;inset:var(--mural-inset-top) var(--mural-inset-right) var(--mural-inset-bottom) var(--mural-inset-left);border-radius:calc(var(--mural-radius,12px) * .4);background:repeating-linear-gradient(0deg,#90795c09 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#90795c08 0 1px,transparent 1px 3px),linear-gradient(150deg,#f8ead7,#e4d4be);box-shadow:0 0 0 1px #9e8267a8,0 0 0 2px #fff5dc75,inset 1px 2px 4px #5e493844}
+.fixture-mural-hardware{position:absolute;top:-2%;left:47%;right:47%;height:3%;border:1px solid #8b7355;border-radius:2px 2px 0 0;background:#b99c71;box-shadow:0 0 2px #64473640;z-index:-1}
+.scene-theme-layered .layered-fixture.prop-wall:is([data-fixture-variant="custom"],[data-fixture-variant="personal"]) .layered-fixture-content--wall{inset:calc(var(--mural-inset-top) + 1%) calc(var(--mural-inset-right) + 1%) calc(var(--mural-inset-bottom) + 1%) calc(var(--mural-inset-left) + 1%)}
+.scene-theme-layered[data-room-kit] .layered-fixture.prop-wall:has(.fixture-mural-custom,.fixture-mural-personal) .prop-art{filter:drop-shadow(-3px 5px 4px #412b2345)}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="personal"]:has(.fixture-mural-personal){width:min(25%,calc(39dvh * var(--mural-frame-ratio,1.5)));height:auto;aspect-ratio:var(--mural-frame-ratio,1.5)}
+.fixture-mural-personal{position:absolute;inset:0;display:block}
+.fixture-mural-personal img{display:block;width:100%;height:100%;object-fit:contain}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="personal"]:has(.fixture-mural-personal) .prop-art{z-index:4}
+.scene-theme-layered .layered-fixture.prop-wall[data-fixture-variant="personal"]:has(.fixture-mural-personal) .layered-fixture-content--wall{inset:var(--mural-inset-top) var(--mural-inset-right) var(--mural-inset-bottom) var(--mural-inset-left)}
+
+/* The inspector stays independent of the compact selection toolbar. */
+.fixture-detail-controls{display:grid;gap:10px;padding:13px;margin:10px 0;background:#fffaf4;border:1px solid #e7d2c9;border-radius:13px;color:#624d49}
+.fixture-detail-controls header{display:grid;gap:3px}
+.fixture-detail-controls header strong{font:600 17px Georgia,serif;color:#80596a}
+.fixture-detail-controls small,.fixture-detail-controls p{font-size:11px;line-height:1.4;color:#806d65;margin:0}
+.fixture-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fixture-detail-grid label{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:600;color:#765a53}
+.fixture-detail-grid select,.fixture-detail-grid input{width:100%;box-sizing:border-box;min-height:42px;border:1px solid #e4d0c7;border-radius:8px;background:#fffdf9;font:inherit;color:#684e47;padding:6px;cursor:pointer}
+.fixture-detail-grid input[type="color"]{padding:4px}
+.fixture-detail-own-art{display:grid;gap:6px;border-top:1px solid #eaded3;padding-top:10px}
+.fixture-detail-own-art strong{font-size:12px}
+.fixture-frame-file{display:grid;gap:4px;font-size:12px;padding:8px;border:1px dashed #cba4a6;border-radius:8px;background:#f9efea;cursor:pointer}
+.fixture-frame-file input{width:100%;font-size:11px;color:#735a53}
+.fixture-frame-preview{display:grid;grid-template-columns:75px minmax(0,1fr);align-items:center;gap:8px}
+.fixture-frame-preview img{display:block;width:75px;height:60px;object-fit:contain;background:repeating-conic-gradient(#f5ede6 0 25%,#fffaf5 0 50%) 50% / 12px 12px;border-radius:5px}
+.fixture-frame-preview div{display:flex;flex-direction:column;gap:4px}
+.fixture-frame-preview button{min-height:36px;white-space:normal}
+@media(max-width:620px){.fixture-detail-controls{padding:10px}.fixture-detail-grid label{font-size:11px}.fixture-frame-preview button{min-height:40px}}

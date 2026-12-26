@@ -116,3 +116,70 @@ test('all wall-clock hands are updated when raster and vector clocks coexist',()
   paintRoomTime({querySelector:()=>stage},'day',new Date(2026,11,26,22,15));
   assert.deepEqual(calls,['rotate(307.5 80 80)','rotate(307.5 80 80)','rotate(90 80 80)','rotate(90 80 80)']);
 });
+test('new original landscapes use paired day and night assets, with visible specialized motion',()=>{
+  const day=new Date(2026,11,26,12,0),night=new Date(2026,11,26,23,0);
+  for(const name of ['forest','winter','garden']){
+    const daytime=renderWindowWeather({landscape:name},{now:day}),nighttime=renderWindowWeather({landscape:name},{now:night});
+    assert.match(daytime,new RegExp('room-view-'+name+'\\.webp'));
+    assert.doesNotMatch(daytime,/-night\.webp/);
+    assert.match(nighttime,new RegExp('room-view-'+name+'-night\\.webp'));
+    assert.match(daytime,/outdoor-drift/);
+  }
+  assert.match(renderWindowWeather({landscape:'forest'},{now:day}),/outdoor-ripples/);
+  assert.match(renderWindowWeather({landscape:'garden'},{now:day}),/outdoor-petals/);
+  assert.match(renderWindowWeather({landscape:'winter'},{now:night}),/outdoor-flurries/);
+  assert.match(renderWindowWeather({landscape:'forest'},{now:night}),/outdoor-fireflies/);
+});
+
+test('private vista is validated, preserves custom framing, and never renders remote URLs',async()=>{
+  const {normalizeCustomWindow,weatherImageChars}=await import('../src/features/life-weather.js');
+  const day={src:'data:image/webp;base64,UklGRg==',ratio:1.5},night={src:'data:image/png;base64,iVBORw0KGgo=',ratio:1.66};
+  const raw={landscape:'custom',customView:{day,night,fit:'contain',align:'top'}};
+  const state=normalizeWeather(raw);assert.equal(state.landscape,'custom');assert.equal(state.customView.ambient,true);
+  assert.deepEqual(normalizeWeather(JSON.parse(JSON.stringify(state))),state);
+  assert.equal(weatherImageChars(raw),day.src.length+night.src.length);
+  const midday=renderWindowWeather(state,{now:new Date(2026,11,26,12,0)});
+  assert.match(midday,/data:image\/webp;base64,UklGRg==/);assert.doesNotMatch(midday,/iVBORw0KGgo=/);assert.match(midday,/preserveAspectRatio="xMidYMin meet"/);
+  const midnight=renderWindowWeather(state,{now:new Date(2026,11,26,23,0)});
+  assert.match(midnight,/class="weather-pictorial-night" href="data:image\/png;base64,iVBORw0KGgo="/);
+  const still=renderWindowWeather({...state,customView:{...state.customView,ambient:false}},{now:new Date(2026,11,26,23,0)});
+  assert.match(still,/weather-pictorial-static/);assert.doesNotMatch(still,/iVBORw0KGgo=|outdoor-drift/);
+  assert.equal(normalizeWeather({landscape:'custom',customView:{day:{src:'https://example.test/photo.jpg'}}}).landscape,'field');
+  assert.equal(normalizeCustomWindow({day:{src:'data:image/svg+xml;base64,AAAA'}}),null);
+  assert.match(renderWeather(state),/data-weather-upload="day".*data-weather-upload="night"/);
+  assert.match(renderWeather(state),/data-weather-custom="ambient"/);
+});
+
+test('custom window images are budgeted and invalid backups are rejected atomically',async()=>{
+  const {createStore}=await import('../src/core/store.js');
+  const {lifeImageChars}=await import('../src/core/life-state.js');
+  const memory=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};};
+  const store=createStore(memory()),before=store.getState().notebooks;
+  const day={src:'data:image/webp;base64,UklGRg==',ratio:1},night={src:'data:image/png;base64,iVBORw0KGgo=',ratio:1};
+  store.updateLife('weather',{landscape:'custom',customView:{day,night}});
+  assert.equal(lifeImageChars(store.getState().life),day.src.length+night.src.length);
+  const clone=createStore(memory());clone.importJSON(store.exportJSON());
+  assert.deepEqual(clone.getState().life.weather.customView,store.getState().life.weather.customView);
+  assert.deepEqual(clone.getState().notebooks,before);
+  assert.throws(()=>store.updateLife('weather',{landscape:'custom',customView:{day:{src:'https://example.test/bad'}}}),/imagem/i);
+  assert.throws(()=>store.updateLife('weather',{landscape:'custom',customView:{day,night:{src:'data:image/webp;base64,'+'A'.repeat(300000)}}}),/imagem/i);
+  const tampered=JSON.parse(store.exportJSON());tampered.life.weather.customView.day.src='data:image/svg+xml;base64,AA';
+  assert.throws(()=>clone.importJSON(JSON.stringify(tampered)),/imagem|imagens/i);
+  assert.equal(clone.getState().life.weather.customView.day.src,day.src);
+  // Choosing a fresh thematic appearance changes only the active landscape.
+  // Previously imported photographs remain available when selecting "Minha vista".
+  const oldCustom=clone.getState().life.weather.customView;
+  clone.applyRoomTheme({}, {landscape:'winter'});
+  assert.equal(clone.getState().life.weather.landscape,'winter');
+  assert.deepEqual(clone.getState().life.weather.customView,oldCustom);
+
+});
+
+test('outdoor motions respect app and OS reduced motion and hide while editing',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const css=await readFile(new URL('../src/weather-pictorial.css',import.meta.url),'utf8');
+  assert.match(css,/\.app-reduced-motion \.outdoor-drift[^}]*animation:none!important/);
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.outdoor-drift\{animation:none!important/);
+  assert.match(css,/\.scene-stage\.is-decorating \.outdoor-drift[^}]*animation-play-state:paused!important/);
+  assert.match(css,/\.ambient-page-hidden \.outdoor-drift/);
+});

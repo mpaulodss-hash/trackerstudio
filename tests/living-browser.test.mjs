@@ -39,7 +39,7 @@ async function assertMuralFits(page){
 async function testImage(page){
  return Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=420;c.height=600;const x=c.getContext('2d');x.fillStyle='#fff8ed';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#79574d';x.lineWidth=2;for(let i=0;i<=13;i++){x.beginPath();x.moveTo(25+i*26,85);x.lineTo(25+i*26,85+32*14);x.stroke();}for(let i=0;i<=32;i++){x.beginPath();x.moveTo(25,85+i*14);x.lineTo(25+13*26,85+i*14);x.stroke();}return c.toDataURL('image/png').split(',')[1];}),'base64');
 }
-test('browser integration: isolated real app, mural/tasks/birthdays/finances/weather/reading/cycle, camera, import and covers on desktop/mobile', {skip:!enabled,timeout:210000},async()=>{
+test('browser integration: isolated real app, mural/tasks/birthdays/finances/weather/reading/cycle, camera, import and covers on desktop/mobile', {skip:!enabled,timeout:300000},async()=>{
  const {chromium}=await import('playwright');
  const build=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{cwd,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
  const child=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4187','--strictPort'],{cwd,stdio:'ignore'});
@@ -91,6 +91,17 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('[data-fixture-clear-color="clock"]').click();
   await page.locator('.fixture-cycle-arrow[data-fixture-cycle="-1"][data-fixture-id="clock"]').click();
   assert.equal((await getState(page)).scene.objects.clock.variant,'classic');
+  // All three new photo-real digital clock shells expose genuinely live local time/date.
+  for(const variant of ['digital-bow','digital-heart','digital-rose']){
+    await page.locator('.fixture-cycle-arrow[data-fixture-cycle="-1"][data-fixture-id="clock"]').click();
+    assert.equal((await getState(page)).scene.objects.clock.variant,variant);
+    await page.locator('[data-scene-object="clock"] .fixture-designer-reading [data-room-digital-time]').waitFor();
+    await page.locator('[data-scene-object="clock"] [data-raster-ready="true"]').waitFor();
+    assert.match(await page.locator('[data-scene-object="clock"] [data-room-digital-time]').textContent(),/^\d{2}:\d{2}$/);
+  }
+  await captureReview(page,'03a-digital-rose-desktop');
+  for(let i=0;i<3;i++)await page.locator('.fixture-cycle-label[data-fixture-id="clock"]').click();
+  assert.equal((await getState(page)).scene.objects.clock.variant,'classic');
   await page.locator('[data-camera="shelf"]').click();
   await page.locator('[data-scene-object="shelf"]').click({position:{x:28,y:28}});
   await page.locator('.fixture-cycle-label[data-fixture-id="shelf"]').click();
@@ -98,8 +109,83 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.locator('[data-scene-object="shelf"] [data-raster-ready="true"]').waitFor();
   await page.locator('.fixture-cycle-arrow[data-fixture-cycle="-1"][data-fixture-id="shelf"]').click();
   await page.locator('[data-camera="desk"]').click();
+  await page.locator('[data-action="object-deselect"]').click();
   await page.locator('.room-editor-toggle').click();
+  await page.locator('[data-scene-object="wall"]').click({position:{x:60,y:180}});
+  const frameDetails=page.locator('[data-fixture-details="wall"]');await frameDetails.waitFor();
+  await frameDetails.locator('[data-fixture-frame-field="material"]').selectOption('velvet');
+  await frameDetails.locator('[data-fixture-frame-field="corners"]').selectOption('round');
+  await frameDetails.locator('[data-fixture-frame-field="thickness"]').selectOption('12');
+  const customFrame=(await getState(page)).scene.objects.wall;
+  assert.equal(customFrame.variant,'custom');assert.deepEqual(customFrame.frameDesign,{material:'velvet',corners:'round',thickness:12});
+  await page.locator('[data-scene-object="wall"] .fixture-mural-custom').waitFor();
+  await assertMuralFits(page);
+  // The frame upload is a generated synthetic transparent cutout, not any personal image.
+  const framePng=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=280;const x=c.getContext('2d');x.fillStyle='#bb899b';x.fillRect(0,0,400,280);x.strokeStyle='#f4d6df';x.lineWidth=6;x.strokeRect(9,9,382,262);x.clearRect(42,36,316,208);return c.toDataURL('image/png').split(',')[1];}),'base64');
+  await frameDetails.locator('[data-fixture-frame-upload]').setInputFiles({name:'moldura-sintetica.png',mimeType:'image/png',buffer:framePng});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).scene.objects.wall.frameArt?.src?.startsWith('data:image/'));
+  const personalFrame=(await getState(page)).scene.objects.wall;
+  assert.equal(personalFrame.variant,'personal');assert.ok(personalFrame.frameArt.aperture.w>=74&&personalFrame.frameArt.aperture.h>=65);
+  await page.locator('[data-scene-object="wall"] .fixture-mural-personal img').waitFor();
+  await assertMuralFits(page);await captureReview(page,'03a-mural-autoral-desktop');
+  await frameDetails.locator('[data-fixture-frame-remove]').click();
+  assert.equal((await getState(page)).scene.objects.wall.frameArt,undefined);
+  await page.locator('.fixture-cycle-label[data-fixture-id="wall"]').click(); // custom -> personal (still no artwork)
+  await page.locator('.fixture-cycle-label[data-fixture-id="wall"]').click(); // personal -> original
+  assert.equal((await getState(page)).scene.objects.wall.variant,'classic');
+  await page.locator('[data-action="object-deselect"]').click();
   await page.locator('[data-scene-plant]').selectOption('flower-tulip');assert.equal((await getState(page)).scene.objects.plant.art,'flower-tulip');
+  // Search the expanded library, place an independent trailing plant, and verify its anchor.
+  await page.locator('[data-action="add-room-object"]').click();
+  await page.locator('[data-decor-search]').fill('jiboia');
+  const trailing=page.locator('[data-decor-item][data-art="garden-pothos-trailing"]');
+  await trailing.waitFor();
+  assert.equal(await page.locator('[data-decor-item][data-art="coquette-perfume"]').isVisible(),false);
+  await page.locator('[data-decor-search]').fill('');await page.locator('[data-decor-category="all"]').click();
+  await trailing.click();
+  const placedPlant=(await getState(page)).scene.customObjects.find(o=>o.art==='garden-pothos-trailing');
+  assert.ok(placedPlant&&['shelf','wall','desk'].includes(placedPlant.anchor.surface));
+  await page.locator('[data-scene-object="'+placedPlant.id+'"] [data-raster-ready="true"]').waitFor();
+  await captureReview(page,'03b-estante-plantas-desktop');
+  // Functional notebooks retain their own records, even when placed into
+  // a shared pile or attached to the cabinet; each opens independently.
+  const booksBefore=(await getState(page)).notebooks;
+  await page.locator('.room-edit-drawer [data-book-action="open-organizer"]').click();
+  const bookPanel=page.locator('.book-placement-panel');await bookPanel.waitFor();
+  await bookPanel.locator('[data-book-position="diary"]').selectOption('pile-a');
+  await bookPanel.locator('[data-book-position="habits"]').selectOption('pile-a');
+  await bookPanel.locator('[data-book-position="finances"]').selectOption('shelf');
+  let arranged=(await getState(page)).scene.objects;
+  assert.equal(arranged.diary.placement.mode,'pile');assert.equal(arranged.habits.placement.pile,'a');
+  assert.deepEqual([arranged.diary.x,arranged.diary.y],[arranged.habits.x,arranged.habits.y]);assert.equal(arranged.finances.placement.mode,'shelf');
+  await bookPanel.locator('[data-book-action="close"]').click();
+  await page.locator('[data-action="toggle-decorate"]').click();
+  await page.locator('[data-camera="desk"]').click();
+  await page.locator('.notebook-pile[data-book-pile="a"]').waitFor();await captureReview(page,'03c-cadernos-empilhados');
+  await page.locator('.notebook-pile[data-book-pile="a"]').click();
+  await bookPanel.locator('[data-book-action="open-notebook"][data-book-id="book-diary"]').click();
+  await page.locator('.notebook-open-button[data-book-id="book-diary"]').waitFor();
+  await page.locator('.side-nav [data-route="desk"]').click();
+  await page.locator('.notebook-pile[data-book-pile="a"]').click();
+  await bookPanel.locator('[data-book-action="open-notebook"][data-book-id="book-habits"]').click();
+  await page.locator('.notebook-open-button[data-book-id="book-habits"]').waitFor();
+  await page.locator('.side-nav [data-route="desk"]').click();
+  await page.locator('[data-camera="shelf"]').click();
+  await page.locator('.shelf-notebook-spine[data-notebook-id="book-finances"]').waitFor();await captureReview(page,'03d-estante-funcional');
+  await page.locator('.shelf-notebook-spine[data-notebook-id="book-finances"]').click();
+  await page.locator('.notebook-open-button[data-book-id="book-finances"]').waitFor();
+  await page.locator('.side-nav [data-route="desk"]').click();await page.locator('[data-action="toggle-decorate"]').click();
+  const cabinetBefore=(await getState(page)).scene.objects;
+  await page.locator('[data-scene-object="shelf"]').press('ArrowRight');
+  const cabinetAfter=(await getState(page)).scene.objects;
+  assert.notEqual(cabinetAfter.shelf.x,cabinetBefore.shelf.x);assert.ok(Math.abs((cabinetAfter.finances.x-cabinetBefore.finances.x)-(cabinetAfter.shelf.x-cabinetBefore.shelf.x))<.01,'attached notebook follows the moved shelf');
+  await page.locator('[data-scene-object="shelf"]').press('ArrowLeft');
+  await page.locator('.room-edit-drawer [data-book-action="open-organizer"]').click();
+  await bookPanel.locator('[data-book-position="diary"]').selectOption('desk');
+  await bookPanel.locator('[data-book-position="habits"]').selectOption('desk');
+  await bookPanel.locator('[data-book-position="finances"]').selectOption('desk');
+  await bookPanel.locator('[data-book-action="close"]').click();
+  assert.deepEqual((await getState(page)).notebooks,booksBefore,'arrangement did not alter notebook content or cover design');
   await page.locator('[data-action="toggle-decorate"]').click();
   // Navigate directly from the magnetic-wall post-it, not solely the menu.
   await page.locator('[data-camera="board"]').click();await page.locator('.lb-wall-check').click();
@@ -151,6 +237,52 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   assert.equal((await sc()).objects.shelf.x,shelfBefore+1);assert.ok(Math.abs(after.x-bound.x-1)<.001,'attached sticker follows shelf movement');
   await page.locator('[data-scene-object="shelf"]').press('ArrowLeft');
   assert.equal((await getState(page)).life.assets.items.length,2,'room copies remain independent of source library');
+
+  // Direct picture-frame shortcut: choose a local photo, customize an original
+  // frame, then replace only the frame with a user-uploaded transparent overlay.
+  await page.locator('[data-action="add-room-frame"]').click();
+  const builder=page.locator('[data-room-frame-builder]');await builder.waitFor();
+  assert.equal(await page.locator('[data-room-picker-section="frame"]').getAttribute('open'),'');
+  await builder.locator('[data-room-frame-name]').fill('Quadro autoral sintético');
+  await builder.locator('[data-room-picture-file="photo"]').setInputFiles({name:'foto-do-quadro.png',mimeType:'image/png',buffer:png});
+  await page.waitForFunction(()=>!document.querySelector('[data-room-asset-action="create-frame"]')?.disabled);
+  await builder.locator('[data-room-picture-field="finish"]').selectOption('metal');
+  await builder.locator('[data-room-picture-field="color"]').fill('#bc8aab');
+  await builder.locator('[data-room-picture-field="thickness"]').press('End');
+  await builder.locator('[data-room-picture-field="radius"]').press('End');
+  assert.equal(await builder.locator('.room-frame-custom').getAttribute('data-picture-finish'),'metal');
+  await builder.locator('[data-room-asset-action="create-frame"]').click();
+  const ownFrame=()=>sc().then(s=>s.customObjects.find(o=>o.label==='Quadro autoral sintético'));
+  const initialFrame=await ownFrame();assert.equal(initialFrame.image.frame,'custom');assert.deepEqual(initialFrame.image.frameDesign,{finish:'metal',color:'#bc8aab',thickness:24,radius:48});
+  await page.locator('[data-room-asset-action="open-picture"]').click();
+  await controls.locator('[data-room-picture-field="frame"]').selectOption('art');
+  assert.equal(await controls.locator('[data-room-asset-action="apply"]').isEnabled(),false);
+  await controls.locator('[data-room-picture-file="art"]').setInputFiles({name:'moldura-do-quadro.png',mimeType:'image/png',buffer:framePng});
+  await page.waitForFunction(()=>document.querySelector('[data-room-object-controls] [data-room-picture-preview] [data-room-frame-overlay]')&&!document.querySelector('[data-room-object-controls] [data-room-asset-action="apply"]')?.disabled);
+  assert.match(await controls.locator('[data-room-picture-status]').innerText(),/abertura detectada/);
+  await controls.locator('[data-room-picture-field="fit"]').selectOption('contain');
+  await controls.locator('[data-room-asset-action="apply"]').click();
+  const savedFrame=await ownFrame();assert.equal(savedFrame.image.frame,'art');assert.equal(savedFrame.image.src,initialFrame.image.src);assert.equal(savedFrame.image.frameArtwork.fit,'contain');
+  assert.ok(savedFrame.image.frameArtwork.aperture.left>5&&savedFrame.image.frameArtwork.aperture.right>5);
+  const frameNode=page.locator('[data-scene-object="'+savedFrame.id+'"]');
+  assert.equal(await frameNode.locator('[data-room-frame-overlay]').count(),1);
+  assert.ok(await frameNode.evaluate(n=>{const r=n.getBoundingClientRect();return Math.abs(r.width/r.height-400/280)<.07;}),'custom overlay uses its own aspect ratio');
+  await page.locator('[data-room-quick-controls] [data-room-surface="desk"]').click();
+  assert.equal((await ownFrame()).anchor.surface,'desk');
+  assert.equal((await getState(page)).life.assets.items.length,2,'frame creation does not consume or overwrite source assets');
+
+  // Desktop drag/drop is a local synthetic file and uses the exact world coordinate.
+  const beforeDropCamera=(await sc()).camera;
+  const droppedPos=await page.evaluate(base64=>{
+    const world=document.querySelector('[data-scene-world]'),stage=document.querySelector('#scene-stage'),r=world.getBoundingClientRect(),v=stage.getBoundingClientRect();
+    const x=v.left+v.width*.4,y=v.top+v.height*.6,bytes=Uint8Array.from(atob(base64),a=>a.charCodeAt(0)),transfer=new DataTransfer();
+    transfer.items.add(new File([bytes],'arquivo-solto.png',{type:'image/png'}));
+    world.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:transfer,clientX:x,clientY:y}));
+    return {x:(x-r.left)/r.width*100,y:(y-r.top)/r.height*100};
+  },alphaPng.toString('base64'));
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).scene.customObjects.some(o=>o.label==='arquivo-solto'));
+  const dropped=(await sc()).customObjects.find(o=>o.label==='arquivo-solto');
+  assert.ok(Math.abs(dropped.x-droppedPos.x)<.1&&Math.abs(dropped.y-droppedPos.y)<.1);assert.equal(dropped.image.kind,'sticker');assert.deepEqual((await sc()).camera,beforeDropCamera);
   await page.locator('[data-action="toggle-decorate"]').click();
 
 
@@ -169,6 +301,42 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await context.grantPermissions(['geolocation'],{origin});await context.setGeolocation({latitude:12.34567,longitude:45.67891});await page.locator('[data-weather-action="locate"]').click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.weather.location?.source==='approximate');
   const geo=(await getState(page)).life.weather;assert.equal(geo.location.latitude,12.3);assert.equal(geo.location.longitude,45.7);assert.equal(geo.autoRefresh,true);
+  // New outdoor scenes, responsive motion preferences and private uploaded photos.
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.weather.cache?.locationKey==='12.3,45.7');
+  for(const landscape of ['forest','winter','garden']){
+    await page.locator('[data-weather-action="landscape"][data-value="'+landscape+'"]').click();
+    assert.equal((await getState(page)).life.weather.landscape,landscape);
+    const source=await page.locator('.weather-hero .weather-pictorial-day').getAttribute('href');
+    assert.match(source,new RegExp('room-view-'+landscape+'\\.webp'));
+    assert.ok(await page.evaluate(async src=>{const i=new Image();i.src=src;await i.decode();return i.naturalWidth>=800&&i.naturalHeight>=500},source));
+  }
+  await page.locator('[data-weather-action="landscape"][data-value="winter"]').click();
+  const outdoor=page.locator('.weather-hero .outdoor-flurries');
+  await outdoor.waitFor();await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await outdoor.evaluate(el=>getComputedStyle(el).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.match(await outdoor.evaluate(el=>getComputedStyle(el).animationName),/outdoor-snow-drift/);
+  await page.locator('[data-weather-action="landscape"][data-value="garden"]').click();await captureReview(page,'weather-window-garden');
+  const windowPhoto=async dark=>Buffer.from(await page.evaluate(dark=>{const c=document.createElement('canvas');c.width=960;c.height=540;const ctx=c.getContext('2d');ctx.fillStyle=dark?'#17294b':'#96c8ce';ctx.fillRect(0,0,960,540);ctx.fillStyle=dark?'#eaba75':'#f4ebca';ctx.beginPath();ctx.arc(700,130,45,0,Math.PI*2);ctx.fill();return c.toDataURL('image/png').split(',')[1]},dark),'base64');
+  await page.locator('[data-weather-upload="day"]').setInputFiles({name:'vista-local.png',mimeType:'image/png',buffer:await windowPhoto(false)});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.weather.landscape==='custom');
+  await page.locator('[data-weather-upload="night"]').setInputFiles({name:'vista-noturna.png',mimeType:'image/png',buffer:await windowPhoto(true)});
+  await page.waitForFunction(()=>!!JSON.parse(localStorage.getItem('tracker-studio:living-desk:v2')).life.weather.customView?.night?.src);
+  await page.locator('[data-weather-custom="fit"]').selectOption('contain');await page.locator('[data-weather-custom="align"]').selectOption('top');
+  const customWeather=(await getState(page)).life.weather;
+  assert.equal(customWeather.customView.day.ratio,960/540);assert.ok(customWeather.customView.night.src.startsWith('data:image/webp;'));
+  assert.deepEqual(customWeather.location,geo.location);
+  assert.equal(await page.locator('.weather-hero .weather-pictorial-day').getAttribute('preserveAspectRatio'),'xMidYMin meet');
+  const clockBefore=await page.evaluate(()=>Date.now());await page.clock.setFixedTime(new Date(day+'T23:55:00-03:00'));
+  // Re-enter the panel to repaint the local clock; a custom night image is independent of forecast.
+  await openTab(page,'overview');await openTab(page,'weather');
+  assert.equal(await page.locator('.weather-hero .weather-pictorial-night').getAttribute('href'),customWeather.customView.night.src);
+  await page.locator('[data-weather-custom="ambient"]').uncheck();
+  assert.equal(await page.locator('.weather-hero .weather-pictorial-night').count(),0);
+  await page.locator('[data-weather-custom="ambient"]').check();
+  await page.clock.setFixedTime(new Date(clockBefore));await openTab(page,'overview');await openTab(page,'weather');
+  await page.locator('[data-weather-action="landscape"][data-value="forest"]').click();
+  assert.deepEqual((await getState(page)).life.weather.customView,customWeather.customView);
   // Cycle is off until explicit activation; no desk visibility unless separately enabled.
   await openTab(page,'cycle');assert.match(await page.locator('.cycle-page').innerText(),/desativado/);await page.locator('[data-cycle-action="enable"]').click();
   assert.equal((await getState(page)).life.cycle.enabled,true);assert.equal((await getState(page)).life.cycle.showDesk,false);
@@ -257,6 +425,14 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   assert.equal((await getState(themed)).life.weather.landscape,'magic');
   assert.deepEqual((await getState(themed)).notebooks,savedBooks);
   await captureReview(themed,'10-kit-magic-desktop');
+  await openMenu(themed);await themed.locator('[data-theme-onboarding-open]').click();
+  await themed.locator('label.theme-kit-card').filter({has:themed.locator('input[value="rose"]')}).click();
+  await themed.locator('input[name="room-theme-layout"][value="reset"]').check();
+  await themed.locator('[data-theme-onboarding-apply]').click();
+  assert.ok((await getState(themed)).scene.customObjects.some(o=>o.art==='garden-pothos-trailing'));
+  assert.equal((await getState(themed)).life.weather.landscape,'garden');
+  assert.deepEqual((await getState(themed)).notebooks,savedBooks);
+  await captureReview(themed,'11-kit-rose-renovado');
   await themed.reload();assert.equal(await themed.locator('[data-theme-onboarding]').count(),0);
   await themed.close();
   // Emulate a phone-sized viewport without writing any real user records.
@@ -266,6 +442,21 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await assertMuralFits(mobile);await mobile.waitForFunction(()=>document.querySelector('.layered-room-shell [data-raster-ready="true"]'));await captureReview(mobile,'07-mesa-viva-mobile');
   await mobile.locator('[data-action="room-camera-toggle"]').click();
   const pan=mobile.locator('[data-camera="right"]');const panBox=await pan.boundingBox();assert.ok(panBox.width>=44&&panBox.height>=44,'mobile pan touch target');await pan.tap();assert.ok((await getState(mobile)).scene.camera.x>50);
+  // The overlapping pile opens a full-width, touch-friendly chooser on mobile.
+  await mobile.locator('[data-camera="desk"]').tap();
+  await mobile.locator('[data-action="toggle-decorate"]').tap();
+  await mobile.locator('.room-edit-drawer [data-book-action="open-organizer"]').tap();
+  const mobileBooks=mobile.locator('.book-placement-panel');
+  await mobileBooks.locator('[data-book-position="diary"]').selectOption('pile-b');
+  await mobileBooks.locator('[data-book-position="habits"]').selectOption('pile-b');
+  await mobileBooks.locator('[data-book-action="close"]').tap();
+  await mobile.locator('[data-action="toggle-decorate"]').tap();
+  await mobile.locator('.notebook-pile[data-book-pile="b"]').tap();
+  const touchBook=mobileBooks.locator('[data-book-action="open-notebook"][data-book-id="book-habits"]');
+  const touchBound=await touchBook.boundingBox();assert.ok(touchBound.width>=44&&touchBound.height>=44);
+  await captureReview(mobile,'07b-cadernos-pilha-mobile');await touchBook.tap();
+  await mobile.locator('.notebook-open-button[data-book-id="book-habits"]').waitFor();
+  await mobile.locator('.mobile-nav [data-route="desk"]').tap();
   await openMenu(mobile);await mobile.locator('.side-nav [data-life-tab="overview"]').click();await mobile.locator('.life-tabs [data-life-tab="finance"]').click();await mobile.locator('.life-finance').waitFor();
   assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+5),'mobile horizontal overflow');
   await captureReview(mobile,'08-financas-mobile');

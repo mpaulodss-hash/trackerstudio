@@ -1,0 +1,45 @@
+/* Art-specific large plants retain the cutout's native proportions and real
+   independent attachment points. User-selected scale still multiplies nominal size. */
+.scene-world .custom-scene-object.is-drawn-object.is-extra-decor{
+  width:clamp(28px,var(--extra-decor-width,7%),var(--extra-decor-max,150px));
+  height:auto;aspect-ratio:var(--extra-decor-ratio,1);
+}
+.scene-world .is-extra-decor .custom-object-art,
+.scene-world .is-extra-decor .room-pictorial-art{
+ width:100%;height:100%;aspect-ratio:inherit;
+}
+.scene-world .is-extra-decor .room-pictorial-image{
+ object-fit:contain;object-position:center;
+}
+/* Trailing leaves are not resting on a shelf. Move the contact shadow beneath the
+   pot instead of the lowest leaf. Only shelf/desk placements show this shadow. */
+.scene-world .custom-scene-object.is-extra-decor.extra-decor-trailing:is(.room-surface-desk,.room-surface-shelf)::before{
+ bottom:auto;top:var(--extra-decor-pivot,28%);left:35%;right:35%;height:3%;filter:blur(2px);transform:translate(-2%,15%);
+}
+/* Slow, localized swaying pivots at the pot/hanger or bottom of the plant.
+   Only the internal painted pixels move, never object position/scale or its hit box. */
+.scene-theme-layered:not(.is-decorating) .is-extra-decor:is(.extra-decor-trailing,.extra-decor-hanging,.extra-decor-upright):not(.is-selected) .room-pictorial-image{
+ transform-origin:50% var(--extra-decor-pivot,94%);
+ animation:extra-plant-breathe 11s ease-in-out infinite alternate;
+}
+.scene-theme-layered:not(.is-decorating) .is-extra-decor.extra-decor-trailing .room-pictorial-image{
+ animation-duration:9s;
+}
+.scene-theme-layered:not(.is-decorating) .is-extra-decor.extra-decor-hanging .room-pictorial-image{
+ animation-duration:13s;animation-delay:-3s;
+}
+.scene-theme-layered .is-extra-decor.extra-decor-glow .custom-object-art{position:relative}
+.scene-theme-layered .is-extra-decor.extra-decor-glow .custom-object-art::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse 45% 33% at 50% 31%,#ffde8b80,transparent 85%);
+ opacity:.3;mix-blend-mode:screen;
+ animation:extra-lamp-glimmer 15s ease-in-out infinite alternate;
+}
+@keyframes extra-plant-breathe{0%{transform:rotate(-.7deg)}48%{transform:rotate(.23deg)}100%{transform:rotate(.77deg)}}
+@keyframes extra-lamp-glimmer{0%{opacity:.2}100%{opacity:.47}}
+/* Keep both visual leaf motion and lamp glimmer paused in all existing room states. */
+:is(.ambient-page-hidden,.scene-stage.is-decorating,.scene-world.is-camera-dragging,.app-reduced-motion,[data-ambient-off="1"]) .is-extra-decor .room-pictorial-image,
+:is(.ambient-page-hidden,.scene-stage.is-decorating,.scene-world.is-camera-dragging,.app-reduced-motion,[data-ambient-off="1"]) .is-extra-decor .custom-object-art::after{animation:none!important}
+@media(prefers-reduced-motion:reduce){
+  .is-extra-decor .room-pictorial-image,.is-extra-decor .custom-object-art::after{animation:none!important}
+}

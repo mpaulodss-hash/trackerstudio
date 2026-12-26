@@ -30,3 +30,22 @@
 .scene-window-live > .weather-window.compact .weather-window-caption{position:absolute;left:0;right:0;bottom:-12%;z-index:2}
 .scene-window-live > .weather-window.compact > small{position:absolute;right:0;bottom:-25%;z-index:2}
 @media(prefers-reduced-motion:reduce){.weather-pictorial-day,.weather-pictorial-night{transition:none}.weather-pictorial-stars,.weather-pictorial .ambient-stars,.weather-pictorial .weather-particles{animation:none!important}}
+
+/* Outdoor life is an overlay of tiny landscape-specific details. No furniture transforms or fast flashes. */
+.weather-pictorial-static .weather-pictorial-day,.weather-pictorial-static .weather-pictorial-night{filter:none!important;opacity:1!important;transition:none!important}
+.outdoor-drift{pointer-events:none;transform-box:fill-box;transform-origin:center}
+.weather-window .outdoor-clouds{animation:outdoor-cloud-drift 43s linear infinite alternate}
+.weather-window .outdoor-birds{animation:outdoor-birds-drift 31s ease-in-out infinite}
+.weather-window .outdoor-ripples{animation:outdoor-water-shimmer 9s ease-in-out infinite alternate}
+.weather-window .outdoor-petals{animation:outdoor-petals-drift 15s ease-in-out infinite alternate}
+.weather-window .outdoor-flurries{animation:outdoor-snow-drift 14s linear infinite alternate}
+.weather-window .outdoor-fireflies{animation:outdoor-firefly-drift 12s ease-in-out infinite alternate}
+@keyframes outdoor-cloud-drift{from{transform:translateX(-13px)}to{transform:translateX(27px)}}
+@keyframes outdoor-birds-drift{0%,100%{transform:translateX(-7px);opacity:.2}20%,80%{opacity:.48}50%{transform:translate(58px,-5px);opacity:.52}}
+@keyframes outdoor-water-shimmer{from{transform:translate(-3px,0);opacity:.11}to{transform:translate(4px,1.8px);opacity:.26}}
+@keyframes outdoor-petals-drift{from{transform:translate(-5px,-6px);opacity:.4}to{transform:translate(9px,5px) rotate(6deg);opacity:.69}}
+@keyframes outdoor-snow-drift{from{transform:translate(-3px,-6px);opacity:.36}to{transform:translate(6px,13px);opacity:.65}}
+@keyframes outdoor-firefly-drift{from{transform:translate(-1px,1px);opacity:.30}to{transform:translate(4px,-2px);opacity:.57}}
+.ambient-page-hidden .outdoor-drift,.scene-stage.is-decorating .outdoor-drift,.scene-world.is-camera-dragging .outdoor-drift{animation-play-state:paused!important}
+.app-reduced-motion .outdoor-drift,[data-ambient-off="1"] .outdoor-drift{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.outdoor-drift{animation:none!important;transition:none!important}}

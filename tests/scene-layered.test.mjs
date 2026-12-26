@@ -26,7 +26,7 @@ test('camera presets and panning never modify stored object positions',()=>{
 });
 
 test('original botanical and decor library is whitelisted and supports several real species',()=>{
-  assert.equal(PLANT_ARTS.length,8);
+  assert.ok(PLANT_ARTS.length>=20);assert.ok(PLANT_ARTS.some(i=>i.art==='garden-pothos-trailing'));
   for(const item of DECOR_CATALOG){
     const html=renderDecorArt(item.art,'item');
     assert.ok(html.startsWith('<svg')||html.startsWith('<img'));
@@ -56,7 +56,7 @@ test('layered scene has a separate world and real fixture adapters; photo remain
   const photo=renderScene({...state,scene:{...state.scene,theme:'rose'}},view,()=>null);
   assert.match(photo,/rose-room.webp/);assert.doesNotMatch(photo,/layered-decor-1|data-scene-world/);
   const edit=renderScene(state,{decorate:true},()=>null,adapters);
-  assert.match(edit,/data-scene-plant/);assert.doesNotMatch(edit,/data-panel="shelf"|Tempo real/);
+  assert.match(edit,/data-scene-plant/);assert.doesNotMatch(edit,/data-panel="shelf"/);assert.match(edit,/layered-fixture-content--window[^>]*inert aria-hidden="true"/);assert.match(edit,/Tempo real/);
 });
 
 

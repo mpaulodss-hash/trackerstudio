@@ -11,6 +11,7 @@ import {normalizeRoomKit} from '../scene/room-kits.js';
 import {normalizeFixtureStyle} from '../scene/fixture-styles.js';
 import {normalizeRoomImages,roomImageChars,roomObjectScaleBounds,ROOM_OBJECT_LIMIT,normalizeRoomPlacement} from '../scene/custom-room-assets.js';
 import {normalizeNotebookKit,createJournalKitDefaults} from '../ui/notebook-kit-presets.js';
+import {normalizeBookPlacement,normalizeNotebookPlacements,patchNotebookSceneObject} from '../scene/book-placement.js';
 
 export const LEGACY_STORAGE_KEY = 'tracker-studio:prototype:v1';
 export const STORAGE_KEY = 'tracker-studio:living-desk:v2';
@@ -122,6 +123,7 @@ export function normalizeState(raw, now = new Date()) {
   const allowedObjects = {};
   const sourceObjects = raw.scene?.objects && typeof raw.scene.objects === 'object' ? raw.scene.objects : fallback.scene.objects;
   for (const [key, base] of Object.entries(fallback.scene.objects)) {
+    if(base.notebookId&&!notebooks.some(book=>book.id===base.notebookId))continue;
     const input = sourceObjects[key] || base;
     const legacyY={diary:58,habits:56,finances:58,reading:56}[key];
     const migrateUntouched=raw.scene?.theme==null&&legacyY!=null&&Number(input.x)===base.x&&Number(input.y)===legacyY;
@@ -129,7 +131,7 @@ export function normalizeState(raw, now = new Date()) {
       id: key, type: base.type, ...(base.notebookId ? { notebookId: base.notebookId } : {}),
       x: clamp(input.x, 0, 100, base.x), y: migrateUntouched?base.y:clamp(input.y, 0, 100, base.y),
       scale: clamp(input.scale, 0.65, 1.5, 1), rotation: clamp(input.rotation, -360, 360, base.rotation),
-      visible: input.visible !== false, ...(key==='plant'?{art:safePlantArt(input.art)}:{}),...normalizeFixtureStyle(key,input)
+      visible: input.visible !== false, ...(base.notebookId&&normalizeBookPlacement(input.placement,input)?{placement:normalizeBookPlacement(input.placement,input)}:{}), ...(key==='plant'?{art:safePlantArt(input.art)}:{}),...normalizeFixtureStyle(key,input)
     };
   }
   // User-created notebook objects are stored separately from the fixed room hotspots.
@@ -140,9 +142,10 @@ export function normalizeState(raw, now = new Date()) {
       id: key, type: 'notebook', notebookId: input.notebookId,
       x: clamp(input.x, 0, 100, 84), y: clamp(input.y, 0, 100, 72),
       scale: clamp(input.scale, 0.65, 1.5, 1), rotation: clamp(input.rotation, -360, 360, 0),
-      visible: input.visible !== false
+      visible: input.visible !== false, ...(normalizeBookPlacement(input.placement,input)?{placement:normalizeBookPlacement(input.placement,input)}:{})
     };
   }
+  Object.assign(allowedObjects,normalizeNotebookPlacements(allowedObjects));
   const theme=['rose','rose-layered','classic'].includes(raw.scene?.theme)?raw.scene.theme:'rose';
   const incomingCustom=Array.isArray(raw.scene?.customObjects)?raw.scene.customObjects.filter(v=>v&&typeof v==='object'):[];
   const layeredDecorInitialized=raw.scene?.layeredDecorInitialized===true||theme==='rose-layered';
@@ -163,7 +166,7 @@ export function normalizeState(raw, now = new Date()) {
         x: clamp(item.x, 0, 100, 50), y: clamp(item.y, 0, 100, 50),
         scale: clamp(item.scale, roomObjectScaleBounds(item).min, roomObjectScaleBounds(item).max, 1), rotation: clamp(item.rotation, -360, 360, 0),
         visible: item.visible !== false
-      },{objects:allowedObjects})))
+      },{objects:allowedObjects})),roomImageChars({objects:allowedObjects}))
     },
     preferences: { reduceMotion: !!raw.preferences?.reduceMotion, compact: !!raw.preferences?.compact, roomThemeConfigured: raw.preferences?.roomThemeConfigured !== false },
     life:normalizeLife(raw.life),
@@ -219,7 +222,7 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     updateLife(section,input) {
       if(!Object.hasOwn(LIFE_NORMALIZERS,section))throw new Error('Área de organização desconhecida.');
       const normalized=LIFE_NORMALIZERS[section](input);
-      if(['board','assets'].includes(section)&&lifeImageChars({[section]:normalized})!==lifeImageChars({[section]:input}))throw new Error('Uma imagem não pôde ser salva. Escolha um arquivo menor.');
+      if(['board','assets','weather'].includes(section)&&lifeImageChars({[section]:normalized})!==lifeImageChars({[section]:input}))throw new Error('Uma imagem não pôde ser salva. Escolha um arquivo menor.');
       const life={...state.life,[section]:normalized};checkImageBudget(state.notebooks,life);
       return commit({...state,life},true);
     },
@@ -274,7 +277,7 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     updatePreferences(patch){return commit({...state,preferences:{...state.preferences,...patch}},true);},
     applyRoomTheme(patch,{landscape}={}){
       const scene={...state.scene,...patch},preferences={...state.preferences,roomThemeConfigured:true};
-      const life=['city','field','beach','magic'].includes(landscape)?{...state.life,weather:{...state.life.weather,landscape}}:state.life;
+      const life=['city','field','beach','magic','forest','winter','garden'].includes(landscape)?{...state.life,weather:{...state.life.weather,landscape}}:state.life;
       if(Array.isArray(scene.customObjects)&&scene.customObjects.length>ROOM_OBJECT_LIMIT)throw Error('Limite de objetos atingido.');
       const normalized=normalizeState({...state,scene,preferences,life});
       if(roomImageChars(scene)!==roomImageChars(normalized.scene))throw Error('Uma imagem decorativa não pôde ser preservada. Seus registros continuam guardados.');
@@ -356,7 +359,15 @@ export function createStore(storage = globalThis.localStorage, key = STORAGE_KEY
     updateSceneObject(id, patch) {
       const current = state.scene.objects[id];
       if (!current) return;
-      commit({ ...state, scene: { ...state.scene, objects: { ...state.scene.objects, [id]: { ...current, ...patch } } } },true);
+      if(current.type==='notebook')return commit({...state,scene:{...state.scene,objects:patchNotebookSceneObject(state.scene.objects,id,patch,state.scene.theme)}},true);
+      const scene={...state.scene,objects:{...state.scene.objects,[id]:{...current,...patch}}};
+      if(id==='wall'&&Object.hasOwn(patch,'frameArt')) {
+        const normalized=normalizeState({...state,scene});
+        if((patch.frameArt!=null&&!normalized.scene.objects.wall.frameArt)||roomImageChars(scene)!==roomImageChars(normalized.scene))throw Error('A arte da moldura é inválida ou ultrapassa o limite. O mural anterior continua guardado.');
+        checkImageBudget(normalized.notebooks,normalized.life,normalized.scene);
+        return commit(normalized,true);
+      }
+      return commit({...state,scene},true);
     },
     updateScene(patch) { const scene={...state.scene,...patch}; if(Array.isArray(scene.customObjects)&&scene.customObjects.length>ROOM_OBJECT_LIMIT)throw Error('Limite de objetos atingido.'); const normalized=normalizeState({...state,scene}); if(roomImageChars(scene)!==roomImageChars(normalized.scene))throw Error('Uma imagem decorativa não pôde ser salva. Escolha uma imagem menor ou remova outro adorno.');checkImageBudget(normalized.notebooks,normalized.life,normalized.scene);return commit(normalized,true); },
     exportJSON() { return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2); },

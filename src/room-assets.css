@@ -29,3 +29,75 @@
 .scene-object.custom-scene-object.room-surface-free::before{content:none}
 .room-object-controls small{display:block;color:#7a6658;font-size:.75rem;line-height:1.45;margin-bottom:7px}
 @media(max-width:650px){.scene-object.custom-scene-object.room-personal-image.is-drawn-object{width:calc(clamp(48px,15%,132px) * var(--room-image-width-factor,1))}}
+
+/* Modern room creation shortcuts, independent of the drawer and modal sizing. */
+.room-create-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
+.room-create-options button{display:grid;min-width:0;align-content:start;justify-items:start;gap:4px;border:1px solid #e3ccbd;border-radius:14px;padding:11px 9px;text-align:left;color:#6b5248;background:linear-gradient(145deg,#fffdf8,#f5e8de);cursor:pointer}
+.room-create-options button>span{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#ead8cd;color:#845d61;font-size:20px;line-height:1}
+.room-create-options button strong{font:600 12px system-ui,sans-serif;overflow-wrap:anywhere}
+.room-create-options button small{font:400 10px/1.3 system-ui,sans-serif;color:#806a5b}
+.room-create-options button:hover,.room-create-options button[aria-pressed="true"]{border-color:#bc8b87;background:linear-gradient(145deg,#f9e4e3,#f5ebe0);box-shadow:0 2px 8px #72533e19}
+.room-create-options button:focus-visible,.room-quick-actions button:focus-visible,.room-surface-chips button:focus-visible{outline:2px solid #9d716a;outline-offset:2px}
+.room-asset-picker .room-check-row{display:flex;align-items:center;gap:8px}
+.room-asset-picker .room-picture-help{margin:8px 0 0;text-align:center}
+.room-selected-editor{display:grid;gap:9px;min-width:0}
+.room-quick-controls{display:grid;gap:8px;padding:10px;background:linear-gradient(135deg,#fffafa,#f4e7dc);border:1px solid #e6d2c2;border-radius:13px;box-shadow:0 3px 13px #5b3f3214}
+.room-quick-head{display:grid;gap:2px}
+.room-quick-head strong{font:600 15px/1.35 Georgia,serif;color:#6e4e4a;overflow-wrap:anywhere}
+.room-quick-controls small{font-size:11px;color:#896d60}
+.room-quick-actions{display:grid;grid-template-columns:34px 1fr 34px auto;align-items:center;gap:5px}
+.room-quick-actions>span{text-align:center;font-size:.83rem;font-variant-numeric:tabular-nums;color:#805953}
+.room-quick-actions button,.room-surface-chips button{border:1px solid #dcc5b7;border-radius:8px;background:#fffdf7;color:#73524d;min-height:35px;padding:5px 8px;cursor:pointer;font:600 11px system-ui,sans-serif}
+.room-quick-actions button:nth-of-type(-n+2){font-size:18px;padding:4px}
+.room-surface-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.room-surface-chips button[aria-pressed="true"]{background:#e6d1c9;border-color:#ac817b;color:#6c4541}
+.room-picture-editor{display:grid;gap:8px;min-width:0;padding:10px 0}
+.room-picture-head{display:grid;gap:3px;color:#6d5147}
+.room-picture-head strong{font:600 15px Georgia,serif}
+.room-picture-head small{font-size:11px!important;color:#93786a}
+.room-picture-preview{display:grid;place-items:center;min-height:128px;overflow:hidden;background:radial-gradient(ellipse at 32% 22%,#fffaf3,#e8d5c3);border:1px solid #dfcdbd;border-radius:13px;padding:24px 18px;box-shadow:inset 0 4px 13px #775d4c0c}
+.room-picture-placeholder{display:grid;justify-items:center;gap:5px;color:#9e8174;text-align:center;font:12px/1.4 system-ui,sans-serif}
+.room-picture-placeholder b{font:400 24px Georgia,serif}
+.room-picture-preview-shape{display:block;position:relative;max-width:100%;width:calc(min(176px,78%) * var(--preview-width,1));aspect-ratio:var(--preview-ratio,1);max-height:none;min-width:0}
+.room-picture-preview-shape .room-image-art{width:100%;height:100%;position:absolute;inset:0;max-width:none}
+.room-picture-editor [hidden]{display:none!important}
+.room-picture-editor label{margin:0!important}
+.room-picture-editor p{margin:2px 0 5px!important}
+.room-picture-editor input[type="range"]{margin:2px 0;accent-color:#a16e75;padding:0!important}
+.room-picture-editor input[type="color"]{height:36px;padding:3px!important}
+.room-picture-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
+.room-picture-editor [data-room-picture-mode]{display:grid;gap:8px;border:1px solid #e7d7ca;border-radius:11px;padding:10px;background:#fffdf7}
+.room-picture-range>span{display:flex;justify-content:space-between;align-items:center;gap:5px}
+.room-picture-range output{font-variant-numeric:tabular-nums;color:#946863;font-weight:700}
+.room-picture-opening{display:grid;gap:7px;padding:9px;background:#f6ede3;border:1px solid #e8d6c6;border-radius:8px}
+.room-picture-opening>strong{font-size:12px;color:#765850}
+.room-picture-art-indicator{border-radius:8px;background:#ead9cd;padding:7px;color:#79574d;font-size:11px}
+.room-picture-status{min-height:1rem!important;font-size:12px!important;color:#896157!important}
+.room-picture-status:empty{min-height:0!important;margin:0!important}
+
+/* Paint the personalized border around the actual photo, with uniform thickness
+ * measured on its shorter side. WebViews without container units use 5px. */
+.room-image-art.room-frame-custom{container-type:size}
+.room-frame-custom::before{
+  --picture-edge:5px;
+  content:'';position:absolute;inset:calc(-1 * var(--picture-edge));z-index:0;border-radius:var(--picture-radius,4%);
+  background:var(--picture-color,#b48c70);box-shadow:0 4px 10px #34201d48,inset 0 0 0 1px #74594735;
+}
+.room-frame-custom[data-picture-finish="wood"]::before{
+  background:repeating-linear-gradient(91deg,#62463219 0 1px,transparent 1px 4px),linear-gradient(135deg,color-mix(in srgb,var(--picture-color) 76%,#fff 24%),var(--picture-color) 52%,color-mix(in srgb,var(--picture-color) 79%,#37271c 21%))
+}
+.room-frame-custom[data-picture-finish="metal"]::before{background:linear-gradient(145deg,color-mix(in srgb,var(--picture-color) 62%,#fff 38%),var(--picture-color) 28%,color-mix(in srgb,var(--picture-color) 70%,#fff 30%) 42%,var(--picture-color) 52%,color-mix(in srgb,var(--picture-color) 62%,#221c16 38%) 80%)}
+.room-frame-custom[data-picture-finish="double"]::before{box-shadow:0 4px 10px #34201d48,inset 0 0 0 2px #fff7de75,inset 0 0 0 3px #53402c55,inset 0 0 0 5px #fff7de40}
+.room-frame-custom[data-picture-finish="linen"]::before{background:repeating-linear-gradient(45deg,#fff3db29 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,#4c352016 0 1px,transparent 1px 3px),var(--picture-color)}
+.room-frame-custom>.room-frame-photo{border-radius:var(--picture-radius,4%);object-fit:contain;filter:none!important}
+.room-image-art.room-frame-art{position:relative;isolation:isolate}
+.room-frame-opening{position:absolute;inset:var(--picture-top,15%) var(--picture-right,15%) var(--picture-bottom,15%) var(--picture-left,15%);overflow:hidden;z-index:0;background:transparent}
+.room-image-art.room-frame-art .room-frame-opening .room-frame-photo{width:100%;height:100%;object-fit:var(--picture-fit,cover);filter:none!important}
+.room-image-art.room-frame-art>.room-frame-overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:2;filter:drop-shadow(0 3px 4px #442b214f)!important}
+@media(max-width:580px){.room-create-options{gap:5px}.room-create-options button{padding:8px 7px}.room-create-options button strong{font-size:11px}.room-create-options button small{font-size:10px}.room-picture-preview{min-height:120px;padding:22px 15px}}
+.scene-stage.room-drop-ready{outline:3px dashed #f8ece0;outline-offset:-7px}
+.scene-stage.room-drop-ready::after{content:'Solte a imagem para decorar';position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:10px 18px;border:1px solid #ecd5c8;border-radius:30px;background:#fff9efde;color:#805a54;font:600 13px system-ui,sans-serif;z-index:100;pointer-events:none;box-shadow:0 6px 24px #46392f35;white-space:nowrap}
+.room-picture-preview:has(.room-frame-custom){padding-top:45px;padding-bottom:45px}
+
+@supports (width: 1cqw) and (width: 1cqh){.room-frame-custom::before{--picture-edge:calc(var(--picture-width,7) * min(1cqw,1cqh))}}
+.is-decorating .room-frame-custom::before,.is-decorating .room-frame-wood::before,.is-decorating .room-frame-paper::before{pointer-events:auto}

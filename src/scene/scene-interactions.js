@@ -2,6 +2,7 @@ import { icon, escapeHtml } from '../ui/icons.js';
 import { HOTSPOT_META } from './scene-view.js';
 import {hasFixtureStyles,renderFixtureControls,changeFixtureVariant} from './fixture-styles.js';
 import {moveRoomObject,roomAnchorTarget,normalizeRoomPlacement} from './custom-room-assets.js';
+import {shelfNotebookFollowers,normalizeNotebookPlacements} from './book-placement.js';
 
 function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
 
@@ -39,9 +40,11 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     const y = parseFloat(element.style.top) || 0;
     const repeatFixture=view.selectedObjectId===element.dataset.sceneObject&&hasFixtureStyles(element.dataset.sceneObject)&&getState().scene.theme==='rose-layered';
     view.selectedObjectId = element.dataset.sceneObject;
+    view.roomEditTab='selected';
     view.isDragging = true;
     const scene=getState().scene, fixture=scene.objects[element.dataset.sceneObject], followers=fixture?scene.customObjects.filter(o=>roomAnchorTarget(o)===fixture.id).map(o=>({object:o,node:[...stage.querySelectorAll('[data-scene-object]')].find(n=>n.dataset.sceneObject===o.id)})):[];
-    drag = { scene, fixture, followers, id: element.dataset.sceneObject, element, startX: event.clientX, startY: event.clientY, startLeft: x, startTop: y, rect, pointerId: event.pointerId, moved: false, repeatFixture };
+    const bookFollowers=fixture?.id==='shelf'?shelfNotebookFollowers(scene.objects).map(o=>({object:o,node:[...stage.querySelectorAll('[data-scene-object]')].find(n=>n.dataset.sceneObject===o.id)})):[];
+    drag = { scene, fixture, followers, bookFollowers, id: element.dataset.sceneObject, element, startX: event.clientX, startY: event.clientY, startLeft: x, startTop: y, rect, pointerId: event.pointerId, moved: false, repeatFixture };
     element.setPointerCapture?.(event.pointerId);
     document.querySelectorAll('.scene-object.is-selected').forEach(item => item.classList.remove('is-selected'));
     element.classList.add('is-selected');
@@ -60,6 +63,7 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     drag.element.style.left = `${position.x}%`;
     drag.element.style.top = `${position.y}%`;
     if(drag.fixture&&drag.followers.length){const scene={...drag.scene,objects:{...drag.scene.objects,[drag.id]:{...drag.fixture,...position}}};for(const {object,node} of drag.followers){if(!node)continue;const next=normalizeRoomPlacement(object,scene);node.style.left=next.x+'%';node.style.top=next.y+'%';}}
+    if(drag.bookFollowers.length){const objects=normalizeNotebookPlacements({...drag.scene.objects,[drag.id]:{...drag.fixture,...position}});for(const {object,node} of drag.bookFollowers){const next=objects[object.id];if(node&&next){node.style.left=next.x+'%';node.style.top=next.y+'%';}}}
   };
 
   const onUp = (event) => {
@@ -69,7 +73,7 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     view.isDragging = false;
     if (!active.moved) {
       if(active.repeatFixture){try{changeFixtureVariant(store,getState,active.id);render();}catch(error){showToast(error.message);}}
-      else if(active.element.dataset.objectKind==='custom')render();
+      else if(['custom','notebook','hotspot'].includes(active.element.dataset.objectKind))render();
       return;
     }
     const x = parseFloat(active.element.style.left);
@@ -92,9 +96,9 @@ export function attachScenePointerInteractions(app, { store, getState, getNotebo
     if(!view.decorate||!['Enter',' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
     const element=event.target?.closest?.('[data-scene-object]');if(!element)return;
     const state=getState(),id=element.dataset.sceneObject,object=state.scene.objects[id]||state.scene.customObjects.find(o=>o.id===id);if(!object)return;
-    event.preventDefault();view.selectedObjectId=id;
-    if(event.key==='Enter'||event.key===' '){document.querySelectorAll('.scene-object.is-selected').forEach(n=>n.classList.remove('is-selected'));element.classList.add('is-selected');selectionToolbar();if(element.dataset.objectKind==='custom'){render();[...app.querySelectorAll('[data-scene-object]')].find(n=>n.dataset.sceneObject===id)?.focus?.();}return;}
-    const step=event.shiftKey?5:1,x=clamp(object.x+(event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0),3,97),y=clamp(object.y+(event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0),4,96);
+    event.preventDefault();view.selectedObjectId=id;view.roomEditTab='selected';
+    if(event.key==='Enter'||event.key===' '){document.querySelectorAll('.scene-object.is-selected').forEach(n=>n.classList.remove('is-selected'));element.classList.add('is-selected');selectionToolbar();render();[...app.querySelectorAll('[data-scene-object]')].find(n=>n.dataset.sceneObject===id)?.focus?.();return;}
+    const step=event.shiftKey?5:1,isShelf=object.type==='notebook'&&object.placement?.mode==='shelf'&&state.scene.theme==='rose-layered',factor=state.scene.objects.shelf?.scale||1,stepX=isShelf?2.1*factor:step,stepY=isShelf?17*factor:step,x=clamp((isShelf?object.x:parseFloat(element.style.left)||object.x)+(event.key==='ArrowRight'?stepX:event.key==='ArrowLeft'?-stepX:0),3,97),y=clamp((isShelf?object.y:parseFloat(element.style.top)||object.y)+(event.key==='ArrowDown'?stepY:event.key==='ArrowUp'?-stepY:0),4,96);
     try{if(state.scene.objects[id])store.updateSceneObject(id,{x,y});else store.updateScene({customObjects:state.scene.customObjects.map(o=>o.id===id?moveRoomObject(state.scene,o,{x,y}):o)});}catch(error){showToast(error.message||'Não foi possível salvar a posição.');}
     render();
     // Reclaim the same focused object after render without using untrusted selector syntax.
