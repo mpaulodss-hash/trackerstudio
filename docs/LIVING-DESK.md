@@ -74,3 +74,10 @@ O CI pode guardar capturas da mesa original e da Mesa Viva, estante, finanças, 
 - Mural magnético preenche a moldura disponível, sem obrigar um segundo aspecto fixo que cortava os post-its. A versão compacta do mural conserva os contadores de lembretes e aniversários e os nomes acessíveis dos atalhos.
 - Removido o texto flutuante da estante vazia na cena; a área de leitura continua mostrando a mensagem de boas-vindas.
 - Ao importar foto de tracker, a folha final fica limpa por padrão; o fundo da foto é opt-in para evitar grade duplicada. A legenda sugerida procura margens com espaço livre, sem mover a grade detectada ou uma legenda posicionada manualmente. Caso não caibam todas as categorias, o editor informa a sobreposição ou altura insuficiente e oferece Organizar folha (layout separado, sem fundo da foto). A confirmação continua explícita e os registros diários continuam vazios.
+
+
+### Materiais, iluminação e folha inteira
+
+A sala em camadas mantém seus objetos editáveis e recebe veios de madeira determinísticos, textura sutil, sombras de contato, fundo da estante com volume e iluminação suave. A luz externa diminui no anoitecer e uma tonalidade quente discreta substitui os raios de sol noturnos. A fase segue a janela (hora da cidade escolhida ou do aparelho); o relógio de parede mostra a hora do próprio aparelho e atualiza os ponteiros sem remontar a cena. A opção Papelaria Rosé original continua inalterada. A animação respeita a preferência de reduzir movimento.
+
+O botão Ver folha inteira passa a adaptar a folha à altura realmente livre da janela, mantendo a geometria e registros intactos. A edição e o modo de marcar dias conservam seus tamanhos maiores. As capturas visuais de CI usam horários diurno e noturno fixos e dados fictícios para avaliar a estética.

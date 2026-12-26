@@ -201,6 +201,16 @@ async function jsonRequest(url,signal){
     return data;
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
 }
+// Synchronize the ambient illumination and wall clock without replacing the room or moving any object.
+export function paintRoomTime(root,phase,now=new Date()){
+  const stage=root.querySelector?.('[data-room-phase]');
+  if(!stage)return false;
+  if(['day','dawn','dusk','night'].includes(phase))stage.dataset.roomPhase=phase;
+  const min=now.getMinutes(),hour=now.getHours()%12+min/60;
+  stage.querySelector('[data-room-clock-hour]')?.setAttribute('transform','rotate('+hour*30+' 80 80)');
+  stage.querySelector('[data-room-clock-minute]')?.setAttribute('transform','rotate('+min*6+' 80 80)');
+  return true;
+}
 export function attachWeather(app,{getState,updateLife,render,showToast}){
   if(!app?.addEventListener||typeof updateLife!=='function')return ()=>{};
   const weather=()=>normalizeWeather(getState()?.life?.weather);
@@ -210,14 +220,15 @@ export function attachWeather(app,{getState,updateLife,render,showToast}){
   const say=message=>{status(message);showToast?.(message);};
   const save=next=>{const value=updateLife('weather',normalizeWeather(next));if(value===false)throw Error('Não foi possível salvar a janela.');};
   function paintWindows(){
-    const s=weather();
+    const s=weather(),now=new Date(),at=weatherAt(s,now);
+    paintRoomTime(app,at.phase,now);
     for(const el of app.querySelectorAll?.('[data-weather-window]')||[]){
       // Only change the inner content; parent scene's position and selection remain intact.
       if(el.contains?.(document.activeElement))continue;
-      el.innerHTML=windowInner(weatherAt(s),{compact:el.dataset.weatherCompact==='1',link:el.dataset.weatherLink!=='0'});
+      el.innerHTML=windowInner(at,{compact:el.dataset.weatherCompact==='1',link:el.dataset.weatherLink!=='0'});
     }
     const forecast=panel()?.querySelector('[data-weather-forecast]');
-    if(forecast&&!forecast.contains(document.activeElement))forecast.innerHTML=forecastRows(weatherAt(s));
+    if(forecast&&!forecast.contains(document.activeElement))forecast.innerHTML=forecastRows(at);
   }
   async function refresh(manual=false){
     const s=weather(),l=s.location;if(!l)return;
@@ -271,12 +282,12 @@ export function attachWeather(app,{getState,updateLife,render,showToast}){
   }
   function tick(){
     if(typeof document==='undefined'||document.hidden)return;
-    const visible=panel()||app.querySelector?.('[data-weather-window]');if(!visible)return;
+    const visible=panel()||app.querySelector?.('[data-weather-window]');if(!visible&&!app.querySelector?.('[data-room-phase]'))return;
     // Do not steal focus or reset edit forms. Only refresh the scene when no modal is active.
     if(document.querySelector?.('.modal-backdrop')||document.activeElement?.matches?.('input,textarea,select,[contenteditable=true]'))return;
     paintWindows();
     const s=weather();
-    if(s.autoRefresh&&s.location&&age(s.cache,new Date())>=REFRESH&&Date.now()-lastAttempt>=15*60*1000)refresh(false);
+    if(visible&&s.autoRefresh&&s.location&&age(s.cache,new Date())>=REFRESH&&Date.now()-lastAttempt>=15*60*1000)refresh(false);
   }
   app.addEventListener('submit',onSubmit);app.addEventListener('click',onClick);app.addEventListener('change',onChange);
   const timer=typeof document!=='undefined'?setInterval(tick,60*1000):null;

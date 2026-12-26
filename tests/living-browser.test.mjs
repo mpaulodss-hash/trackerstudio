@@ -45,6 +45,7 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   browser=await chromium.launch({channel:'chrome',headless:true});
   const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
   const page=await context.newPage(),errors=[];
+  if(visualReview)await page.clock.setFixedTime(new Date('2026-12-26T15:00:00Z'));
   page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(8000);
   page.on('dialog',d=>d.accept());
   // No external data or user profile is used; deterministic forecast fixtures, with source-compatible shapes.
@@ -55,7 +56,9 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await captureReview(page,'01-original-rose-desktop');
   await page.locator('[data-action="enable-layered"]').click();
   await page.locator('[data-scene-world]').waitFor();assert.equal(await page.locator('.lb-wall-board').count(),1);
-  await assertMuralFits(page);await captureReview(page,'02-mesa-viva-desktop');
+  await assertMuralFits(page);
+  assert.equal(await page.evaluate(()=>document.querySelector('[data-room-phase]').dataset.roomPhase),await page.evaluate(()=>[...document.querySelector('.weather-window-frame').classList].find(x=>x.startsWith('phase-')).slice(6)));
+  await captureReview(page,'02-mesa-viva-desktop');
   let state=await getState(page);assert.equal(state.scene.theme,'rose-layered');const original=state.scene.objects;
   await page.evaluate(()=>{window.__auditWorld=document.querySelector('[data-scene-world]');});
   await page.locator('[data-camera="shelf"]').click();assert.ok((await getState(page)).scene.camera.x<50);
@@ -121,7 +124,9 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   const g=imported.journal.objects.find(o=>o.kind==='grid'),l=imported.journal.objects.find(o=>o.kind==='legend');
   assert.ok(g.x+g.w<=l.x||l.x+l.w<=g.x||g.y+g.h<=l.y||l.y+l.h<=g.y,'suggested legend stays outside the imported grid');
   await captureReview(page,'05-folha-desktop');
-  if(visualReview){await page.locator('[data-action="journal-zoom"]').click();await captureReview(page,'05b-folha-inteira-desktop');await page.locator('[data-action="journal-zoom"]').click();}
+  await page.locator('[data-action="journal-zoom"]').click();
+  assert.ok(await page.evaluate(()=>document.querySelector('.journal-paper.is-fitted').getBoundingClientRect().bottom<=innerHeight+3),'whole sheet fits desktop viewport');
+  await captureReview(page,'05b-folha-inteira-desktop');await page.locator('[data-action="journal-zoom"]').click();
   await page.locator('[data-action="journal-toggle"]').click();await page.locator('.life-asset-picker[data-asset-picker="journal"] summary').click();await page.locator('[data-asset-picker-mode="journal"]').first().click();
   assert.ok((await getState(page)).notebooks.find(b=>b.id==='book-habits').pages.find(p=>p.id===imported.id).journal.objects.some(o=>o.kind==='image'));
   await page.locator('[data-action="journal-toggle"]').click();
@@ -162,7 +167,8 @@ test('browser integration: isolated real app, mural/tasks/birthdays/finances/wea
   await page.waitForFunction(()=>!!navigator.serviceWorker?.controller,null,{timeout:15000});
   await context.setOffline(true);await page.reload();await page.locator('[data-scene-world]').waitFor();assert.equal((await getState(page)).life.board.reminders[0].done,true);await context.setOffline(false);
   // Emulate a phone-sized viewport without writing any real user records.
-  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'America/Sao_Paulo',locale:'pt-BR'});
+  if(visualReview)await mobile.clock.setFixedTime(new Date('2026-12-26T01:30:00Z'));
   await mobile.goto(origin);await mobile.locator('[data-action="enable-layered"]').click();await mobile.locator('.scene-camera-controls').waitFor();
   await assertMuralFits(mobile);await captureReview(mobile,'07-mesa-viva-mobile');
   const pan=mobile.locator('[data-camera="right"]');const panBox=await pan.boundingBox();assert.ok(panBox.width>=44&&panBox.height>=44,'mobile pan touch target');await pan.tap();assert.ok((await getState(mobile)).scene.camera.x>50);

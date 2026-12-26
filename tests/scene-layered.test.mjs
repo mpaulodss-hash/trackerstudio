@@ -86,3 +86,13 @@ test('camera applies CSS variables and controls without replacing the scene or i
   assert.equal(attrs['aria-pressed'],'true');assert.equal(out.disabled,false);
   assert.equal(applyCameraToView({querySelector:()=>null},{}),false);
 });
+
+test('layered material art is deterministic and ambient light tracks the window without changing the photo mode',()=>{
+ const art=renderLayeredRoom();
+ assert.equal(art,renderLayeredRoom());assert.match(art,/room-timber/);assert.match(art,/room-soft-light/);assert.match(art,/room-lamplight/);
+ assert.match(renderLayeredProp('shelf',{id:'shelf'}),/shelf-back/);
+ assert.match(renderLayeredProp('clock',{id:'clock'}),/data-room-clock-minute/);
+ const night=renderScene(state,{decorate:false},()=>null,{...adapters,now:new Date(2026,11,26,2,0)});
+ const day=renderScene(state,{decorate:false},()=>null,{...adapters,now:new Date(2026,11,26,12,0)});
+ assert.match(night,/data-room-phase="night"/);assert.match(day,/data-room-phase="day"/);
+});

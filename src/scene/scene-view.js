@@ -3,6 +3,7 @@ import { formatLongDate } from '../core/date.js';
 import {renderSceneTools,sceneBookDepth} from './scene-effects.js';
 import {cameraStyle,renderCameraControls} from './scene-camera.js';
 import {renderLayeredRoom,renderLayeredProp,renderDecorArt,safeDecorArt} from './rose-layered-art.js';
+import {weatherAt} from '../features/life-weather.js';
 import { renderRoseBook } from '../ui/notebook-art.js';
 
 export const HOTSPOT_META = {
@@ -62,6 +63,7 @@ export function renderScene(state, view, getNotebook, adapters={}) {
   const rose = state.scene.theme !== 'classic';
   const layered=state.scene.theme==='rose-layered';
   const photo=rose&&!layered;
+  const phase=layered?weatherAt(state.life?.weather,adapters.now instanceof Date?adapters.now:new Date()).phase:'';
   const bookObjects = state.notebooks.filter(book=>!book.archived).map(book => {
     const object = Object.values(objects).find(item => item.notebookId === book.id);
     return object && object.visible ? renderBookObject(book, object, view.selectedObjectId === object.id, rose) : '';
@@ -76,7 +78,7 @@ export function renderScene(state, view, getNotebook, adapters={}) {
       <div class="room-actions"><span class="save-indicator"><i></i> Salvo neste aparelho</span><button class="button ${view.decorate ? 'button-dark' : 'button-soft'} button-small" data-action="toggle-decorate">${icon('edit', 15)} ${view.decorate ? 'Concluir' : 'Decorar mesa'}</button><button class="button button-soft button-small" data-action="create-notebook">+ Caderno</button></div>
     </div>
     ${layered?renderCameraControls(state.scene.camera,true):''}
-    <div class="scene-stage ${rose?'scene-theme-rose':'scene-theme-classic'} ${layered?'scene-theme-layered':''} tone-${escapeHtml(state.scene.tone)} wall-${escapeHtml(state.scene.wall)} wood-${escapeHtml(state.scene.wood)} ${view.decorate ? 'is-decorating' : ''}" id="scene-stage" aria-label="Cenário interativo da mesa">
+    <div class="scene-stage ${rose?'scene-theme-rose':'scene-theme-classic'} ${layered?'scene-theme-layered':''} tone-${escapeHtml(state.scene.tone)} wall-${escapeHtml(state.scene.wall)} wood-${escapeHtml(state.scene.wood)} ${view.decorate ? 'is-decorating' : ''}" id="scene-stage" ${layered?'data-room-phase="'+phase+'"':''} aria-label="Cenário interativo da mesa">
       ${layered?'<div class="scene-world" data-scene-world style="'+cameraStyle(state.scene.camera,true)+'">'+renderLayeredRoom():'<div class="scene-photo" '+(photo?'style="background-image:url(./assets/rose-room.webp)"':'')+' role="img" aria-label="Mesa de trabalho iluminada, com estante, janela e decoração minimalista"></div>'}
       ${photo?'<div class="scene-material-wall" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div><div class="scene-material-wood" style="background-image:url(./assets/rose-room.webp)" aria-hidden="true"></div>':''}
       ${!layered?'<div class="scene-soft-overlay"></div>':''}

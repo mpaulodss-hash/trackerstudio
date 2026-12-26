@@ -82,3 +82,14 @@
   .scene-camera-pan button,.scene-camera-zoom button{min-width:44px;min-height:44px;padding:4px;}
   .scene-camera-pan button{font-size:17px;}
 }
+
+
+/* Ambient light follows the local window, while the furniture and paper remain crisp. */
+.layered-room-shell .room-daylight,.layered-room-shell .room-lamplight{transition:opacity 1.1s ease;}
+.scene-theme-layered[data-room-phase="dawn"] .room-daylight{opacity:.50;}
+.scene-theme-layered[data-room-phase="dusk"] .room-daylight{opacity:.36;}
+.scene-theme-layered[data-room-phase="night"] .room-daylight{opacity:.06;}
+.scene-theme-layered[data-room-phase="dawn"] .room-lamplight,.scene-theme-layered[data-room-phase="dusk"] .room-lamplight{opacity:.48;}
+.scene-theme-layered[data-room-phase="night"] .room-lamplight{opacity:.93;}
+@media(prefers-reduced-motion:reduce){.layered-room-shell .room-daylight,.layered-room-shell .room-lamplight{transition:none!important;}}
+.app-reduced-motion .layered-room-shell .room-daylight,.app-reduced-motion .layered-room-shell .room-lamplight{transition:none!important;}

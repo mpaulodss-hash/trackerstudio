@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeWeather,normalizeWeatherResults,normalizeForecast,weatherAt,weatherURLs,renderWindowWeather,renderWeather} from '../src/features/life-weather.js';
+import {normalizeWeather,normalizeWeatherResults,normalizeForecast,weatherAt,weatherURLs,renderWindowWeather,renderWeather,paintRoomTime} from '../src/features/life-weather.js';
 const location={id:1,name:'Campinas',region:'São Paulo',country:'Brasil',latitude:-22.9,longitude:-47.1,timezone:'America/Sao_Paulo'};
 const fetched=new Date('2026-12-26T15:10:00Z');
 const response={
@@ -54,4 +54,14 @@ test('weather view contains local hour list, attribution and editable landscape 
   assert.match(html,/data-value="magic"/);assert.match(html,/data-weather-form="search"/);
   const evil=renderWeather({...section,location:{...location,name:'<script>alert(1)</script>'}},{now:fetched});
   assert.doesNotMatch(evil,/<script>/);assert.match(evil,/&lt;script&gt;/);
+});
+test('ambient phase and actual wall-clock hands update in place',()=>{
+  const calls=[],hour={setAttribute:(k,v)=>calls.push(['hour',k,v])},minute={setAttribute:(k,v)=>calls.push(['minute',k,v])};
+  const stage={dataset:{roomPhase:'day'},querySelector:s=>s.includes('hour')?hour:minute};
+  const root={querySelector:()=>stage};
+  assert.equal(paintRoomTime(root,'night',new Date(2026,11,26,22,15)),true);
+  assert.equal(stage.dataset.roomPhase,'night');
+  assert.deepEqual(calls,[['hour','transform','rotate(307.5 80 80)'],['minute','transform','rotate(90 80 80)']]);
+  paintRoomTime(root,'invalid',new Date());assert.equal(stage.dataset.roomPhase,'night');
+  assert.equal(paintRoomTime({querySelector:()=>null},'day'),false);
 });

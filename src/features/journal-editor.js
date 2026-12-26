@@ -294,7 +294,26 @@ export function renderJournalPage(page,state={},assets) {
   return '<section class="journal-workspace"><div class="journal-toolbar"><div class="journal-year">'+btn('tracker-year','‹','data-delta="-1" aria-label="Ano anterior"'+(year<=1900?' disabled':''))+'<strong>'+year+'</strong>'+btn('tracker-year','›','data-delta="1" aria-label="Próximo ano"'+(year>=2100?' disabled':''))+'<small>'+countTrackerDays(page.trackerEntries,year)+' dias registrados</small></div><div class="journal-actions">'+btn('edit-tracker-settings','Configurar registros')+(!editing?btn('journal-focus',focused?'Voltar à folha':'Marcar dias · ampliado','data-emphasis="true"'):'')+(!focused?btn('journal-zoom',zoom?'Ver folha inteira':'Ampliar folha'):'')+(!editing?btn('journal-grid-settings','Ajustar tabela'):'')+btn('journal-toggle',editing?'✓ Concluir edição':'✎ Personalizar página',editing?'data-emphasis="true"':'')+'</div></div>'+
   (editing?'<div class="journal-tool-strip">'+btn('journal-new-text','＋ Texto')+btn('journal-new-sticker','＋ Adesivo') +btn('journal-image','＋ Imagem')+btn('journal-cutout-image','✂ Adesivo da foto')+btn('journal-background','＋ Fundo')+renderAssetPicker(assets,'journal')+'<input hidden id="journal-sticker-file" type="file" accept="image/png,image/jpeg,image/webp"><input hidden id="journal-background-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><input hidden id="journal-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif">'+btn('journal-undo','↶ Desfazer',state.undo?.length?'':'disabled')+btn('journal-redo','↷ Refazer',state.redo?.length?'':'disabled')+'<span>Arraste os elementos ou use os controles para posicioná-los.</span></div>':'<p class="journal-read-hint">Toque em um quadradinho para registrar o dia. Personalize a folha quando quiser.</p>')+
   (focused?'<div class="journal-focus-view"><h2>Seu ano, no seu ritmo</h2><p>Quadrados maiores para registrar com facilidade. Arraste para percorrer a tabela; este modo não muda a estética da folha.</p><div class="journal-paper-scroll journal-focus-scroll" data-page="'+esc(page.id)+':focus" style="--paper:'+l.background+';--ink:'+l.ink+'">'+renderJournalGrid(page,l,false,true)+'</div></div>':
-  '<div class="journal-layout '+(editing?'is-editing'+(selected==='grid'?' is-grid-editing':''):'')+'"><div class="journal-paper-scroll" data-page="'+esc(page.id)+'"><div class="journal-paper paper-'+l.paper+(zoom?' is-zoomed':'')+'" style="--paper:'+l.background+';--ink:'+l.ink+'">'+renderBackdrop(l.backdrop)+visibleObjects(l,page).map(o=>renderObject(o,page,l,editing,selected)).join('')+'</div></div>'+(editing?inspector(page,l,{...state,selected}):'')+'</div>')+'<p class="journal-read-hint">A página e os registros são salvos neste aparelho.</p></section>';
+  '<div class="journal-layout '+(editing?'is-editing'+(selected==='grid'?' is-grid-editing':''):'')+'"><div class="journal-paper-scroll" data-page="'+esc(page.id)+'"><div class="journal-paper paper-'+l.paper+(zoom?' is-zoomed':!editing?' is-fitted':'')+'" style="--paper:'+l.background+';--ink:'+l.ink+'">'+renderBackdrop(l.backdrop)+visibleObjects(l,page).map(o=>renderObject(o,page,l,editing,selected)).join('')+'</div></div>'+(editing?inspector(page,l,{...state,selected}):'')+'</div>')+'<p class="journal-read-hint">A página e os registros são salvos neste aparelho.</p></section>';
+}
+
+export function fittedSheetWidth({viewportBottom,scrollTop,padding=0,availableWidth=700}){
+  const remain=Math.max(0,Number(viewportBottom)-Math.max(0,Number(scrollTop)||0)-Math.max(0,Number(padding)||0)-14);
+  return Math.max(0,Math.min(700,Math.max(0,availableWidth),Math.max(160,Math.floor(remain*0.7))));
+}
+export function fitJournalToViewport(root){
+  const paper=root.querySelector?.('.journal-paper.is-fitted');
+  if(!paper||typeof window==='undefined'||typeof getComputedStyle!=='function')return false;
+  const scroll=paper.closest('.journal-paper-scroll'),box=scroll?.getBoundingClientRect();
+  if(!scroll||!box)return false;
+  const style=getComputedStyle(scroll),top=parseFloat(style.paddingTop)||0,bottom=parseFloat(style.paddingBottom)||0;
+  const horizontal=(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
+  const nav=root.querySelector('.mobile-nav'),navBox=nav?.getBoundingClientRect();
+  const height=window.visualViewport?.height||window.innerHeight;
+  const viewportBottom=navBox?.height>0&&getComputedStyle(nav).display!=='none'?Math.min(height,navBox.top):height;
+  const width=fittedSheetWidth({viewportBottom,scrollTop:box.top,padding:top+bottom,availableWidth:scroll.clientWidth-horizontal});
+  if(width>0)paper.style.setProperty('--journal-fit-width',width+'px');
+  return true;
 }
 
 export function createJournalEditor(app,{getPage,getNotebook,store,view,render,showToast,saveLibraryAsset}) {
@@ -315,7 +334,7 @@ export function createJournalEditor(app,{getPage,getNotebook,store,view,render,s
     if(a==='journal-toggle'){s.editing=!s.editing;s.selected='title';s.focusGrid=false;s.zoom=!s.editing;render();return;}
     if(a==='journal-grid-settings'){s.editing=true;s.selected='grid';s.focusGrid=false;s.zoom=false;render();return;}
     if(a==='journal-focus'&&!s.editing){s.focusGrid=!s.focusGrid;render();return;}
-    if(a==='journal-zoom'){s.zoom=s.zoom===false;render();return;}
+    if(a==='journal-zoom'){s.zoom=s.zoom===false;render();if(!s.zoom&&!s.editing){const paperScroll=app.querySelector?.('.journal-paper-scroll');if(paperScroll){paperScroll.scrollTop=0;paperScroll.scrollLeft=0;}fitJournalToViewport(app);}return;}
     if(!s.editing)return;
     if(a==='journal-cutout-image'){app.querySelector('#journal-sticker-file')?.click();return;}
     if(a==='journal-image'){app.querySelector('#journal-image-file')?.click();return;}

@@ -34,7 +34,7 @@ import { attachScenePointerInteractions } from './scene/scene-interactions.js';
 import { buildDateKey, daysInMonth, countTrackerDays, createTrackerDefinition, MAX_TRACKER_LEGENDS, LEGEND_DISPLAYS } from './features/tracker-engine.js';
 
 import {capturePageTurn,animatePageTurn,renderTurnCorners,attachPageTurnGestures} from './features/page-turn.js';
-import { renderJournalPage, createJournalEditor, renderPageSymbol, symbolOptions, renderLegendMark, renderTintedSymbols,layoutImageChars,JOURNAL_IMAGE_BUDGET } from './features/journal-editor.js';
+import { renderJournalPage, createJournalEditor, renderPageSymbol, symbolOptions, renderLegendMark, renderTintedSymbols,fitJournalToViewport,layoutImageChars,JOURNAL_IMAGE_BUDGET } from './features/journal-editor.js';
 
 import { renderRoseBook, renderCoverControls, coverFromForm } from './ui/notebook-art.js';
 import { attachCoverAtelier } from './ui/cover-atelier.js';
@@ -240,6 +240,7 @@ function render() {
   renderTintedSymbols(app);
   const newScroll=app.querySelector?.('.journal-paper-scroll');
   if(savedScroll&&newScroll&&newScroll.dataset.page===savedScroll.page){newScroll.scrollLeft=savedScroll.left;newScroll.scrollTop=savedScroll.top;}
+  fitJournalToViewport(app);
 }
 
 function openLife(tab='overview') {
@@ -529,7 +530,7 @@ if(typeof app.querySelector==='function')attachWeather(app,lifeContext);
 let homeDate=new Date().toDateString();
 if(typeof app.querySelector==='function'){
  const refreshDay=()=>{const date=new Date().toDateString();if(homeDate!==date&&!view.modal&&!view.isDragging&&!document.activeElement?.matches?.('input,select,textarea,[contenteditable]')){homeDate=date;if(['desk','life'].includes(view.route))render();}};
- window.addEventListener('focus',refreshDay);setInterval(refreshDay,60000);
+ window.addEventListener('focus',refreshDay);window.addEventListener('resize',()=>fitJournalToViewport(app));window.visualViewport?.addEventListener('resize',()=>fitJournalToViewport(app));setInterval(refreshDay,60000);
 }
 
 const handleJournalAction = createJournalEditor(app,{store,getPage,getNotebook,view,render,showToast,saveLibraryAsset});
